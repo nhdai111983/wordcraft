@@ -37,7 +37,7 @@ winresource = "0.1"
 # by PdfCraft and PhotoCraft) registers the handler (Objective-C interop needs unsafe, which our
 # workspace forbids) behind a safe API. Pinned exactly: review the diff before bumping.
 fmv-macos-events = "=0.1.0"
-# The system's Reduce motion setting (System Settings › Accessibility › Display), read through
+# The system's Reduce motion setting (System Settings â€º Accessibility â€º Display), read through
 # NSWorkspace: a safe call in these bindings. Already in the build through eframe, rfd and arboard,
 # at this version; this adds the `NSAccessibility` bindings and, to fit the title bar around the
 # traffic lights, the window, button and view ones; and `NSPasteboard` for the clipboard's RTF.
@@ -73,7 +73,7 @@ xkbcommon-dl = { version = "0.4.2", features = ["x11"] }
 [target.'cfg(target_os = "windows")'.dependencies]
 # The upstream default-apps button opens Windows Settings; printing uses craft-print instead.
 open = "5"
-# The system's Animation effects setting (Settings › Accessibility › Visual effects), read through
+# The system's Animation effects setting (Settings â€º Accessibility â€º Visual effects), read through
 # the Windows Runtime's UISettings: a safe API, where the Win32 call needs unsafe, which our
 # workspace forbids. Already in the build through wgpu and AccessKit, at this version; this adds
 # only the `UI_ViewManagement` bindings, and `System_UserProfile` for the home region new
@@ -86,7 +86,7 @@ clipboard-win = { version = "5.4", features = ["std"] }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # At the same craft-libs commit as the workspace's crates: `printer_queues`, the printer list that
 # asks no driver (#5710, storytold/craft-libs#618), and `submit_cancellable` (storytold/craft-libs#622).
-craft-print = { git = "https://github.com/storytold/craft-libs", rev = "453b0da782ccef39be9a6dac8d27c80b553ef1cc" }
+craft-print = { git = "https://github.com/storytold/craft-libs", rev = "a20dfd1623709b0bd9830106d3a92a1a443902e3" }
 rfd = { workspace = true }
 # Waits for an `rfd::AsyncFileDialog` on a background thread (the dialogs don't block the UI, #94);
 # rfd itself already depends on it.
