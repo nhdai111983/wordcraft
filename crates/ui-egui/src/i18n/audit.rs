@@ -381,7 +381,9 @@ fn runtime_data_is_exempt_and_wording_is_not() {
         }
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
-    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1, "the check went through the stub, not GitHub");
+    // NexusOffice: with upstream's updater off (`nexus::UPDATES`) Check for Updates never checks, stub or GitHub.
+    let expected = if crate::nexus::UPDATES { 1 } else { 0 };
+    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), expected, "the check went through the stub, not GitHub");
 }
 
 /// Fails on interface text drawn without going through the catalog, listed per UI state, and

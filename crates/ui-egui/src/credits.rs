@@ -89,12 +89,11 @@ fn about_text(identity: crate::os_window::LaunchIdentity, commit: Option<&str>) 
             let build = commit.map(|s| s.get(..8).unwrap_or(s)).unwrap_or(tl!("development build"));
             // The dialog's own "Version {version}" words the line, so this is the number and the build only.
             let version = crate::i18n::fmt(tl!("{version} ({build})"), &[("version", env!("CARGO_PKG_VERSION")), ("build", build)]);
-            (
-                tl!("WordCraft").to_string(),
-                tl!("A free, open-source word processor written from scratch in Rust.\nPart of the Crafting Apps from the ArtCraft team.")
-                    .to_string(),
-                version.to_string(),
-            )
+            // NexusOffice: Nexus Docs' own line and suite sentence, then the attribution to upstream that the
+            // MIT/Apache licences and ArtCraft's brand licence ask for (`nexus::ABOUT_LINE`, `nexus::ATTRIBUTION`).
+            let (line, attribution) = (&crate::nexus::ABOUT_LINE, &crate::nexus::ATTRIBUTION);
+            let blurb = format!("{}\n\n{}", crate::i18n::nexus_text(line.0, line.1), crate::i18n::nexus_text(attribution.0, attribution.1));
+            (tl!("WordCraft").to_string(), blurb, version.to_string())
         }
     }
 }
@@ -112,13 +111,14 @@ fn about_info_for(identity: crate::os_window::LaunchIdentity, commit: Option<&st
             ])
             .built_with("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.".to_string());
     }
+    // NexusOffice: the source of this build, and no link to upstream's site or community
+    // (`nexus::COMMUNITY_URL`). Upstream's copyright notice stays as upstream wrote it, unbranded.
+    let source = crate::nexus::SOURCE_URL;
+    let shown = source.trim_start_matches("https://");
+    let source_label = crate::i18n::nexus_text("Source code", "Mã nguồn");
     AboutInfo::new(name, blurb, version)
-        .links([
-            AboutLink::new(tl!("getartcraft.com/apps/wordcraft").to_string(), "https://getartcraft.com/apps/wordcraft"),
-            AboutLink::new(tl!("Join us on Discord: discord.gg/artcraft").to_string(), "https://discord.gg/artcraft"),
-            AboutLink::new(tl!("Source code: github.com/storytold/wordcraft").to_string(), "https://github.com/storytold/wordcraft"),
-        ])
-        .built_with(tl!("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.").to_string())
+        .links([AboutLink::new(format!("{source_label}: {shown}"), source)])
+        .built_with(crate::i18n::tr(crate::i18n::current(), crate::nexus::UPSTREAM_COPYRIGHT).to_string())
 }
 
 /// The About dialog opened on `tab`, with the Language data tab after Models (`AboutTab::App(0)`). The name
@@ -160,7 +160,9 @@ mod nightly_about_tests {
         let stable = super::about_info_for(LaunchIdentity::Stable, Some(COMMIT));
         assert!(!stable.links.iter().any(|link| link.url == "https://github.com/storytold/wordcraft/issues"));
         let (name, _, _) = super::about_text(LaunchIdentity::Stable, Some(COMMIT));
-        assert_eq!(name, "WordCraft");
+        // NexusOffice: the stable window is Nexus Docs.
+        assert_eq!(name, crate::nexus::APP_NAME);
+        assert!(!stable.links.iter().any(|link| link.url.contains("discord") || link.url.contains("getartcraft")), "no upstream community links");
     }
 }
 

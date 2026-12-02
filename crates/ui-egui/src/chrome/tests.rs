@@ -878,8 +878,32 @@ fn ribbon_and_chrome_buttons_have_responsive_hover_lighting_and_contrast() {
 /// #7311: the title bar's Discord community button keeps its solid accent fill and contrasting
 /// `on_strong` icon/label in both wide (pill with label) and narrow (compact icon-only) windows,
 /// across Light and Dark themes, and still dispatches `ui.discord` when clicked.
+/// NexusOffice: upstream's community (ArtCraft's Discord) is never offered — not on the title bar, wide or narrow,
+/// and not on the Help tab — even with the setting that shows it on.
+#[test]
+fn nexus_shows_no_community_button() {
+    if crate::nexus::COMMUNITY_URL.is_some() {
+        return;
+    }
+    for width in [1440.0_f32, 520.0] {
+        let mut a = new_app();
+        a.ui.show_discord = true;
+        a.ui.language = "en".into();
+        a.run("ui.tab", json!({"tab": "Help"})).unwrap();
+        let mut h = crate::test_harness::builder().with_size(egui::vec2(width, 700.0)).build_ui_state(app_frame, a);
+        crate::test_harness::frames(&mut h, 6);
+        assert!(h.query_by_label("Discord").is_none(), "{width}: no Discord button on the title bar");
+        assert!(h.query_by_label_contains("Community").is_none(), "{width}: no community button on the Help tab");
+    }
+}
+
 #[test]
 fn title_bar_discord_button_keeps_accent_fill_and_icon_contrast_in_wide_and_narrow_windows() {
+    // NexusOffice: no community, so no Discord button to look at (`nexus::COMMUNITY_URL`);
+    // `nexus_shows_no_community_button` checks that it is gone.
+    if crate::nexus::COMMUNITY_URL.is_none() {
+        return;
+    }
     use egui::accesskit::Role;
 
     fn to_color32(rgba: craft::theme::Rgba) -> egui::Color32 {
@@ -994,6 +1018,11 @@ fn title_bar_discord_button_keeps_accent_fill_and_icon_contrast_in_wide_and_narr
 /// Discord button retains the branded `discord` icon with `class="accent"` ink.
 #[test]
 fn discord_icons_distinguish_title_bar_pill_and_ribbon_accent() {
+    // NexusOffice: no community, so no Discord button to look at (`nexus::COMMUNITY_URL`);
+    // `nexus_shows_no_community_button` checks that it is gone.
+    if crate::nexus::COMMUNITY_URL.is_none() {
+        return;
+    }
     use egui::accesskit::Role;
 
     fn to_color32(rgba: craft::theme::Rgba) -> egui::Color32 {
