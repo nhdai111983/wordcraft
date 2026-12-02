@@ -287,15 +287,21 @@ fn focus_esc_collapses_the_selection_first_then_leaves() {
 /// read in the editor window and the link on the File page.
 #[test]
 fn the_community_button_off_hides_the_backstage_discord_link_too() {
+    // NexusOffice: no community, so neither shows whatever the setting (`chrome::tests::nexus_shows_no_community_button`).
+    let has_community = crate::nexus::COMMUNITY_URL.is_some();
     for show in [true, false] {
         let mut a = app();
         a.ui.show_discord = show;
         let mut h = harness(a);
         h.run_steps(2);
-        assert_eq!(h.query_by_label(DISCORD_TITLE_NAME).is_some(), show, "show {show}: the title bar's community button follows the setting");
+        assert_eq!(
+            h.query_by_label(DISCORD_TITLE_NAME).is_some(),
+            show && has_community,
+            "show {show}: the title bar's community button follows the setting"
+        );
         h.state_mut().run("ui.backstage", json!({"value": true})).unwrap();
         h.run_steps(2);
-        assert_eq!(h.query_by_label(DISCORD_LINK_NAME).is_some(), show, "show {show}: the File page's link honors the same setting");
+        assert_eq!(h.query_by_label(DISCORD_LINK_NAME).is_some(), show && has_community, "show {show}: the File page's link honors the same setting");
     }
 }
 

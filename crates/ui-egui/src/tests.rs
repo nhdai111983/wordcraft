@@ -1666,7 +1666,7 @@ fn check_for_updates_points_to_the_nexusoffices_installer() {
         let mut a = app();
         a.run("ui.checkForUpdates", json!({})).unwrap();
         assert!(matches!(a.updates_rt.updater.status(), craft::update::updater::Status::Idle), "{code}: no check starts");
-        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+        let mut h = crate::test_harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
             |ui, app: &mut WordApp| {
                 let ctx = ui.ctx().clone();
                 app.logic(&ctx);
@@ -2086,11 +2086,14 @@ fn title_and_account_buttons_work() {
         (Role::Button, "Undo History"),
         (Role::Button, "Customize Quick Access Toolbar"),
         (Role::Button, "Document1 \u{2014} Not saved"),
-        (Role::Button, "Discord"),
-        (Role::Button, "WordCraft User"),
     ] {
         assert!(h.query_by_role_and_label(role, label).is_some(), "title bar missing {role:?} {label:?}");
     }
+    // NexusOffice: the account button names the computer's account (`nexus_vi::os_author`), or the default author.
+    let author = h.state().session.author.clone();
+    assert!(h.query_by_role_and_label(Role::Button, &author).is_some(), "title bar missing the account button {author:?}");
+    // NexusOffice: the community button shows only with a community (`nexus::COMMUNITY_URL`).
+    assert_eq!(h.query_by_role_and_label(Role::Button, "Discord").is_some(), crate::nexus::COMMUNITY_URL.is_some());
     assert!(h.query_by_label("Search commands and help").is_some(), "title bar missing Search commands and help");
 
     h.get_by_role_and_label(Role::Button, "Document1 \u{2014} Not saved").click();
@@ -2135,7 +2138,7 @@ fn title_and_account_buttons_work() {
     assert!(h.state().dialog_host.open_dialogs().is_empty());
     assert_eq!(h.state().title_stem(), long_name.trim());
 
-    h.get_by_role_and_label(Role::Button, "WordCraft User").click();
+    h.get_by_role_and_label(Role::Button, &author).click();
     h.run_steps(2);
     assert!(h.state().ui.backstage);
     assert_eq!(h.state().ui.backstage_page, "options");
