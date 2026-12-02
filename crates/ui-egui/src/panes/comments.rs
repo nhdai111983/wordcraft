@@ -303,14 +303,15 @@ mod nexus_tests {
         assert!(!app.has_drafts(&ctx));
         let id = app.run("review.newComment", json!({"text": "Ghi chú"})).unwrap()["id"].as_u64().unwrap() as u32;
         assert!(!app.has_drafts(&ctx), "a posted comment is in the document");
-        drafts(&mut app).replies.insert(id, "  ".to_string());
+        drafts(&mut app).reply = "  ".to_string();
         assert!(!app.has_drafts(&ctx), "a blank reply posts nothing");
-        drafts(&mut app).replies.insert(id, "Đồng ý".to_string());
+        drafts(&mut app).reply = "Đồng ý".to_string();
         assert!(app.has_drafts(&ctx), "a reply being written");
-        drafts(&mut app).replies.remove(&id);
-        drafts(&mut app).edits.insert(id, "Ghi chú".to_string());
+        drafts(&mut app).reply.clear();
+        let thread = thread_of(&app, id);
+        drafts(&mut app).editing = Some((thread, 0, "Ghi chú".to_string()));
         assert!(!app.has_drafts(&ctx), "the comment's own text");
-        drafts(&mut app).edits.insert(id, "Ghi chú mới".to_string());
+        drafts(&mut app).editing = Some((thread, 0, "Ghi chú mới".to_string()));
         assert!(app.has_drafts(&ctx), "an edit being typed");
     }
 }

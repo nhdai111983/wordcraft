@@ -95,7 +95,7 @@ fn scrolling_a_big_table_fingerprints_only_pages_coming_into_view() {
 /// (a whole A4 page at 150 % is about 7 MB of pixels rasterised and sent to the GPU per key).
 #[test]
 fn typing_draws_only_the_changed_band_of_the_page() {
-    let mut h = harness(wordcraft_engine::sample::sample_document());
+    let (mut h, _jobs) = harness(wordcraft_engine::sample::sample_document());
     h.run_steps(6);
     let (pages, bands) = (h.state().canvas.page_renders, h.state().canvas.band_renders);
     assert!(pages >= 1, "the first page was drawn whole");
