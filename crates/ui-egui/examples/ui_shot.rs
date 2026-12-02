@@ -19,8 +19,9 @@
 //! `{"language": "vi"}` sets the interface language; `{"recovery": "/abs/profile"}` turns local
 //! recovery on for that folder (File > Recover lists the copies in it).
 
+use craft::automation::control::{ControlChannel, ControlRequest};
 use wordcraft_engine::Session;
-use wordcraft_ui_egui::{ControlRequest, Services, WordApp};
+use wordcraft_ui_egui::{Services, WordApp};
 
 static READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -55,24 +56,7 @@ fn main() {
         }
         None => {}
     }
-    let mut app = WordApp::new(Session::new(doc), Services::default()).with_control(rx);
-    app.integrated_titlebar = true;
-    // `{"toolbar": true}` on any line: the NexusOffice menu bar and tool row; `{"wps": true}`: the
-    // NexusOffice WPS-style layout; `{"embedded": true}`: drawn as a tab of the NexusOffice window
-    // (no window title, no title bar room for the traffic lights).
-    let flag = |name: &str| lines.iter().any(|l| l.get(name).and_then(|v| v.as_bool()) == Some(true));
-    app.toolbar = flag("toolbar");
-    app.wps = flag("wps");
-    app.embedded = flag("embedded");
-    // `{"language": "vi"}`: the interface language, without saving it as a setting.
-    if let Some(lang) = lines.iter().find_map(|l| l.get("language").and_then(|v| v.as_str())) {
-        app.ui.language = lang.to_string();
-    }
-    // `{"recovery": "/abs/profile"}`: local recovery on that folder, for File › Recover with
-    // synthetic copies in it (follow with `{"wait": 500}` while the folder is read).
-    if let Some(dir) = lines.iter().find_map(|l| l.get("recovery").and_then(|v| v.as_str())) {
-        app.session.enable_recovery(dir.into(), std::sync::Arc::new(|| {})).expect("recovery folder");
-    }
+    let mut app = WordApp::new(Session::new(doc), Services::default()).with_control(ControlChannel::new(rx));
     if lines.first().is_some_and(|l| l.get("startScreen").is_some()) {
         app.start_screen();
     }
@@ -92,6 +76,16 @@ fn main() {
             app,
         );
     harness.input_mut().max_texture_side = Some(8192);
+    // PLAN(app-hub): craft-ui `testing` feature and craft-automation in dev-dependencies
+    // PLAN(shell-w11): assumed `wordcraft_ui_egui::ui_fonts` and `i18n::Lang::EN`
+    if let Err(error) = craft::ui::shell::embed::install(
+        &harness.ctx,
+        craft::ui::testing::install_spec(),
+        &wordcraft_ui_egui::ui_fonts(wordcraft_ui_egui::i18n::Lang::EN),
+    ) {
+        eprintln!("installing the UI runtime failed: {error:?}");
+        std::process::exit(1);
+    }
     READY.store(true, std::sync::atomic::Ordering::Relaxed);
     step_n(&mut harness, 6);
     for l in lines {
@@ -130,12 +124,10 @@ fn main() {
     }
 }
 
-/// Applies the harness's pending raw input and advances one UI frame.
+/// Hands the app's frame input to the runtime and advances one UI frame.
 fn step(harness: &mut egui_kittest::Harness<'_, WordApp>) {
-    let mut raw = std::mem::take(harness.input_mut());
     let ctx = harness.ctx.clone();
-    harness.state_mut().raw_input_hook(&ctx, &mut raw);
-    *harness.input_mut() = raw;
+    craft::ui::shell::embed::before_input(&ctx, |out| harness.state_mut().frame_input(out));
     harness.step();
 }
 

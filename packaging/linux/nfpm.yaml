@@ -3,7 +3,7 @@
 # exports VERSION and NFPM_ARCH.
 #
 #   nfpm package -f packaging/linux/nfpm.yaml -p deb -t dist/release/
-name: nexus-docs
+name: ${NFPM_NAME}
 arch: ${NFPM_ARCH}
 platform: linux
 version: ${VERSION}
@@ -69,26 +69,29 @@ overrides:
       - espeak-ng
 
 contents:
-  - src: ${STAGE}/usr/bin/nexus-docs
-    dst: /usr/bin/nexus-docs
+  - src: ${STAGE}/usr/bin/${NFPM_BIN}
+    dst: /usr/bin/${NFPM_BIN}
     file_info: { mode: 0755 }
-  - src: ${STAGE}/usr/bin/nexus-docs-cli
-    dst: /usr/bin/nexus-docs-cli
+  - src: ${STAGE}/usr/bin/${NFPM_CLI}
+    dst: /usr/bin/${NFPM_CLI}
     file_info: { mode: 0755 }
+  - src: ${STAGE}/usr/lib/
+    dst: /usr/lib/
+    type: tree
   # Named one by one rather than as a tree of /usr/share: a tree would also own shared directories
   # such as /usr/share/mime, which openSUSE's filesystem package owns with other modes, and RPM
   # refuses to install a package that conflicts with it.
-  - src: ${STAGE}/usr/share/applications/vn.sonnytech.nexus.docs.desktop
-    dst: /usr/share/applications/vn.sonnytech.nexus.docs.desktop
-  - src: ${STAGE}/usr/share/mime/packages/vn.sonnytech.nexus.docs.xml
-    dst: /usr/share/mime/packages/vn.sonnytech.nexus.docs.xml
-  - src: ${STAGE}/usr/share/metainfo/vn.sonnytech.nexus.docs.metainfo.xml
-    dst: /usr/share/metainfo/vn.sonnytech.nexus.docs.metainfo.xml
+  - src: ${STAGE}/usr/share/applications/${NFPM_APP_ID}.desktop
+    dst: /usr/share/applications/${NFPM_APP_ID}.desktop
+  - src: ${STAGE}/usr/share/mime/packages/${NFPM_APP_ID}.xml
+    dst: /usr/share/mime/packages/${NFPM_APP_ID}.xml
+  - src: ${STAGE}/usr/share/metainfo/${NFPM_APP_ID}.metainfo.xml
+    dst: /usr/share/metainfo/${NFPM_APP_ID}.metainfo.xml
   - src: ${STAGE}/usr/share/icons/hicolor/
     dst: /usr/share/icons/hicolor/
     type: tree
-  - src: ${STAGE}/usr/share/doc/nexus-docs/
-    dst: /usr/share/doc/nexus-docs/
+  - src: ${STAGE}/usr/share/doc/${NFPM_NAME}/
+    dst: /usr/share/doc/${NFPM_NAME}/
     type: tree
 
 scripts:
