@@ -111,7 +111,7 @@ mod tests {
     fn the_caret_does_not_glide_for_a_new_user() {
         let app = crate::WordApp::new(wordcraft_engine::Session::new(wordcraft_doc::Document::new()), crate::Services::default());
         assert!(!app.ui.caret_animation);
-        let old: crate::UiState = serde_json::from_str(r#"{"tab":"Insert"}"#).unwrap();
+        let old: crate::prefs::Prefs = serde_json::from_str(r#"{"tab":"Insert"}"#).unwrap();
         assert!(!old.caret_animation);
     }
 
@@ -119,15 +119,15 @@ mod tests {
     /// and shows Nexus Docs as the product, in English and Vietnamese.
     #[test]
     fn about_attributes_upstream_in_english_and_vietnamese() {
-        use crate::i18n::{Lang, current, set_current, tr};
+        use crate::i18n::{Lang, apply_language, current, tr};
         let before = current();
         for code in ["en", "vi"] {
-            set_current(Lang::from_code(code).unwrap());
+            apply_language(Lang::from_code(code).unwrap());
             let att = crate::i18n::nexus_text(ATTRIBUTION.0, ATTRIBUTION.1);
             assert!(att.contains("ArtCraft") && att.contains("WordCraft") && att.contains("MIT/Apache-2.0"), "{code}: {att}");
             assert!(tr(current(), UPSTREAM_COPYRIGHT).contains("ArtCraft"), "{code}: copyright notice kept");
             assert_eq!(crate::tl!("WordCraft"), APP_NAME);
         }
-        set_current(before);
+        apply_language(before);
     }
 }

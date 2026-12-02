@@ -143,6 +143,10 @@ pub struct CanvasState {
     pub(crate) turning: Option<crate::objects::Turning>,
     /// Page content fingerprints of the current layout, for the page revision.
     pub(crate) page_keys: PageKeys,
+    /// NexusOffice: how many page pictures were rendered whole and how many as a part (a tile or band) of a page,
+    /// shared with the renders the page source runs off the UI thread. Typing should redraw parts, not pages
+    /// (`tests/perf.rs`).
+    pub(crate) render_counts: Arc<RenderCounts>,
     /// The caret colour last worked out and the key of the place it was worked out for, so a blink doesn't rebuild the
     /// page's draw list every frame (`cursor::caret_color_at`).
     pub(crate) caret_bg: Option<(u64, Color32)>,
@@ -261,7 +265,24 @@ pub struct CanvasState {
 
 type TablePreviewKey = ((String, serde_json::Value, u64, u64, wordcraft_engine::Selection), Arc<DocLayout>);
 
+/// NexusOffice: page pictures rendered, whole and in part (see [`CanvasState::render_counts`]).
+#[derive(Debug, Default)]
+pub(crate) struct RenderCounts {
+    pub(crate) whole: std::sync::atomic::AtomicU64,
+    pub(crate) part: std::sync::atomic::AtomicU64,
+}
+
 impl CanvasState {
+    /// NexusOffice: page pictures rendered whole so far.
+    pub(crate) fn page_renders(&self) -> u64 {
+        self.render_counts.whole.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// NexusOffice: page pictures rendered as a part of a page so far.
+    pub(crate) fn band_renders(&self) -> u64 {
+        self.render_counts.part.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     /// Another document is shown in the window: everything about the page that was shown (drags,
     /// menus, the input method's composition, a scroll in progress…) starts afresh. What belongs
     /// to the window or the user stays: the colours last applied, the ruler's tab kind and the
@@ -405,6 +426,7 @@ impl Default for CanvasState {
             frame_held: false,
             turning: None,
             page_keys: PageKeys::default(),
+            render_counts: Arc::default(),
             caret_bg: None,
             markup_facts: Cell::new(None),
             scroll_to_caret: true,

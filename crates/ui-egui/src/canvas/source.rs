@@ -30,6 +30,8 @@ pub(super) struct WordPages {
     options: wordcraft_render::RenderOptions,
     /// The page a drag took an object off, and the object: rendered without it.
     hidden: Option<(usize, Pos)>,
+    /// NexusOffice: the canvas's render counters.
+    counts: Arc<super::RenderCounts>,
 }
 
 impl WordPages {
@@ -39,7 +41,8 @@ impl WordPages {
         let view = view_key(app, dim_body, hidden.as_ref().map(|(_, p)| p));
         let options = page_render_options(app, dim_body);
         let doc = Arc::new(page_doc(app).clone());
-        WordPages { doc, layout: layout.clone(), keys: RefCell::new(std::mem::take(&mut app.canvas.page_keys)), view, options, hidden }
+        let counts = Arc::clone(&app.canvas.render_counts);
+        WordPages { doc, layout: layout.clone(), keys: RefCell::new(std::mem::take(&mut app.canvas.page_keys)), view, options, hidden, counts }
     }
 
     /// The pass's document snapshot, shared with the accessibility describer so the pass holds one copy.
@@ -74,11 +77,13 @@ impl ThumbSource<usize> for WordPages {
         let cap = wordcraft_render::MAX_SIDE as f32 / longest;
         let scale = request.side as f32 / longest;
         let scale = if scale.is_finite() { scale.clamp(0.01, cap.max(0.01)) } else { 1.0 };
-        let (doc, layout) = (Arc::clone(&self.doc), Arc::clone(&self.layout));
+        let (doc, layout, counts) = (Arc::clone(&self.doc), Arc::clone(&self.layout), Arc::clone(&self.counts));
         let mut options = self.options.clone();
         options.display.hide_object = self.hidden.as_ref().filter(|(hidden, _)| *hidden == index).map(|(_, pos)| pos.clone());
         ThumbRender::Later(Box::new(move |_cancel| {
             let Some(page) = layout.pages.get(index) else { return Ok(LoadedPicture::Blank) };
+            let counter = if whole { &counts.whole } else { &counts.part };
+            counter.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let img = if whole {
                 wordcraft_render::render_page(&doc, page, scale, &options)
             } else {

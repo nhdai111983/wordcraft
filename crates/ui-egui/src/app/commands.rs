@@ -389,7 +389,7 @@ impl WordApp {
         r
     }
 
-    fn after_command(&mut self, id: &str) {
+    pub(crate) fn after_command(&mut self, id: &str) {
         self.canvas.glide.restart(craft::platform::clock::monotonic_ms());
         if id == "view.outline" {
             self.ui.nav_tab = "headings".into();

@@ -95,17 +95,26 @@ fn scrolling_a_big_table_fingerprints_only_pages_coming_into_view() {
 /// (a whole A4 page at 150 % is about 7 MB of pixels rasterised and sent to the GPU per key).
 #[test]
 fn typing_draws_only_the_changed_band_of_the_page() {
-    let (mut h, _jobs) = harness(wordcraft_engine::sample::sample_document());
-    h.run_steps(6);
-    let (pages, bands) = (h.state().canvas.page_renders, h.state().canvas.band_renders);
+    // The pictures render on the host's jobs (the page view's renders run off the UI thread): run them after each
+    // frame, as the runner would, so each keystroke's renders have happened before the next.
+    let (mut h, jobs) = harness(wordcraft_engine::sample::sample_document());
+    for _ in 0..6 {
+        h.step();
+        jobs.run_all();
+    }
+    let (pages, bands) = (h.state().canvas.page_renders(), h.state().canvas.band_renders());
     assert!(pages >= 1, "the first page was drawn whole");
     for c in "Xin chào".chars() {
         h.event(egui::Event::Text(c.to_string()));
         h.step();
+        jobs.run_all();
     }
-    h.run_steps(2);
+    for _ in 0..2 {
+        h.step();
+        jobs.run_all();
+    }
     let typed = h.state().session.doc.plain_text(StoryRef::Body);
     assert!(typed.starts_with("Xin chào") || typed.contains("Xin chào"), "the text went in");
-    assert!(h.state().canvas.band_renders >= bands + 6, "bands drawn: {}", h.state().canvas.band_renders - bands);
-    assert!(h.state().canvas.page_renders <= pages + 1, "whole pages drawn while typing: {}", h.state().canvas.page_renders - pages);
+    assert!(h.state().canvas.band_renders() >= bands + 6, "bands drawn: {}", h.state().canvas.band_renders() - bands);
+    assert!(h.state().canvas.page_renders() <= pages + 1, "whole pages drawn while typing: {}", h.state().canvas.page_renders() - pages);
 }

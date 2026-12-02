@@ -812,7 +812,7 @@ fn the_arabic_interface_is_mirrored_and_never_panics() {
     let page = drawn.iter().find(|(t, _)| t.contains(super::tr(ar, "Editing"))).map(|(_, x)| *x);
     assert!(page.is_some());
     let narrow = frame_at(&ctx, &mut app, 700.0);
-    let clipboard = x_of(&narrow, first_group);
+    let clipboard = x_of(&narrow, "Clipboard");
     assert!((350.0..700.0).contains(&clipboard), "the narrow ribbon starts at its right end: {clipboard}");
     // Side panes swap sides: Navigation is on the right.
     let _ = app.run("view.navigationPane", json!({"value": true}));
@@ -828,9 +828,7 @@ fn the_arabic_interface_is_mirrored_and_never_panics() {
         // NexusOffice: the Nexus look centres the tabs after File (`look::CENTRED_TABS`).
         let insert_before = if crate::nexus::look::CENTRED_TABS { 800.0 } else { 400.0 };
         assert!(x("File") < x("Home") && x("Home") < x("Insert") && x("Insert") < insert_before && x("Share") > 1400.0);
-        if titles {
-            assert!(x("Clipboard") < x("Font") && x("Font") < x("Styles"));
-        }
+        assert!(x("Clipboard") < x("Font") && x("Font") < x("Styles"));
         assert!(x("Cut") < 200.0, "ribbon buttons keep their icon on the left and start at the left");
         assert_eq!(app.root_env().direction, craft::i18n::Direction::Ltr);
         super::apply_language(ar);

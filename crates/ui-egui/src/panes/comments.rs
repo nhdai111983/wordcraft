@@ -290,7 +290,7 @@ pub(crate) fn flush_comment_drafts(app: &mut WordApp) -> Result<(), String> {
 
 #[cfg(test)]
 mod nexus_tests {
-    use super::drafts;
+    use super::{drafts, thread_of};
     use crate::{Services, WordApp};
     use serde_json::json;
 

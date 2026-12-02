@@ -213,7 +213,8 @@ impl Default for Prefs {
             keytips_enabled: true,
             dark_page: false,
             check_spelling: true,
-            caret_animation: true,
+            // NexusOffice: off for a new Nexus Docs user (`nexus::CARET_ANIMATION`).
+            caret_animation: crate::nexus::CARET_ANIMATION,
             keyboard: Shortcuts::default(),
             ribbon: wordcraft_engine::RibbonLayout::default(),
             caption_labels: Vec::new(),

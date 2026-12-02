@@ -12,7 +12,7 @@ use craft::update::updater::{Action, Status, Updater};
 /// What the update flow keeps between passes: the updater and whether the check at start is on.
 pub(crate) struct Runtime {
     #[cfg(not(target_arch = "wasm32"))]
-    updater: Updater,
+    pub(crate) updater: Updater,
     /// The desktop app turns the check at start on; tests and the web build leave it off.
     #[cfg(not(target_arch = "wasm32"))]
     startup_check: bool,

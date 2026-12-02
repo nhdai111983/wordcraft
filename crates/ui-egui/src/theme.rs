@@ -274,6 +274,17 @@ pub fn parse_hex(s: &str) -> Option<craft::theme::Rgba> {
     Some(craft::theme::Rgba::rgb(byte(0)?, byte(2)?, byte(4)?))
 }
 
+/// NexusOffice: the accent presets File › Options offers (the NexusOffice palette); their
+/// names in the interface language come from `nexus_vi::accent_name`.
+pub const ACCENT_PRESETS: [(&str, craft::theme::Rgba); 6] = [
+    ("Indigo", craft::theme::Rgba::rgb(0x63, 0x66, 0xF1)),
+    ("Violet", craft::theme::Rgba::rgb(0x8B, 0x5C, 0xF6)),
+    ("Mint", craft::theme::Rgba::rgb(0x10, 0xB9, 0x81)),
+    ("Amber", craft::theme::Rgba::rgb(0xF5, 0x9E, 0x0B)),
+    ("Coral", craft::theme::Rgba::rgb(0xF4, 0x3F, 0x5E)),
+    ("Sky", craft::theme::Rgba::rgb(0x0E, 0xA5, 0xE9)),
+];
+
 /// NexusOffice: the accent seed the interface draws with: the user's colour when it reads,
 /// otherwise Nexus Docs' own (a junk saved value reads as the app's own colour).
 pub fn accent_seed(saved: Option<&str>) -> craft::theme::Rgba {

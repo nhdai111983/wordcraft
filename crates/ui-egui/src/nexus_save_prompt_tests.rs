@@ -35,7 +35,7 @@ fn harness(a: WordApp) -> egui_kittest::Harness<'static, WordApp> {
     let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1000.0, 700.0)).build_ui_state(
         move |ui, app: &mut WordApp| {
             let ctx = ui.ctx().clone();
-            crate::i18n::set_current(crate::i18n::Lang::from_pref(&app.ui.language));
+            crate::i18n::apply_language(crate::i18n::Lang::from_pref(&app.ui.language));
             if fonts {
                 dialogs::show(app, &ctx);
             } else {

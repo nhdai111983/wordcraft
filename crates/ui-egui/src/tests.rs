@@ -1625,17 +1625,17 @@ fn every_cut_entry_point_publishes_to_the_clipboard() {
 fn status_keeps_the_users_file_name() {
     // A command's status (what `after_command` shows) that quotes the user's file.
     let mut a = app();
-    a.status_msg = None;
+    a.status = None;
     a.session.status = "Saved WordCraft notes.docx".into();
     a.after_command("file.save");
-    let msg = a.status_msg.as_ref().map(|(m, _)| m.clone()).unwrap_or_default();
+    let msg = a.status.as_ref().map(|st| st.text.clone()).unwrap_or_default();
     assert_eq!(msg, "Saved WordCraft notes.docx", "the file name is kept");
     // A catalog string is still translated and branded (catalogs come from craft-i18n,
     // `CRAFT_I18N_DIR`; without them nothing is a catalog key).
     if crate::i18n::catalogs_embedded() {
         a.session.status = "Researcher needs an online service; WordCraft keeps your documents offline.".into();
         a.after_command("references.researcher");
-        let msg = a.status_msg.as_ref().map(|(m, _)| m.clone()).unwrap_or_default();
+        let msg = a.status.as_ref().map(|st| st.text.clone()).unwrap_or_default();
         assert!(msg.contains("Nexus Docs keeps your documents offline"), "{msg:?}");
     }
 
@@ -1644,9 +1644,9 @@ fn status_keeps_the_users_file_name() {
     let path = dir.join("WordCraft notes.docx");
     // An OLE header (an old .doc) with nothing behind it: the engine names the file in its error.
     std::fs::write(&path, [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0, 0]).unwrap();
-    a.status_msg = None;
+    a.status = None;
     assert!(a.run("file.open", json!({"path": path.to_string_lossy()})).is_err());
-    let msg = a.status_msg.as_ref().map(|(m, _)| m.clone()).unwrap_or_default();
+    let msg = a.status.as_ref().map(|st| st.text.clone()).unwrap_or_default();
     assert!(msg.contains("WordCraft notes.docx: not a document Nexus Docs can open"), "{msg:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -1662,10 +1662,10 @@ fn check_for_updates_points_to_the_nexusoffices_installer() {
         ("en", "New versions of Nexus Docs come with the NexusOffice installer."),
         ("vi", "Phiên bản mới của Nexus Docs được cập nhật qua bộ cài NexusOffice."),
     ] {
-        crate::i18n::set_current(crate::i18n::Lang::from_code(code).unwrap());
+        crate::i18n::apply_language(crate::i18n::Lang::from_code(code).unwrap());
         let mut a = app();
         a.run("ui.checkForUpdates", json!({})).unwrap();
-        assert_eq!(a.updates_rt.status_message.as_deref(), Some(text), "{code}");
+        assert!(matches!(a.updates_rt.updater.status(), craft::update::updater::Status::Idle), "{code}: no check starts");
         let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
             |ui, app: &mut WordApp| {
                 let ctx = ui.ctx().clone();
@@ -1676,10 +1676,10 @@ fn check_for_updates_points_to_the_nexusoffices_installer() {
         );
         h.run_steps(4);
         assert!(h.query_by_label(text).is_some(), "{code}: the window shows the message");
-        assert!(h.state().updates_rt.manual_window_open, "{code}: no updater status closes it");
+        assert!(matches!(h.state().updates_rt.updater.status(), craft::update::updater::Status::Idle), "{code}: still no check after a frame");
         assert!(h.state_mut().run("help.checkForUpdates", json!({})).is_ok());
     }
-    crate::i18n::set_current(before);
+    crate::i18n::apply_language(before);
 }
 
 /// A fresh scratch folder for one test.

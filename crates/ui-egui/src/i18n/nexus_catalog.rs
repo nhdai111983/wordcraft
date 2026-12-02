@@ -298,25 +298,25 @@ mod tests {
     /// catalogs to craft-i18n.
     #[test]
     fn nexus_rows_show_in_a_vietnamese_interface() {
-        use super::super::{Lang, catalogs_embedded, current, has, set_current, t, tc, tr};
+        use super::super::{Lang, apply_language, catalogs_embedded, current, has, t, tc, tr};
         if !catalogs_embedded() {
             return;
         }
         let Some(vi) = Lang::from_code("vi") else { panic!("the Vietnamese catalog is embedded") };
         let before = current();
-        set_current(vi);
+        apply_language(vi);
         for (en, want) in ROWS {
             assert_eq!(tr(vi, en), *want, "{en:?}");
             assert_eq!(t(en), *want, "{en:?} through tl!");
             assert_eq!(tc("no such context", en), *want, "{en:?} with a context without its own row");
             assert!(has(vi, en), "{en:?} counts as translated");
         }
-        set_current(Lang::EN);
+        apply_language(Lang::EN);
         // English keeps the key, with the product's name as installed (`brand`).
         for (en, _) in ROWS {
             assert_eq!(t(en), super::super::brand(en), "English keeps {en:?}");
         }
-        set_current(before);
+        apply_language(before);
         // A row of craft-i18n's own catalog still comes from there.
         assert_eq!(tr(vi, "Close"), "Đóng");
     }
@@ -324,21 +324,21 @@ mod tests {
     /// Counts in the status bar's missing-fonts item are Vietnamese, with the number in.
     #[test]
     fn counts_show_in_a_vietnamese_interface() {
-        use super::super::{Lang, catalogs_embedded, current, set_current, tn};
+        use super::super::{Lang, apply_language, catalogs_embedded, current, tn};
         if !catalogs_embedded() {
             return;
         }
         let Some(vi) = Lang::from_code("vi") else { panic!("the Vietnamese catalog is embedded") };
         let before = current();
-        set_current(vi);
+        apply_language(vi);
         // The number comes isolated (LRI…PDI) so a right-to-left sentence can't reorder it.
-        let count = |n: u64, one: &str, other: &str| craft_i18n::strip_isolates(&tn(n, one, other));
+        let count = |n: u64, one: &str, other: &str| craft::i18n::strip_isolates(&tn(n, one, other));
         assert_eq!(count(1, "{n} font not installed", "{n} fonts not installed"), "1 phông chữ chưa cài");
         assert_eq!(count(3, "{n} font not installed", "{n} fonts not installed"), "3 phông chữ chưa cài");
         assert_eq!(count(5, "…and {n} more", "…and {n} more"), "…và 5 phông chữ khác");
-        set_current(Lang::EN);
+        apply_language(Lang::EN);
         assert_eq!(count(3, "{n} font not installed", "{n} fonts not installed"), "3 fonts not installed");
-        set_current(before);
+        apply_language(before);
     }
 
     /// Each key once, each translation non-empty and with the key's `{placeholders}`.

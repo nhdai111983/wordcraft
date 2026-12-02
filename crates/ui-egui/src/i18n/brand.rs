@@ -67,7 +67,7 @@ pub(super) fn branded(s: &str) -> &str {
 /// branded nor asked of the other catalogs (upstream's complete-catalog checks).
 pub fn nexus_text<'a>(en: &'a str, vi: &'a str) -> &'a str {
     #[cfg(test)]
-    if super::pseudo::on() {
+    if super::current() == super::Lang::PSEUDO {
         // Marked like a catalog lookup, so the untranslated-text audit sees it as handled.
         return Box::leak(format!("⟦{}⟧", en.replace('\n', "⟧\n⟦")).into_boxed_str());
     }
@@ -94,17 +94,17 @@ mod tests {
     /// Options › Agent control quotes the CLI command; every catalog shows the installed name.
     #[test]
     fn agent_control_hint_names_the_installed_cli() {
-        use super::super::{Lang, current, set_current, t};
+        use super::super::{Lang, apply_language, current, t};
         const KEY: &str = "Every command is available to scripts and AI agents: run `wordcraft-cli mcp` for an MCP server, or start the app with `--control <port>` for the JSON control channel.";
         let before = current();
         // The translations come from craft-i18n (`CRAFT_I18N_DIR`); without it only English.
         let codes: &[&str] = if super::super::catalogs_embedded() { &["en", "vi", "de", "ko", "ja"] } else { &["en"] };
         for &code in codes {
-            set_current(Lang::from_code(code).unwrap());
+            apply_language(Lang::from_code(code).unwrap());
             let shown = t(KEY);
             assert!(shown.contains("`nexus-docs-cli mcp`") && !shown.contains("wordcraft"), "{code}: {shown}");
         }
-        set_current(before);
+        apply_language(before);
     }
 
     #[test]
@@ -121,12 +121,12 @@ mod tests {
     /// keeps returning the catalog's own text (upstream's catalog tests rely on it).
     #[test]
     fn interface_lookups_show_nexus_names_in_english_and_vietnamese() {
-        use super::super::{Lang, current, set_current, t, tc, tr};
+        use super::super::{Lang, apply_language, current, t, tc, tr};
         let before = current();
-        set_current(Lang::from_code("en").unwrap());
+        apply_language(Lang::from_code("en").unwrap());
         assert_eq!(t("About WordCraft"), "About Nexus Docs");
         assert_eq!(crate::tl!("WordCraft"), "Nexus Docs");
-        set_current(Lang::from_code("vi").unwrap());
+        apply_language(Lang::from_code("vi").unwrap());
         // The Vietnamese catalog comes from craft-i18n (`CRAFT_I18N_DIR`).
         if super::super::catalogs_embedded() {
             assert_eq!(t("About WordCraft"), "Giới thiệu về Nexus Docs");
@@ -135,8 +135,8 @@ mod tests {
         assert!(!t("Show the Start screen when WordCraft starts").contains("WordCraft"));
         assert_eq!(tr(Lang::from_code("vi").unwrap(), "WordCraft"), "WordCraft");
         assert_eq!(nexus_text("Source", "Mã nguồn"), "Mã nguồn");
-        set_current(Lang::from_code("de").unwrap());
+        apply_language(Lang::from_code("de").unwrap());
         assert_eq!(nexus_text("Source", "Mã nguồn"), "Source");
-        set_current(before);
+        apply_language(before);
     }
 }

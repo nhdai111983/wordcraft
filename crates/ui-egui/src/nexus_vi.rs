@@ -71,7 +71,7 @@ pub fn accent_name(name: &str) -> &str {
 }
 
 /// A tooltip naming a command and its key, `Dán (Ctrl+V)`: `label` is in the interface language,
-/// `key` as [`crate::widgets::shortcut_text`] writes it for this platform (QC-DOC-13).
+/// `key` written the platform's way by the keymap (QC-DOC-13).
 pub fn with_key(label: &str, key: &str) -> String {
     if key.is_empty() { label.to_string() } else { format!("{label} ({key})") }
 }
@@ -137,23 +137,30 @@ mod tests {
         assert_eq!(a.session.format_length(72.0), "1\"");
     }
 
+    /// A Vietnamese interface writes numbers with a decimal comma (the region follows it), an
+    /// English one with a point. The fields format with the session's region (upstream's
+    /// `Unit::number`), so the region is what this checks.
     #[test]
     fn numbers_use_the_regions_decimal_separator() {
         let ctx = egui::Context::default();
         let mut a = app();
+        let num = |a: &WordApp, v: f32| wordcraft_geom::Unit::Points.number(v, a.session.region().decimal());
         a.ui.language = "vi".into();
         a.logic(&ctx);
-        assert_eq!((num(1.15), num(0.5), num(2.0)), ("1,15".to_string(), "0,5".to_string(), "2".to_string()));
+        assert_eq!((num(&a, 1.15), num(&a, 0.5), num(&a, 2.0)), ("1,15".to_string(), "0,5".to_string(), "2".to_string()));
         a.ui.language = "en".into();
         a.logic(&ctx);
-        assert_eq!(num(1.15), "1.15");
+        assert_eq!(num(&a, 1.15), "1.15");
     }
 
     /// QC-DOC-13: keys are written the platform's way (Go To's tooltip), not the Mac's on Windows.
     #[test]
     fn paste_names_the_platforms_key() {
         let a = app();
-        let key = crate::widgets::shortcut_text(&a, "edit.paste");
+        let spec = a.session.registry.get("edit.paste").expect("Paste is a command");
+        let first = spec.shortcut.split(" / ").next().unwrap_or_default();
+        let chord = craft::keymap::Chord::parse(first).expect("Paste has a key");
+        let key = chord.display(craft::keymap::Platform::current());
         if cfg!(target_os = "macos") {
             assert_eq!(key, "⌘V");
         } else {
@@ -172,11 +179,11 @@ mod tests {
         assert_eq!(os_user_name(env(&[("USER", "root")])), None);
         assert_eq!(os_user_name(env(&[("USERNAME", "  ")])), None);
         let before = crate::i18n::current();
-        crate::i18n::set_current(crate::i18n::Lang::from_pref("vi"));
+        crate::i18n::apply_language(crate::i18n::Lang::from_pref("vi"));
         assert_eq!(accent_name("Amber"), "Hổ phách");
-        crate::i18n::set_current(crate::i18n::Lang::from_pref("en"));
+        crate::i18n::apply_language(crate::i18n::Lang::from_pref("en"));
         assert_eq!(accent_name("Amber"), "Amber");
-        crate::i18n::set_current(before);
+        crate::i18n::apply_language(before);
         for (n, _) in crate::theme::ACCENT_PRESETS {
             assert_ne!(accent_name(n), "", "{n}");
         }
