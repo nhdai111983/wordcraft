@@ -43,7 +43,9 @@ static APP_SIZES: std::sync::LazyLock<std::sync::Arc<craft::theme::AppSizes>> = 
 impl WordApp {
     /// Creates the app: adopts the system locale, then initializes the document session, UI state,
     /// services, printing, canvas, dialogs, previews and font tracking.
-    pub fn new(session: Session, services: Services) -> Self {
+    pub fn new(mut session: Session, services: Services) -> Self {
+        // NexusOffice (QC-CHUNG-05): comments and tracked changes are by the computer's user.
+        crate::nexus_vi::os_author(&mut session);
         // The app's own icons (ribbon, menus) sit beside the framework's catalog; registering twice is a no-op.
         crate::icons::register();
         // Numeral › System follows the system locale, found here rather than in layout.
@@ -150,6 +152,11 @@ impl WordApp {
             change_picture_target,
             recipient_list_pending,
             ribbon_dropped,
+            host_menus: Vec::new(),
+            embedded: false,
+            drawn_in: egui::Rect::NOTHING,
+            nexus_host_region: None,
+            nexus_region_set: None,
             nav_search_focus,
             escape_free,
             status_counts,
@@ -213,7 +220,9 @@ impl WordApp {
             .mode(self.ui.theme.mode())
             .wheel_speed(WheelSpeed::new(line, point))
             .alt_code_pages(AltCodePages::new(ansi, oem))
-            .set(ComponentSet::Productivity);
+            .set(ComponentSet::Productivity)
+            // NexusOffice: Nexus Docs' indigo, or the colour the user picked.
+            .accent(Some(theme::accent_seed(self.ui.accent.as_deref())));
         env.motion = self.ui.animations.motion();
         env.sizes = std::sync::Arc::clone(&APP_SIZES);
         env
@@ -227,6 +236,14 @@ impl WordApp {
             Some(ctx) => root.resolved(ctx),
             None => root.resolved_for(craft::theme::SystemAppearance::default()),
         }
+    }
+
+    /// The recovery copies a window offers to restore: every copy but the one this session keeps
+    /// for its own open document (NexusOffice: that one is seconds old and restoring it would only
+    /// replace the document with itself).
+    pub(crate) fn recovery_list(&self) -> Vec<wordcraft_engine::recovery::RecoveryInfo> {
+        let own = self.session.recovery_current();
+        self.session.recovery_documents().into_iter().filter(|d| Some(d.id.as_str()) != own).collect()
     }
 
     /// Whether the interface draws in dark mode, `System` resolved.
@@ -324,6 +341,8 @@ impl WordApp {
             self.ctx = Some(ctx.clone());
         }
         updates_ui::tick(self, ctx);
+        // NexusOffice (QC-DOC-02): "Automatic" region follows a Vietnamese interface.
+        crate::nexus_vi::sync_region(self, lang.code());
         crate::language_packs::tick(self);
         // PDFs and prints show a page reference or a REF to a missing bookmark in the
         // interface's language, as Word prints them in its own.
@@ -374,7 +393,7 @@ impl WordApp {
         }
         if !self.recovery_seen && self.session.recovery_ready() {
             self.recovery_seen = true;
-            if !backstage::recovery_list(self).is_empty() && !self.session.dirty {
+            if !self.recovery_list().is_empty() && !self.session.dirty {
                 self.ui.backstage = true;
                 self.ui.backstage_page = "recover".into();
             }

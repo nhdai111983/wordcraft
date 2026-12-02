@@ -94,13 +94,13 @@ fn odf_model(doc: &Document) -> Result<craft_wordmodel::Document, String> {
 }
 
 pub fn export(doc: &Document) -> Result<Vec<u8>, String> {
-    craft_odf::text::export(&odf_model(doc)?)
+    craft_odf::text::export(&odf_model(doc)?).map(crate::nexus::odt_package)
 }
 
 pub fn export_template(doc: &Document) -> Result<Vec<u8>, String> {
-    craft_odf::text::export_template(&odf_model(doc)?)
+    craft_odf::text::export_template(&odf_model(doc)?).map(crate::nexus::odt_package)
 }
 
 pub fn export_flat(doc: &Document) -> Result<Vec<u8>, String> {
-    craft_odf::text::export_flat(&odf_model(doc)?)
+    craft_odf::text::export_flat(&odf_model(doc)?).map(crate::nexus::odt_flat)
 }

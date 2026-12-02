@@ -258,3 +258,24 @@ impl From<Animations> for String {
 mod legacy;
 #[allow(unused_imports)]
 pub use legacy::*;
+
+/// NexusOffice: Nexus Docs' accent seed (SonnyTech design system, `NexusOffices/DESIGN_SYSTEM.md`:
+/// identity #6366F1), from which the runtime derives every accent shade, light and dark, at the
+/// contrast each use needs. A colour the user picks (File › Options, `ui.accent`) replaces it.
+pub const NEXUS_ACCENT: craft::theme::Rgba = craft::theme::Rgba::rgb(0x63, 0x66, 0xF1);
+
+/// NexusOffice: `#RRGGBB` or `RRGGBB` → colour; anything else `None`.
+pub fn parse_hex(s: &str) -> Option<craft::theme::Rgba> {
+    let h = s.trim().trim_start_matches('#');
+    if h.len() != 6 {
+        return None;
+    }
+    let byte = |i: usize| h.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok());
+    Some(craft::theme::Rgba::rgb(byte(0)?, byte(2)?, byte(4)?))
+}
+
+/// NexusOffice: the accent seed the interface draws with: the user's colour when it reads,
+/// otherwise Nexus Docs' own (a junk saved value reads as the app's own colour).
+pub fn accent_seed(saved: Option<&str>) -> craft::theme::Rgba {
+    saved.and_then(parse_hex).unwrap_or(NEXUS_ACCENT)
+}

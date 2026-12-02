@@ -87,18 +87,6 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) -> RibbonOutput<String> {
         reading_toolbar(app, ui);
         return no_ribbon();
     }
-    let (tabs, user_tabs) = sync_tabs(app);
-    tab_strip(app, ui, &t, &tabs, &user_tabs);
-    if app.ui.ribbon_collapsed {
-        return;
-    }
-    ribbon_panel(app, ui, &t, &tabs, &user_tabs);
-}
-
-/// The tabs shown now, after the contextual ones came or went (File first), and the user's tab
-/// list (Customize Ribbon). Switches to the Equation or Outlining tab and back as the selection or
-/// view asks, and away from a tab that is no longer shown.
-pub(crate) fn sync_tabs(app: &mut WordApp) -> (Vec<(String, bool)>, Vec<wordcraft_engine::ribbon::TabEntry>) {
     // Editing an equation brings up the Equation tab; leaving it goes back.
     if app.session.math.is_some() {
         if app.equation_prev_tab.is_none() {
@@ -246,44 +234,6 @@ fn tab_body(row: &mut RibbonRow<'_>, app: &mut WordApp, tab: &str) {
         "Outlining" => outlining(row, app),
         "Chart Design" => chart_design(row, app),
         _ => home(row, app),
-    }
-}
-
-/// The current tab's groups, left to right (each through [`crate::widgets::group`]), then the
-/// user's custom groups on it.
-pub(crate) fn tab_groups(app: &mut WordApp, ui: &mut Ui, user_tabs: &[wordcraft_engine::ribbon::TabEntry]) {
-    let entry = user_tabs.iter().find(|e| e.name == app.ui.tab);
-    match entry {
-        // Every tab hidden: nothing to show.
-        Some(e) if e.hidden => return,
-        Some(e) if e.custom => return custom_groups(app, ui, &e.groups),
-        _ => {}
-    }
-    match app.ui.tab.as_str() {
-        "Home" => home(app, ui),
-        "Insert" => insert(app, ui),
-        "Draw" => draw(app, ui),
-        "Design" => design(app, ui),
-        "Layout" => layout(app, ui),
-        "References" => references(app, ui),
-        "Mailings" => mailings(app, ui),
-        "Review" => review(app, ui),
-        "View" => view(app, ui),
-        "Developer" => developer(app, ui),
-        "Zotero" => zotero(app, ui),
-        "Help" => help(app, ui),
-        "Table Design" => table_design(app, ui),
-        "Table Layout" => table_layout(app, ui),
-        "Equation" if app.session.math.is_some() => crate::equation_tab::show(app, ui),
-        "Picture Format" => picture_format(app, ui),
-        "Shape Format" => shape_format(app, ui),
-        "SmartArt Design" => smart_art_design(app, ui),
-        "Outlining" => outlining(app, ui),
-        "Chart Design" => chart_design(app, ui),
-        _ => home(app, ui),
-    }
-    if let Some(e) = entry {
-        custom_groups(app, ui, &e.groups);
     }
 }
 

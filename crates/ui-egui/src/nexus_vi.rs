@@ -30,25 +30,6 @@ pub(crate) fn sync_region(app: &mut WordApp, ui: &str) {
     app.session.set_system_region(want);
 }
 
-/// A plain number (line spacing 1,15, a pen 0,5 pt) written with the region's decimal separator
-/// (QC-DOC-10).
-pub fn num(v: f32) -> String {
-    let sep = crate::options::decimal();
-    let s = v.to_string();
-    if sep == '.' { s } else { s.replace('.', &sep.to_string()) }
-}
-
-/// A number field written and read with the region's decimal separator; typing either separator
-/// works (QC-DOC-10).
-pub fn regional(d: egui::DragValue<'_>) -> egui::DragValue<'_> {
-    let sep = crate::options::decimal();
-    d.custom_formatter(move |n, decimals| {
-        let s = egui::emath::format_with_decimals_in_range(n, decimals);
-        if sep == '.' { s } else { s.replace('.', &sep.to_string()) }
-    })
-    .custom_parser(|text| text.trim().replace(',', ".").parse::<f64>().ok())
-}
-
 /// The engine's placeholder author name, used until someone names themselves.
 const DEFAULT_AUTHOR: &str = "Nexus Docs User";
 

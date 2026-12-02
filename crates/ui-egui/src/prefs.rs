@@ -56,6 +56,10 @@ pub struct Prefs {
     pub font_picker: craft::font_manager::picker::FontPickerSettings,
     /// Interface theme: light, dark, or follow the OS appearance (#115).
     pub theme: theme::Appearance,
+    /// NexusOffice: the accent colour the user picked (`#RRGGBB`); `None` = the app's own
+    /// (Nexus Docs' indigo, [`theme::NEXUS_ACCENT`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accent: Option<String>,
     /// Interface size (#475, #822): Auto (the display scale the system reports) or an absolute
     /// size in percent. Junk saved values read as Auto; out-of-range ones are clamped to 50–300 %.
     #[serde(rename = "uiScale")]
@@ -187,6 +191,7 @@ impl Default for Prefs {
             recent_colors: Vec::new(),
             font_picker: craft::font_manager::picker::FontPickerSettings::default(),
             theme: theme::Appearance::default(),
+            accent: None,
             interface_size: theme::InterfaceSize::default(),
             legacy_interface_size: None,
             animations: theme::Animations::default(),

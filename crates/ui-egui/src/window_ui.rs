@@ -136,6 +136,12 @@ impl WordApp {
     pub(crate) fn swap_window(&mut self, w: &mut WindowUi) {
         let WordApp {
             // App-wide.
+            // NexusOffice: the host's menus and embedding, and the region bookkeeping, are the app's.
+            host_menus: _,
+            embedded: _,
+            drawn_in: _,
+            nexus_host_region: _,
+            nexus_region_set: _,
             // A close operation walks every window's documents, so it outlives a window swap.
             closing: _,
             session: _,

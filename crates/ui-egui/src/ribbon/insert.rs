@@ -403,17 +403,3 @@ fn drop_cap_items(ui: &mut Ui, app: &mut WordApp) {
     Divider::horizontal().show(ui);
     MenuItem::command(CommandRef::with_params("ui.dialog", json!({"name": "dropCap"}))).label(crate::tl!("Drop Cap Options…")).show(ui);
 }
-
-/// Insert › Date & Time: today's date in each format offered for the caret's language (26/10/2026,
-/// "Thứ Hai, 26 tháng 10 năm 2026"… in Vietnamese text); a click inserts that one.
-fn date_time_items(ui: &mut Ui, app: &mut WordApp) {
-    use wordcraft_engine::cmd::insert as ins;
-    let lang = ins::caret_lang(&app.session);
-    for pic in ins::date_formats(lang.as_deref()) {
-        let sample = ins::format_date_in(pic, lang.as_deref());
-        if ui.add(egui::Button::new(sample).min_size(egui::vec2(200.0, 0.0))).clicked() {
-            crate::widgets::run_from_ribbon(app, "insert.dateTime", json!({"format": pic, "lang": lang}));
-            ui.close();
-        }
-    }
-}

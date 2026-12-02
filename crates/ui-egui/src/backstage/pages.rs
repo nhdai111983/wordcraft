@@ -27,7 +27,8 @@ pub(super) fn recovery(ui: &mut Ui, app: &mut WordApp) {
     if !app.session.recovery_ready() {
         let _ = Text::new(label("Local recovery is unavailable or still loading.")).show(ui);
     }
-    let documents = app.session.recovery_documents();
+    // NexusOffice: not the copy this session keeps of its own open document ([`WordApp::recovery_list`]).
+    let documents = app.recovery_list();
     if documents.is_empty() && app.session.recovery_ready() {
         let _ = Text::new(label("No recovery copies.")).show(ui);
     }

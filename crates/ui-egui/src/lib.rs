@@ -55,9 +55,7 @@ pub mod md_source;
 pub mod mini_toolbar;
 pub mod nexus;
 pub mod nexus_save_prompt;
-pub mod nexus_toolbar;
 pub mod nexus_vi;
-pub mod nexus_wps;
 pub mod objects;
 pub mod options;
 /// The window identity of the channel this build runs as (stable or Nightly).
@@ -442,6 +440,20 @@ pub struct WordApp {
     /// The font database's [`generation`](wordcraft_fonts::FontDb::generation) last seen: when
     /// fonts are added or removed (by any route) the font lists and the layout are refreshed.
     font_generation: u64,
+    /// Menus a host program adds after the app's own (the NexusOffice window adds its "Nexus AI"
+    /// menu this way): `(title, contents)`. Empty in the stand-alone app.
+    pub host_menus: Vec<(String, Box<dyn FnMut(&mut egui::Ui)>)>,
+    /// NexusOffice: drawn inside another program's window (a tab of the NexusOffice window): the
+    /// app leaves the window alone and has one window, as the web app does ([`WordApp::embed`]).
+    /// Off in the stand-alone app.
+    pub embedded: bool,
+    /// NexusOffice: the rectangle the app was last drawn in (its tab, when
+    /// [`embedded`](Self::embedded)), which "Lưu thay đổi?" dims and centres on.
+    pub(crate) drawn_in: egui::Rect,
+    /// NexusOffice (QC-DOC-02, [`nexus_vi::sync_region`]): the region the host gave the session,
+    /// and the one this window last set for the interface language.
+    pub(crate) nexus_host_region: Option<wordcraft_engine::Region>,
+    pub(crate) nexus_region_set: Option<wordcraft_engine::Region>,
     /// Focus (#1678): the ribbon is dropped down from the Focus bar, over the page. The shell
     /// owns the flag while it draws; the app reads it back after each pass.
     pub(crate) ribbon_dropped: bool,

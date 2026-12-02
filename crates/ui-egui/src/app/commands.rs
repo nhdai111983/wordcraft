@@ -570,16 +570,10 @@ impl WordApp {
             let hex = v.as_str().map(str::trim).filter(|h| !h.is_empty());
             match hex.map(theme::parse_hex) {
                 Some(None) => return Err(format!("unknown colour {v}; use #RRGGBB")),
-                Some(Some(c)) => {
-                    self.ui.accent = Some(format!("#{:02X}{:02X}{:02X}", c.r(), c.g(), c.b()));
-                    theme::set_accent(Some(c));
-                }
-                None => {
-                    self.ui.accent = None;
-                    theme::set_accent(None);
-                }
+                Some(Some(c)) => self.ui.accent = Some(format!("#{:02X}{:02X}{:02X}", c.0[0], c.0[1], c.0[2])),
+                // The root values are built from the settings every frame, so this applies at once.
+                None => self.ui.accent = None,
             }
-            self.applied_theme = None;
         }
         Ok(json!({"accent": self.ui.accent}))
     }
@@ -592,8 +586,9 @@ impl WordApp {
                 // NexusOffices: never upstream's updater (`nexus::UPDATES`); the window says where
                 // new versions come from.
                 if !crate::nexus::UPDATES {
-                    self.updates_rt.manual_window_open = true;
-                    self.updates_rt.status_message = Some(crate::nexus::updates_message().to_string());
+                    let alert =
+                        craft::ui::dialog::Alert::new(crate::i18n::t("Check for Updates").to_string(), crate::nexus::updates_message().to_string());
+                    self.dialog_host.open(craft::ui::dialog::HostedAlert::new(alert));
                     return Some(Ok(Value::Null));
                 }
                 crate::updates_ui::check(self);

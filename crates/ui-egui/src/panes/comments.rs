@@ -119,6 +119,18 @@ pub(crate) fn has_comment_drafts(app: &WordApp) -> bool {
     state_has_drafts(&app.canvas.comments)
 }
 
+/// NexusOffice: whether a draft would change the open document: an edit that differs from its
+/// comment's text, or a reply that isn't blank (what moving the document to another window would
+/// leave behind). [`has_comment_drafts`] also counts an untouched edit or a blank reply.
+pub(crate) fn has_changing_comment_drafts(app: &WordApp) -> bool {
+    let state = &app.canvas.comments;
+    let edit_changes = state.editing.as_ref().is_some_and(|(thread, index, text)| {
+        let comment = u32::try_from(thread.0).ok().and_then(|root| message_id(app, root, *index)).and_then(|id| app.session.doc.comments.get(&id));
+        comment.is_some_and(|c| *text != app.session.doc.plain_text(StoryRef::Part(c.part)))
+    });
+    edit_changes || !state.reply.trim().is_empty()
+}
+
 /// Whether `state` holds a comment or reply draft: the open document's, or a parked document's.
 pub(crate) fn state_has_drafts(state: &CommentsPanelState) -> bool {
     state.editing.is_some() || !state.reply.is_empty()

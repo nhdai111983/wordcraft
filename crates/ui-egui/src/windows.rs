@@ -218,6 +218,20 @@ impl WordApp {
         self.windows.viewport_of(ctx, id).unwrap_or(ViewportId::ROOT)
     }
 
+    /// NexusOffice: draw inside a tab of the host's window. The app then has one window, as the
+    /// web app does: documents get no native window of their own, and the app never titles,
+    /// focuses or moves the host's window or takes its close button for its own.
+    ///
+    /// The document the session holds now is the one the window shows: a host that replaced it
+    /// (`session.set_document`) before calling this keeps a dialog opened on it afterwards (the
+    /// password prompt of a file it opens) on the first frame, which would otherwise take it for
+    /// a document switch and close the dialog.
+    pub fn embed(&mut self) {
+        self.embedded = true;
+        self.windows.single();
+        self.sync_document();
+    }
+
     /// Whether a close request for the root viewport closes only the window drawn there: true
     /// while other windows are open. The root adopts another entry then, and the host keeps the
     /// app running.

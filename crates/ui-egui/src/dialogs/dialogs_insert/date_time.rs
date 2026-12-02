@@ -45,6 +45,46 @@ pub(crate) fn date_time_previews_at(unix: u64) -> impl Iterator<Item = String> {
         .iter()
         .chain(DATE_FORMATS.iter())
         .flat_map(move |picture| ["pt-BR", "en-US"].map(|lang| wordcraft_engine::cmd::insert::format_date_at_in(picture, Some(lang), unix, offset)))
+        // NexusOffice: the Vietnamese pictures' previews too.
+        .chain(VI_DATE_FORMATS.iter().map(move |picture| wordcraft_engine::cmd::insert::format_date_at_in(picture, Some("vi-VN"), unix, offset)))
+}
+
+/// NexusOffice (QC-DOC-03): Vietnamese text gets the Vietnamese pictures of Insert › Date & Time's
+/// menu (26/10/2026, "Thứ Hai, 26 tháng 10 năm 2026"…).
+const VI_DATE_FORMATS: &[&str] = wordcraft_engine::cmd::insert::DATE_FORMATS_VI;
+
+/// NexusOffice (QC-DOC-03): the dialog's language. A saved choice (`pt…` is Portuguese (Brazil),
+/// `vi…` Vietnamese, anything else English (United States)); without one, Vietnamese text at the
+/// caret ([`caret_lang`](wordcraft_engine::cmd::insert::caret_lang), the Date & Time menu's
+/// choice) or, for text in no language, a Vietnamese interface opens it in Vietnamese.
+pub(super) fn dialog_language(saved: &str, caret: Option<&str>, interface: &str) -> &'static str {
+    let vi = |l: &str| wordcraft_engine::nexus_vi::is_vi(Some(l));
+    let pt = |l: &str| l.to_ascii_lowercase().starts_with("pt");
+    if !saved.is_empty() {
+        return if pt(saved) {
+            "pt-BR"
+        } else if vi(saved) {
+            "vi-VN"
+        } else {
+            "en-US"
+        };
+    }
+    if caret.map_or(vi(interface), vi) {
+        "vi-VN"
+    } else if pt(interface) {
+        "pt-BR"
+    } else {
+        "en-US"
+    }
+}
+
+/// The pictures the dialog offers for `language`.
+fn formats_for(language: &str) -> &'static [&'static str] {
+    match language {
+        "pt-BR" => PT_DATE_FORMATS,
+        "vi-VN" => VI_DATE_FORMATS,
+        _ => DATE_FORMATS,
+    }
 }
 
 /// State of the Word-like Insert > Date & Time dialog.
@@ -100,8 +140,17 @@ impl WordForm for DateTimeForm {
                 }
             });
             Stack::new().show(ui, |ui, _| {
-                let entries = [Entry::new(0u8, word("Portuguese (Brazil)")), Entry::new(1u8, word("English (United States)"))];
-                let current = Mixed::Same(if self.language == "pt-BR" { 0u8 } else { 1u8 });
+                // NexusOffice: Vietnamese is a choice too (QC-DOC-03).
+                let entries = [
+                    Entry::new(0u8, word("Portuguese (Brazil)")),
+                    Entry::new(1u8, word("English (United States)")),
+                    Entry::new(2u8, word("Vietnamese")),
+                ];
+                let current = Mixed::Same(match self.language.as_str() {
+                    "pt-BR" => 0u8,
+                    "vi-VN" => 2u8,
+                    _ => 1u8,
+                });
                 let picked = Field::new(word("Language"))
                     .show(ui, |ui, _| Select::new(word("Language"), Bind::given(current), &entries).show(ui).value().copied())
                     .inner
@@ -115,6 +164,10 @@ impl WordForm for DateTimeForm {
                     Some(1) if self.language != "en-US" => {
                         self.language = "en-US".into();
                         self.format = DATE_FORMATS[0].into();
+                    }
+                    Some(2) if self.language != "vi-VN" => {
+                        self.language = "vi-VN".into();
+                        self.format = VI_DATE_FORMATS.first().copied().unwrap_or_default().into();
                     }
                     _ => {}
                 }

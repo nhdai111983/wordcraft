@@ -20,7 +20,7 @@ fn asking(dir: &std::path::Path) -> (WordApp, std::path::PathBuf) {
     let mut s = Session::new(wordcraft_doc::Document::from_text("Bản gốc"));
     s.run("file.save", &json!({"path": path.to_string_lossy()})).unwrap();
     let mut a = WordApp::new(Session::new(wordcraft_doc::Document::new()), Services::default());
-    a.wps = true;
+
     a.embedded = true;
     a.ui.language = "vi".into();
     a.run("file.open", json!({"path": path.to_string_lossy()})).unwrap();

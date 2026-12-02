@@ -28,4 +28,7 @@ pub struct Services {
     pub templates_dir: Option<std::path::PathBuf>,
     /// Files the system asked the app to open, and files dropped on a window, read once per frame.
     pub intake: Option<craft::platform::open::FileIntake>,
+    /// NexusOffice: a host showing documents in tabs makes a new document (File › New, Ctrl+N,
+    /// a template; the `file.new` params) in a tab of its own instead of in place of this one.
+    pub new_document: Option<Box<dyn Fn(serde_json::Value)>>,
 }
