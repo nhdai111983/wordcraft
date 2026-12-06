@@ -487,6 +487,10 @@ const ROWS: &[(&str, &str)] = &[
     ("not a document Nexus Docs can open ({detail})", "Nexus Docs không mở được tài liệu này ({detail})"),
     ("unsupported format `.{ext}` (not a document or text file)", "định dạng .{ext} không được hỗ trợ (không phải tài liệu hay tệp văn bản)"),
     ("can't save as `.{ext}`", "không lưu được dưới dạng .{ext}"),
+    (
+        "`{name}` was changed or removed by another program after it was opened or saved here",
+        "{name} đã bị chương trình khác sửa hoặc xóa sau khi được mở hoặc lưu ở đây",
+    ),
     ("not a valid zip package: {detail}", "tệp bị hỏng hoặc không phải tệp Word hợp lệ ({detail})"),
     ("missing part: {detail}", "tệp bị hỏng, thiếu phần {detail}"),
     ("malformed XML: {detail}", "tệp bị hỏng, nội dung XML sai ({detail})"),

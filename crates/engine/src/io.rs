@@ -784,7 +784,9 @@ pub fn package_title(path: &std::path::Path, max_file: u64, max_part: u64) -> Op
 
 /// How a file looks on disk without reading it: its size and last-modified time. Another
 /// program's write changes one or both, so a document compares the stamp it took when it read or
-/// saved the file with the file's stamp now before AutoSave writes over it (#7069).
+/// saved the file with the file's stamp now before AutoSave writes over it (#7069). A writer
+/// that keeps both (same size, and the modified time set back) goes unseen: the check reads no
+/// content, so AutoSave costs no read of the file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FileStamp {
     len: u64,
@@ -810,7 +812,7 @@ struct ChangedOnDisk(String);
 
 impl std::fmt::Display for ChangedOnDisk {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{} was changed or removed by another program after it was opened or saved here", self.0)
+        write!(f, "`{}` was changed or removed by another program after it was opened or saved here", self.0)
     }
 }
 

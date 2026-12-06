@@ -22,10 +22,10 @@ pub(super) fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     write_checked(path, bytes, || Ok(())).map(|_| ())
 }
 
-/// [`write`], calling `check` once the new bytes are ready, just before they replace (or create)
-/// the destination: an error from it leaves the destination as it was. Returns the new file's
+/// [`write`], calling `check` once the new bytes are ready, just before each try to replace (or
+/// create) the destination: an error from it leaves the destination as it was. Returns the new file's
 /// metadata as it was put in place (a rename keeps its size and modified time).
-pub(super) fn write_checked(path: &Path, bytes: &[u8], check: impl FnOnce() -> io::Result<()>) -> io::Result<fs::Metadata> {
+pub(super) fn write_checked(path: &Path, bytes: &[u8], check: impl Fn() -> io::Result<()>) -> io::Result<fs::Metadata> {
     let permissions = match fs::metadata(path) {
         Ok(meta) if meta.is_file() => Some(meta.permissions()),
         Ok(_) => None,
@@ -108,7 +108,7 @@ fn not_supported(e: &io::Error) -> bool {
 fn replace_with(
     path: &Path,
     private: bool,
-    check: impl FnOnce() -> io::Result<()>,
+    check: impl Fn() -> io::Result<()>,
     prepare: impl FnOnce(&mut File) -> io::Result<()>,
 ) -> io::Result<fs::Metadata> {
     let mut temp = match Temporary::create(path, private) {
@@ -123,10 +123,7 @@ fn replace_with(
         Err(e) => return Err(e),
     };
     prepare(temp.file()?)?;
-    check()?;
-    let meta = temp.file()?.metadata()?;
-    temp.commit(path)?;
-    Ok(meta)
+    temp.commit(path, &check)
 }
 
 /// No temporary file may be created beside `path` (`refused` says why). A file that doesn't exist
@@ -146,8 +143,12 @@ fn create_directly(path: &Path, refused: io::Error, prepare: impl FnOnce(&mut Fi
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return Err(guided(e, "Nexus Docs can't create files in this folder.")),
         Err(e) => return Err(e),
     };
-    let failed = match prepare(&mut file).and_then(|()| file.metadata()) {
-        Ok(meta) => return Ok(meta),
+    // Closed before its metadata is read: Windows settles a file's last-write time only then.
+    let failed = match prepare(&mut file) {
+        Ok(()) => {
+            drop(file);
+            return fs::metadata(path);
+        }
         Err(failed) => failed,
     };
     drop(file);
@@ -287,24 +288,31 @@ impl Temporary {
         self.file.as_mut().ok_or_else(|| io::Error::other("save temporary file is closed"))
     }
 
-    fn commit(self, destination: &Path) -> io::Result<()> {
-        self.commit_with(destination, &RealShare)
+    fn commit(self, destination: &Path, check: &dyn Fn() -> io::Result<()>) -> io::Result<fs::Metadata> {
+        self.commit_with(destination, &RealShare, check)
     }
 
     /// Puts the file in place. A replacement refused because the file is busy is tried again for a
     /// moment. Some network shares delete the old file and only then fail (upstream #4931): the
     /// temporary file is the only copy left, so it goes in the empty place or, if it can't, is
-    /// kept where it is and the error names it.
-    fn commit_with(mut self, destination: &Path, share: &impl Share) -> io::Result<()> {
-        // Close before replacement, including on Windows.
+    /// kept where it is and the error names it. `check` is asked before every try: what kept the
+    /// file busy may have been another program writing it, and a file that is gone may have been
+    /// removed by one.
+    ///
+    /// Returns the file's metadata as it went in. It is closed first, before replacement and
+    /// before the metadata is read: Windows settles a file's last-write time only once its writing
+    /// handles close, and a rename keeps it.
+    fn commit_with(mut self, destination: &Path, share: &impl Share, check: &dyn Fn() -> io::Result<()>) -> io::Result<fs::Metadata> {
         drop(self.file.take());
+        let meta = fs::metadata(&self.path)?;
         let replacing = !share.is_gone(destination);
         let mut tries = 0;
         let refused = loop {
+            check()?;
             match share.rename(&self.path, destination) {
                 Ok(()) => {
                     self.committed = true;
-                    return Ok(());
+                    return Ok(meta);
                 }
                 Err(e) if is_busy(&e) && tries < BUSY_RETRIES && !share.is_gone(destination) => {
                     tries += 1;
@@ -319,10 +327,10 @@ impl Temporary {
         // From here on the old file is gone: never remove this copy.
         self.committed = true;
         // A link is refused when a file is there, so another program's new file is safe.
-        match share.link(&self.path, destination) {
+        match check().and_then(|()| share.link(&self.path, destination)) {
             Ok(()) => {
                 let _ = fs::remove_file(&self.path);
-                Ok(())
+                Ok(meta)
             }
             Err(_) => Err(io::Error::new(
                 refused.kind(),
@@ -433,7 +441,7 @@ mod tests {
         let mut temp = Temporary::create(&path, true).unwrap();
         temp.file().unwrap().write_all(b"Edited.").unwrap();
         let name = temp.path.display().to_string();
-        let saved = temp.commit_with(&path, share);
+        let saved = temp.commit_with(&path, share, &|| Ok(())).map(|_| ());
         let left = fs::read_dir(&d.0).unwrap().map(|e| e.unwrap().path()).filter(|p| *p != path).map(|p| fs::read(p).unwrap()).collect();
         (saved, fs::read(&path).ok(), left, name)
     }
@@ -472,6 +480,52 @@ mod tests {
         assert!(err.to_string().contains(&name), "and the error says where: {err}");
     }
 
+    /// A checked save (AutoSave) asks again before every try: another program that wrote or removed
+    /// the file while it was busy keeps what it did, and the new text isn't lost either.
+    #[test]
+    fn a_checked_save_never_undoes_what_another_program_did_meanwhile() {
+        let changed = |path: &Path| {
+            let same = fs::read(path).is_ok_and(|b| b == b"Original.");
+            if same { Ok(()) } else { Err(io::Error::other("changed by another program")) }
+        };
+        /// Another program writes or removes the file while the save waits.
+        struct Meddler {
+            removes: bool,
+        }
+        impl Share for Meddler {
+            fn rename(&self, _: &Path, to: &Path) -> io::Result<()> {
+                if self.removes {
+                    fs::remove_file(to)?
+                } else {
+                    fs::write(to, b"Theirs.")?
+                }
+                Err(io::Error::from(io::ErrorKind::ResourceBusy))
+            }
+            fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
+                fs::hard_link(from, to)
+            }
+            fn is_gone(&self, path: &Path) -> bool {
+                is_gone(path)
+            }
+            fn wait(&self) {}
+        }
+        for removes in [false, true] {
+            let d = Scratch::new();
+            let path = d.target();
+            fs::write(&path, b"Original.").unwrap();
+            let mut temp = Temporary::create(&path, true).unwrap();
+            temp.file().unwrap().write_all(b"Edited.").unwrap();
+            let copy = temp.path.clone();
+            assert!(temp.commit_with(&path, &Meddler { removes }, &|| changed(&path)).is_err());
+            let (theirs, ours) = (fs::read(&path).ok(), fs::read(&copy).ok());
+            if removes {
+                assert_eq!((theirs, ours.as_deref()), (None, Some(&b"Edited."[..])), "not put back, but kept");
+            } else {
+                assert_eq!((theirs.as_deref(), ours), (Some(&b"Theirs."[..]), None));
+            }
+        }
+    }
+
     #[test]
     fn only_a_missing_file_is_gone() {
         let d = Scratch::new();
@@ -500,9 +554,9 @@ mod tests {
         first.file().unwrap().sync_all().unwrap();
         second.file().unwrap().sync_all().unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"Original bytes.");
-        first.commit(&path).unwrap();
+        first.commit(&path, &|| Ok(())).unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"First complete save.");
-        second.commit(&path).unwrap();
+        second.commit(&path, &|| Ok(())).unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"Second complete save.");
         assert_eq!(fs::read_dir(&d.0).unwrap().count(), 1);
     }
