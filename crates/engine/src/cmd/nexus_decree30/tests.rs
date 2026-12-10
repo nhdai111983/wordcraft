@@ -138,3 +138,30 @@ fn empty_document_and_second_run() {
     s.run(ID, &json!({})).unwrap();
     assert_eq!(s.doc.body, once);
 }
+
+/// BR-ND30-08: a document without page numbers gets them at the top centre from page 2; one
+/// that has its own header or numbers keeps them.
+#[test]
+fn page_numbers_start_on_page_two_only_where_there_were_none() {
+    let mut s = letter();
+    let r = s.run(ID, &json!({})).unwrap();
+    assert_eq!(r["pageNumbers"], json!(true));
+    let x = s.doc.sections()[0].1.clone();
+    assert!(x.title_page, "no number on the first page");
+    let first = x.headers.first.map(|id| s.doc.plain_text(StoryRef::Part(id))).unwrap_or_default();
+    assert!(first.trim().is_empty(), "the first page's header is empty");
+    let id = x.headers.default.expect("a header with the number");
+    let p = s.doc.para(StoryRef::Part(id), &Path::top(0)).unwrap();
+    assert_eq!(s.doc.styles.resolve_para(&p.props).align, Align::Center);
+    assert!(p.objects.iter().any(|o| matches!(o, InlineObject::Field { instr, .. } if instr == "PAGE")));
+    // Running again adds nothing more.
+    let parts = s.doc.parts.len();
+    assert_eq!(s.run(ID, &json!({})).unwrap()["pageNumbers"], json!(false));
+    assert_eq!(s.doc.parts.len(), parts);
+
+    let mut s = letter();
+    s.run("insert.pageNumber", &json!({"position": "bottom"})).unwrap();
+    let before = s.doc.sections()[0].1.headers;
+    assert_eq!(s.run(ID, &json!({})).unwrap()["pageNumbers"], json!(false), "numbers in the footer stay");
+    assert_eq!(s.doc.sections()[0].1.headers, before);
+}
