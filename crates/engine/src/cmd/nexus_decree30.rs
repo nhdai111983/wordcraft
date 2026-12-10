@@ -12,9 +12,10 @@
 //! The whole change is one undo step.
 
 use serde_json::{Value, json};
+use wordcraft_doc::para::{InlineObject, Paragraph};
 use wordcraft_doc::props::{Align, CharProps, LineSpacing};
 use wordcraft_doc::symbol_fonts::is_symbol_font;
-use wordcraft_doc::{Path, StoryRef};
+use wordcraft_doc::{Block, PartKind, Path, StoryRef};
 
 use crate::{CmdError, CmdResult, CommandSpec, Session};
 
@@ -53,7 +54,7 @@ fn cm(v: f32) -> f32 {
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new(ID, "Administrative Document Format", "Home › Paragraph", decree30).params(
-            r#"{} → {"sections": n, "paragraphs": n, "bodyParagraphs": n}: A4 paper, margins 20/20/30/15 mm, Times New Roman, body text 13 pt (13–14 kept), body paragraphs justified with a 1.27 cm first-line indent, line spacing between single and 1.5, at least 6 pt after. Centred, right-aligned, all-bold and outline-level paragraphs keep their size and layout; tables, headers, footers, notes and text boxes change font only. One undo step."#,
+            r#"{} → {"sections": n, "paragraphs": n, "bodyParagraphs": n, "pageNumbers": bool}: A4 paper, margins 20/20/30/15 mm, Times New Roman, body text 13 pt (13–14 kept), body paragraphs justified with a 1.27 cm first-line indent, line spacing between single and 1.5, at least 6 pt after, and page numbers centred at the top from page 2 when the document has none. Centred, right-aligned, all-bold and outline-level paragraphs keep their size and layout; tables, headers, footers, notes and text boxes change font only. One undo step."#,
         ),
     ]
 }
@@ -74,7 +75,46 @@ fn decree30(s: &mut Session, _v: &Value) -> CmdResult {
             }
         }
     }
-    Ok(json!({"sections": sections, "paragraphs": paragraphs, "bodyParagraphs": body}))
+    let page_numbers = page_numbers(s)?;
+    Ok(json!({"sections": sections, "paragraphs": paragraphs, "bodyParagraphs": body, "pageNumbers": page_numbers}))
+}
+
+/// BR-ND30-08: page numbers centred in the top margin from page 2, 13 pt (the decree's Appendix I
+/// rule: no number on the first page). Only for a document that has none yet and whose first
+/// section has no header of its own: numbers someone already placed, and headers with content,
+/// stay as they are. Returns whether numbers were added.
+fn page_numbers(s: &mut Session) -> Result<bool, CmdError> {
+    let has_page_field = s.doc.parts.iter().filter(|(_, part)| matches!(part.kind, PartKind::Header | PartKind::Footer)).any(|(id, _)| {
+        let story = StoryRef::Part(*id);
+        s.doc.para_paths(story).iter().filter_map(|path| s.doc.para(story, path)).any(|p| {
+            p.objects.iter().any(|o| {
+                matches!(o, InlineObject::Field { instr, .. } | InlineObject::FieldStart { instr, .. }
+                    if instr.split_whitespace().next().is_some_and(|n| n.eq_ignore_ascii_case("PAGE")))
+            })
+        })
+    });
+    let Some((first_end, headers)) = s.doc.sections().first().map(|(end, x)| (*end, x.headers)) else { return Ok(false) };
+    let own_header = [headers.default, headers.first, headers.even]
+        .into_iter()
+        .flatten()
+        .any(|id| s.doc.para_paths(StoryRef::Part(id)).iter().any(|path| s.doc.para(StoryRef::Part(id), path).is_some_and(|p| !p.is_empty())));
+    if has_page_field || own_header {
+        return Ok(false);
+    }
+    let props =
+        CharProps { font: Some(FONT.into()), font_cs: Some(FONT.into()), size: Some(BODY_MIN), size_cs: Some(BODY_MIN), ..Default::default() };
+    let mut para = Paragraph::new().styled("Header");
+    para.props.align = Some(Align::Center);
+    para.mark = props.clone();
+    let field = InlineObject::Field { instr: "PAGE".into(), result: "1".into(), locked: false, dirty: false, code: false, form: String::new() };
+    para.insert_object(0, field, &props)?;
+    let id = s.doc.add_part(PartKind::Header, vec![std::sync::Arc::new(Block::Para(para))]);
+    let empty = s.doc.add_part(PartKind::Header, vec![std::sync::Arc::new(Block::Para(Paragraph::new().styled("Header")))]);
+    let x = s.doc.section_mut(first_end);
+    x.headers.default = Some(id);
+    x.headers.first = Some(empty);
+    x.title_page = true;
+    Ok(true)
 }
 
 /// Every section on A4 in its own orientation, with the decree's margins.
