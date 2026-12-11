@@ -83,7 +83,7 @@ pub(super) fn table_design(app: &mut WordApp, ui: &mut Ui) {
                     }
                     if ui.add_enabled(can_delete, egui::Button::new(tl!("Delete Table Style")).min_size(vec2(200.0, 0.0))).clicked() {
                         if let Err(e) = app.run("table.deleteStyle", json!({})) {
-                            app.status(e);
+                            app.status_error(&e);
                         }
                         ui.close();
                     }

@@ -129,20 +129,20 @@ pub(crate) fn paste(app: &mut WordApp) -> Option<Result<Value, String>> {
             Ok(png) => app.execute("insert.picture", json!({"data": wordcraft_engine::cmd::insert::base64_encode(&png)})),
             Err(e) => {
                 log::warn!("clipboard picture: {e}");
-                app.status(e.clone());
+                app.status_error(&e);
                 Err(e)
             }
         },
         ClipboardPicture::Encoded(bytes) if bytes.len() as u64 > MAX_FILE_BYTES => {
             let e = "the clipboard picture is larger than 200 MB".to_string();
-            app.status(e.clone());
+            app.status_error(&e);
             Err(e)
         }
         ClipboardPicture::Encoded(bytes) => app.execute("insert.picture", json!({"data": wordcraft_engine::cmd::insert::base64_encode(&bytes)})),
         ClipboardPicture::Unreadable(why) => {
             let e = format!("the picture on the clipboard couldn't be read: {why}");
             log::warn!("clipboard picture: {e}");
-            app.status(e.clone());
+            app.status_error(&e);
             Err(e)
         }
         ClipboardPicture::Files(files) => {
@@ -157,11 +157,11 @@ pub(crate) fn paste(app: &mut WordApp) -> Option<Result<Value, String>> {
                 let size = md.as_ref().map_or(0, |m| m.len());
                 r = if md.as_ref().is_some_and(|m| !m.is_file()) {
                     let e = format!("{} is not a regular file", path.display());
-                    app.status(e.clone());
+                    app.status_error(&e);
                     Err(e)
                 } else if size > MAX_FILE_BYTES {
                     let e = format!("{} is larger than 200 MB", path.display());
-                    app.status(e.clone());
+                    app.status_error(&e);
                     Err(e)
                 } else {
                     app.execute("insert.picture", json!({"path": path.to_string_lossy()}))

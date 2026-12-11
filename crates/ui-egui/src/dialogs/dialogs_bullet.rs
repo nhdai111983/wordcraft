@@ -152,7 +152,7 @@ pub fn body(app: &mut WordApp, ui: &mut Ui, f: &mut DefineBulletForm) -> bool {
     let (ok, cancel) = crate::dialogs_insert::buttons(ui, "OK", "Cancel", f.ch.chars().count() == 1);
     if ok && let Err(e) = app.run("para.defineBullet", f.params()) {
         // A bad setting (a size out of range…) keeps the dialog open to correct it.
-        app.status(e);
+        app.status_error(&e);
         return false;
     }
     ok || cancel

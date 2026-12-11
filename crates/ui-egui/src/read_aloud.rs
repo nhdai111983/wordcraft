@@ -24,7 +24,7 @@ pub fn poll(app: &mut WordApp, ctx: &egui::Context) {
         ctx.request_repaint_after(std::time::Duration::from_millis(120));
     }
     if let Some(e) = error_notice(&mut app.read_aloud_error, app.session.read_aloud.error()) {
-        app.status(e);
+        app.status_error(&e);
     }
     // The caret follows the reading only in the document being read.
     let current = if reads_shown_document(app) { app.session.read_aloud.current().map(|u| u.start) } else { None };

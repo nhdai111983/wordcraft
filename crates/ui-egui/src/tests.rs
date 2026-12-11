@@ -3028,6 +3028,40 @@ fn every_cut_entry_point_publishes_to_the_clipboard() {
     assert!(via_key.iter().any(|t| t.contains("My unsaved novel")), "key event Cut: {via_key:?} body={:?}", body_text(h.state()));
 }
 
+/// NexusOffice: Cut from the keyboard with nothing selected does nothing, as the greyed-out Cut
+/// button would: no refusal (`not available: edit.cut: …`) on the status bar, no change.
+#[test]
+fn cut_key_with_nothing_selected_says_nothing() {
+    let mut h = harness(typed());
+    h.run_steps(6);
+    h.state_mut().canvas.focused = true;
+    h.state_mut().status_msg = None;
+    let before = body_text(h.state());
+    assert!(h.state().session.sel.is_collapsed(), "nothing is selected");
+    h.event(egui::Event::Cut);
+    h.run_steps(2);
+    assert_eq!(h.state().status_msg, None, "no refusal on the status bar");
+    assert_eq!(body_text(h.state()), before, "the document is unchanged");
+}
+
+/// NexusOffice: in a Vietnamese window a refused command's error reaches the status bar in
+/// Vietnamese, while the command still returns the engine's English to scripts.
+#[test]
+fn refusals_show_in_the_interface_language() {
+    if !crate::i18n::catalogs_embedded() {
+        return;
+    }
+    let Some(vi) = crate::i18n::Lang::from_code("vi") else { panic!("the Vietnamese catalog is embedded") };
+    let mut a = typed();
+    crate::i18n::set_current(vi);
+    let returned = a.run("edit.cut", json!({})).unwrap_err();
+    let shown = a.status_msg.as_ref().map(|(m, _)| m.clone()).unwrap_or_default();
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    assert!(returned.contains("nothing is selected"), "scripts get the English: {returned:?}");
+    assert!(!shown.is_empty() && !shown.contains("not available") && !shown.contains("edit.cut"), "{shown:?}");
+    assert_ne!(shown, returned, "the status bar shows it translated");
+}
+
 /// NexusOffice: the status bar shows a file name or other user text as it is. Only catalog
 /// strings are looked up (and so branded), never an engine status quoting the user's file.
 #[test]

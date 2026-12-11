@@ -39,7 +39,7 @@ const MAX_ERROR: usize = 500;
 /// A failure from the engine or the font store as shown: [`shown`], at most [`MAX_ERROR`]
 /// characters.
 fn shown_error(e: &str) -> String {
-    shown(e, MAX_ERROR)
+    shown(&crate::i18n::shown_error(e), MAX_ERROR)
 }
 
 fn shown_keeping(text: &str, max: usize, lines: bool) -> String {
@@ -716,7 +716,7 @@ pub(crate) fn your_languages_section(app: &mut WordApp, ui: &mut Ui) {
     if let Some(tag) = default
         && let Err(e) = app.run("review.language.preferred", json!({"lang": tag}))
     {
-        app.status(e);
+        app.status_error(&e);
     }
 }
 

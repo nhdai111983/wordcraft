@@ -567,7 +567,7 @@ pub(super) fn custom_properties(app: &mut WordApp, ui: &mut Ui, f: &mut CustomPr
         // One call: one undo step, the document marked changed, File › Info reads it afresh.
         match app.run("file.properties", params) {
             Ok(_) => return true,
-            Err(e) => f.message = e,
+            Err(e) => f.message = crate::i18n::shown_error(&e),
         }
     }
     false

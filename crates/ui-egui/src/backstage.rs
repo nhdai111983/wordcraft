@@ -352,7 +352,7 @@ fn recovery_page(app: &mut WordApp, ui: &mut Ui) {
         ui.label(tl!("Recovery is disabled while this document has a password."));
     }
     if let Some(error) = app.session.recovery_error() {
-        ui.label(error);
+        ui.label(crate::i18n::shown_error(error));
     }
     if !app.session.recovery_ready() {
         ui.label(tl!("Local recovery is unavailable or still loading."));

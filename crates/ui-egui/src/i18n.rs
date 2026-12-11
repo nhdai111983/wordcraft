@@ -36,8 +36,10 @@
 
 pub mod brand;
 mod nexus_catalog;
+mod nexus_errors;
 
 pub use brand::{brand, nexus_text};
+pub use nexus_errors::{shown_error, shown_file_error, shown_status};
 use std::cell::Cell;
 use std::sync::{LazyLock, OnceLock};
 

@@ -87,7 +87,7 @@ pub fn templates(app: &mut WordApp, ui: &mut Ui, f: &mut TemplatesForm) -> bool 
         return true;
     }
     if ok && let Err(e) = f.apply(app) {
-        f.message = e;
+        f.message = crate::i18n::shown_error(&e);
         return false;
     }
     ok || cancel
@@ -143,7 +143,7 @@ impl OrganizerForm {
                 self.right.clear();
                 self.message.clear();
             }
-            Err(e) => self.message = e.to_string(),
+            Err(e) => self.message = crate::i18n::shown_error(&e.to_string()),
         }
     }
 }

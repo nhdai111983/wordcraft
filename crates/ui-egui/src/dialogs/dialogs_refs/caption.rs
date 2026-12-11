@@ -157,7 +157,7 @@ pub(super) fn caption_ui(app: &mut WordApp, ui: &mut Ui, f: &mut CaptionForm) ->
     }
     let (ok, cancel) = buttons(ui, tl!("OK"));
     if ok && let Err(e) = f.insert(app) {
-        app.status(e);
+        app.status_error(&e);
     }
     if ok || cancel { Next::Close } else { Next::Stay }
 }

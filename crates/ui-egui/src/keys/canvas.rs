@@ -582,6 +582,10 @@ fn handle_event(app: &mut WordApp, ctx: &egui::Context, e: egui::Event) {
         }
         egui::Event::Copy | egui::Event::Cut => {
             let id = if matches!(e, egui::Event::Cut) { "edit.cut" } else { "edit.copy" };
+            // NexusOffice: Cut with nothing selected does nothing (no refusal on the status bar).
+            if super::shortcuts::nothing_to_do(app, id) {
+                return;
+            }
             // `run` puts the copied text on the system clipboard itself.
             let _ = app.run(id, json!({}));
         }

@@ -68,7 +68,7 @@ impl SpellingForm {
     fn next(&mut self, app: &mut WordApp, wrap: bool) {
         match app.execute("review.spelling", json!({"wrap": wrap})) {
             Ok(issue) => *self = Self::new(app, issue),
-            Err(e) => self.message = e,
+            Err(e) => self.message = crate::i18n::shown_error(&e),
         }
     }
 
@@ -80,7 +80,7 @@ impl SpellingForm {
         if let Some(command) = command {
             let params = if command == "review.applySuggestion" { json!({"text": self.replacement}) } else { json!({}) };
             if let Err(e) = app.run(command, params) {
-                self.message = e;
+                self.message = crate::i18n::shown_error(&e);
                 return;
             }
         }
@@ -124,7 +124,7 @@ fn context(ui: &mut Ui, app: &mut WordApp, form: &mut SpellingForm, spelling: bo
             if response.on_hover_text(tl!("Read Aloud")).clicked() {
                 if form.current(app) {
                     if let Err(e) = app.run("review.readAloud", json!({})) {
-                        form.message = e;
+                        form.message = crate::i18n::shown_error(&e);
                     }
                 } else {
                     form.message = tl!("The document or selection changed. Check again to continue.").into();
@@ -195,7 +195,7 @@ fn body(app: &mut WordApp, ui: &mut Ui, form: &mut SpellingForm) {
                                     let params = json!({"add": {"from": word, "to": suggestion}});
                                     if form.current(app) {
                                         if let Err(e) = app.run("tools.autocorrect", params) {
-                                            form.message = e;
+                                            form.message = crate::i18n::shown_error(&e);
                                         }
                                     } else {
                                         form.message = tl!("The document or selection changed. Check again to continue.").into();

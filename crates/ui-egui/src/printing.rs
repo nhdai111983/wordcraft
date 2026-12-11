@@ -125,7 +125,7 @@ pub fn feedback(message: &Feedback, translate: impl Fn(&str) -> String) -> Strin
             translate(SPOOLED).replace("{count}", &count.to_string())
         }
         Feedback::Submitted(receipt) => translate("Print job submitted: {receipt}").replace("{receipt}", receipt),
-        Feedback::Failed(error) => translate("Print failed: {error}").replace("{error}", error),
+        Feedback::Failed(error) => translate("Print failed: {error}").replace("{error}", &crate::i18n::shown_error(error)),
         Feedback::WorkerStopped => translate("Print failed: the printing worker stopped."),
     }
 }
@@ -256,7 +256,7 @@ pub fn submit(app: &mut crate::WordApp, params: &serde_json::Value) -> Result<se
         }
         Err(error) => {
             log::error!("print failed: {error}");
-            let msg = crate::i18n::fmt(tl!("Print failed: {error}"), &[("error", &error)]);
+            let msg = crate::i18n::fmt(tl!("Print failed: {error}"), &[("error", &crate::i18n::shown_error(&error))]);
             app.status(msg.clone());
             Err(msg)
         }

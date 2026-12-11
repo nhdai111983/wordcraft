@@ -76,7 +76,7 @@ fn change(app: &mut WordApp, f: &mut RibbonForm, params: Value) -> Option<Value>
             Some(v)
         }
         Err(e) => {
-            f.message = e.to_string();
+            f.message = crate::i18n::shown_error(&e.to_string());
             None
         }
     }

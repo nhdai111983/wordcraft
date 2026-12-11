@@ -157,6 +157,12 @@ pub(super) fn dispatch(app: &mut WordApp, key: Key, m: Modifiers) -> bool {
         } else {
             spec.id
         };
+        // NexusOffice: a key whose command is off right now does nothing, as its greyed-out
+        // button would (Ctrl+X with nothing selected, F4 with nothing to repeat), instead of
+        // putting the refusal on the status bar.
+        if nothing_to_do(app, id) {
+            return true;
+        }
         let _ = app.run(id, json!({}));
         return true;
     }
@@ -170,6 +176,16 @@ pub(super) fn dispatch(app: &mut WordApp, key: Key, m: Modifiers) -> bool {
         return true;
     }
     false
+}
+
+/// NexusOffice: whether command `id` has nothing to do right now by its own check (its `enabled`;
+/// Repeat with no command to repeat). Refusals of a protected document or Markdown Source still
+/// run and say why: they aren't the key's fault.
+pub(super) fn nothing_to_do(app: &WordApp, id: &str) -> bool {
+    if id == "edit.repeat" {
+        return app.session.last_command.is_none();
+    }
+    app.session.registry.get(id).is_some_and(|spec| (spec.enabled)(&app.session).is_some())
 }
 
 /// How a command bound to a plain key runs when Shift is also held and nothing is bound to the
