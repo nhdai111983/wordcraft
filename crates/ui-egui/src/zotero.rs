@@ -219,7 +219,7 @@ pub fn poll(app: &mut WordApp, ctx: &egui::Context) {
             }
             Err(e) => {
                 app.zotero.last = Some(json!({"command": name, "error": e}));
-                app.status(e);
+                app.status_error(&e);
             }
         }
         app.canvas.want_focus = true;

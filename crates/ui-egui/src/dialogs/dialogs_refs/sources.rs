@@ -216,7 +216,7 @@ pub(super) fn source_ui(app: &mut WordApp, ui: &mut Ui, f: &mut SourceForm) -> N
         let src = serde_json::to_value(f.finished()).unwrap_or(Value::Null);
         let r = if f.cite { app.run("references.citation", json!({"source": src})) } else { app.run("references.sources", json!({"add": src})) };
         if let Err(e) = r {
-            app.status(e);
+            app.status_error(&e);
         }
     }
     if (ok || cancel) && f.back {
@@ -267,7 +267,7 @@ pub(super) fn sources_ui(app: &mut WordApp, ui: &mut Ui, selected: &mut Option<u
         if ui.button(tl!("Import…")).clicked()
             && let Asked::Done(Err(e)) = app.ask_file(FileDialogRequest::Open { purpose: "sources".into() }, AfterPick::Sources)
         {
-            app.status(e);
+            app.status_error(&e);
         }
         if ui.add_enabled(src.is_some(), egui::Button::new(tl!("Edit…"))).clicked()
             && let Some(s) = &src
@@ -278,7 +278,7 @@ pub(super) fn sources_ui(app: &mut WordApp, ui: &mut Ui, selected: &mut Option<u
             && let Some(s) = &src
         {
             if let Err(e) = app.run("references.sources", json!({"remove": s.tag})) {
-                app.status(e);
+                app.status_error(&e);
             }
             *selected = None;
         }
@@ -286,7 +286,7 @@ pub(super) fn sources_ui(app: &mut WordApp, ui: &mut Ui, selected: &mut Option<u
             && let Some(s) = &src
         {
             if let Err(e) = app.run("references.citation", json!({"tag": s.tag})) {
-                app.status(e);
+                app.status_error(&e);
             }
             next = Next::Close;
         }

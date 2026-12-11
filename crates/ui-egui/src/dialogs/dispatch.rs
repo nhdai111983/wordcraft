@@ -91,7 +91,7 @@ fn rename_document_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> boo
     if ok {
         match app.run("file.rename", json!({"name": name})) {
             Ok(_) => return true,
-            Err(e) => *message = e,
+            Err(e) => *message = crate::i18n::shown_error(&e),
         }
     }
     false
@@ -469,7 +469,7 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
                 match app.run("edit.advancedFind", v) {
                     Ok(r) if !lit => *message = crate::i18n::fmt(tl!("{count} items highlighted"), &[("count", &r["count"].to_string())]),
                     Ok(_) => message.clear(),
-                    Err(e) => *message = e,
+                    Err(e) => *message = crate::i18n::shown_error(&e),
                 }
             }
         });
@@ -482,8 +482,8 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         if replace_mode {
             if ui.button(tl!("Replace All")).clicked() {
                 match app.run("edit.replaceAll", opts.clone()) {
-                    Ok(r) => *message = format!("All done. We made {} replacements.", r["replaced"]),
-                    Err(e) => *message = e,
+                    Ok(r) => *message = crate::i18n::fmt(tl!("All done. We made {n} replacements."), &[("n", &r["replaced"].to_string())]),
+                    Err(e) => *message = crate::i18n::shown_error(&e),
                 }
             }
             if ui.button(tl!("Replace")).clicked() {
@@ -493,8 +493,11 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         if ui.button(tl!("Find Next")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             // One step per click: `edit.find` would select a match itself, and the step after it skip one.
             match app.run("edit.findNext", opts.clone()) {
-                Ok(r) => *message = format!("Match {} of {}", r["index"].as_u64().unwrap_or(0) + 1, r["count"]),
-                Err(e) => *message = e,
+                Ok(r) => {
+                    let index = (r["index"].as_u64().unwrap_or(0) + 1).to_string();
+                    *message = crate::i18n::fmt(tl!("Match {index} of {count}"), &[("index", &index), ("count", &r["count"].to_string())]);
+                }
+                Err(e) => *message = crate::i18n::shown_error(&e),
             }
         }
         if ui.button(tl!("Close")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -724,7 +727,7 @@ fn page_setup_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
                 run_as_one_step(app, commands)
             });
         if let Err(e) = result {
-            *message = e;
+            *message = crate::i18n::shown_error(&e);
             ok = false;
         }
     }
@@ -1236,7 +1239,7 @@ fn discard_recovery_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bo
         app.dialog = Some(d.clone());
         let result = app.run("ui.recoveryDiscard", json!({"answer": answer}));
         if let Err(e) = &result {
-            app.status(e.clone());
+            app.status_error(e);
         }
         return result.is_ok();
     }
@@ -1355,7 +1358,7 @@ fn password_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
                 *message = tl!("That password isn't right. Check it (passwords are case-sensitive) and try again.").to_string();
                 password.as_mut_string().clear();
             }
-            Err(e) => *message = e,
+            Err(e) => *message = crate::i18n::shown_error(&e),
         }
     }
     cancel
@@ -1409,7 +1412,7 @@ fn encrypt_password_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bo
                 });
                 return true;
             }
-            Err(e) => *message = e,
+            Err(e) => *message = crate::i18n::shown_error(&e),
         }
     }
     cancel
@@ -1433,7 +1436,7 @@ fn field_code_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         let r = if *edit { app.run("fields.setCode", json!({"code": code.trim()})) } else { app.run("insert.field", json!({"instr": code.trim()})) };
         match r {
             Ok(_) => return true,
-            Err(e) => *message = e,
+            Err(e) => *message = crate::i18n::shown_error(&e),
         }
     }
     cancel
@@ -1472,7 +1475,7 @@ fn select_table_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         }
         match app.load_recipients(p) {
             Ok(_) => return true,
-            Err(e) => *message = e,
+            Err(e) => *message = crate::i18n::shown_error(&e),
         }
     }
     cancel
@@ -1493,7 +1496,7 @@ fn find_recipient_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool
     if ok && !text.trim().is_empty() {
         match app.run("mailings.findRecipient", json!({"text": text.trim()})) {
             Ok(_) => return true,
-            Err(e) => *message = e,
+            Err(e) => *message = crate::i18n::shown_error(&e),
         }
     }
     cancel
@@ -1537,7 +1540,7 @@ fn merge_records_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool 
         });
         match run {
             Ok(_) => return true,
-            Err(e) => *message = e,
+            Err(e) => *message = crate::i18n::shown_error(&e),
         }
     }
     cancel

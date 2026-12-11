@@ -131,7 +131,7 @@ pub(super) fn toc_ui(app: &mut WordApp, ui: &mut Ui, f: &mut TocForm) -> Next {
     }
     let (ok, cancel) = buttons(ui, tl!("OK"));
     if ok && let Err(e) = app.run("references.toc", f.params()) {
-        app.status(e);
+        app.status_error(&e);
     }
     if ok || cancel { Next::Close } else { Next::Stay }
 }
@@ -283,7 +283,7 @@ pub(super) fn figures_ui(app: &mut WordApp, ui: &mut Ui, f: &mut FiguresForm) ->
     ui.add_space(4.0);
     let (ok, cancel) = buttons(ui, tl!("OK"));
     if ok && let Err(e) = app.run("references.tableOfFigures", f.params()) {
-        app.status(e);
+        app.status_error(&e);
     }
     if ok || cancel { Next::Close } else { Next::Stay }
 }

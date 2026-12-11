@@ -310,7 +310,7 @@ fn compare_ui(app: &mut WordApp, ui: &mut Ui, f: &mut CompareForm) -> bool {
                 return true;
             }
             Err(e) => {
-                f.message = e;
+                f.message = crate::i18n::shown_error(&e);
                 return false;
             }
         }
@@ -394,7 +394,7 @@ fn list_change(app: &mut WordApp, f: &mut AutoCorrectForm, params: Value) -> boo
             true
         }
         Err(e) => {
-            f.message = e;
+            f.message = crate::i18n::shown_error(&e);
             false
         }
     }
@@ -432,7 +432,7 @@ fn autocorrect_ui(app: &mut WordApp, ui: &mut Ui, f: &mut AutoCorrectForm) -> bo
     let (ok, cancel) = buttons(ui, true);
     if ok {
         if let Err(e) = app.run("tools.autocorrect", f.params()) {
-            f.message = e;
+            f.message = crate::i18n::shown_error(&e);
             return false;
         }
         return true;
@@ -683,7 +683,7 @@ fn setup_ui(app: &mut WordApp, ui: &mut Ui, st: &mut RestrictPane) {
         if ui.add_enabled_ui(can, |ui| ui.checkbox(&mut everyone, tl!("Everyone"))).inner.changed() {
             let p = if everyone { json!({"exception": "add"}) } else { json!({"exception": "remove"}) };
             if let Err(e) = app.run("review.restrict", p) {
-                st.message = e;
+                st.message = crate::i18n::shown_error(&e);
             }
         }
     }
@@ -718,7 +718,7 @@ fn setup_ui(app: &mut WordApp, ui: &mut Ui, st: &mut RestrictPane) {
                             st.asking = false;
                             st.message.clear();
                         }
-                        Err(e) => st.message = e,
+                        Err(e) => st.message = crate::i18n::shown_error(&e),
                     }
                     st.password = Password::default();
                     st.confirm = Password::default();
@@ -810,7 +810,7 @@ fn stop(app: &mut WordApp, st: &mut RestrictPane) {
         Err(e) if e.contains(wordcraft_engine::cmd::protect::UNSUPPORTED_PASSWORD) => {
             st.message = tl!("This password type isn't supported.").to_string();
         }
-        Err(e) => st.message = e,
+        Err(e) => st.message = crate::i18n::shown_error(&e),
     }
 }
 

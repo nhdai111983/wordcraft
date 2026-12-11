@@ -17,20 +17,31 @@ impl WordApp {
     /// whatever handed it over (the command line, a macOS open event, a drop). Returns the message.
     pub fn report_open_failure(&mut self, path: &str, error: &str) -> String {
         log::warn!("{path}: {error}");
-        let msg = crate::i18n::fmt(crate::tl!("Couldn't open {path}: {error}"), &[("path", &crate::i18n::isolate_path(path)), ("error", error)]);
+        // NexusOffice: the cause in the interface language, without the path the reader put
+        // in front of it (the sentence names the file).
+        let error = crate::i18n::shown_file_error(path, error);
+        let msg = crate::i18n::fmt(crate::tl!("Couldn't open {path}: {error}"), &[("path", &crate::i18n::isolate_path(path)), ("error", &error)]);
         self.status(msg.clone());
         msg
     }
 
-    /// Sets a temporary status message in the bottom status bar.
+    /// Sets a temporary status message in the bottom status bar. NexusOffice: a message the
+    /// catalogs know (an engine status, a known error) is shown in the interface language
+    /// ([`i18n::shown_status`]); anything else as it is.
     pub fn status(&mut self, s: impl Into<String>) {
-        self.status_msg = Some((s.into(), now_ms()));
+        self.status_msg = Some((i18n::shown_status(&s.into()), now_ms()));
+    }
+
+    /// NexusOffice: an error on the status bar, in the interface language whatever it is
+    /// ([`i18n::shown_error`]). The command still returns the English to its caller.
+    pub fn status_error(&mut self, e: &str) {
+        self.status(i18n::shown_error(e));
     }
 
     /// A status message that stays [`STATUS_LONG_MS`] instead of the usual six seconds: the bar
     /// shows a message until six seconds after its time, so its time is set that much later.
     pub fn status_long(&mut self, s: impl Into<String>) {
-        self.status_msg = Some((s.into(), now_ms() + STATUS_LONG_MS - STATUS_MS));
+        self.status_msg = Some((i18n::shown_status(&s.into()), now_ms() + STATUS_LONG_MS - STATUS_MS));
     }
 
     /// Write the current preferences out through the host's hook, if it has one (#2716). The
@@ -44,7 +55,7 @@ impl WordApp {
             // The host wrote nothing (preferences switched off): same as having no hook.
             Ok(false) => None,
             Err(e) => {
-                self.status(i18n::fmt(tl!("Could not save the preferences: {error}"), &[("error", &e)]));
+                self.status(i18n::fmt(tl!("Could not save the preferences: {error}"), &[("error", &i18n::shown_error(&e))]));
                 Some(Err(e))
             }
         }

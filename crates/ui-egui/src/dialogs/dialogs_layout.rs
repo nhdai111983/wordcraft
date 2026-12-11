@@ -167,7 +167,7 @@ fn run(app: &mut WordApp, id: &str, params: Value) -> bool {
     match app.run(id, params) {
         Ok(_) => true,
         Err(e) => {
-            app.status(e);
+            app.status_error(&e);
             false
         }
     }

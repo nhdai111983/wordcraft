@@ -607,7 +607,7 @@ pub fn body(app: &mut WordApp, ui: &mut Ui, f: Form) -> bool {
     if ok {
         let cmd = if id.is_some() { "table.modifyStyle" } else { "table.newStyle" };
         if let Err(e) = app.run(cmd, v) {
-            app.status(e);
+            app.status_error(&e);
             return false;
         }
     }

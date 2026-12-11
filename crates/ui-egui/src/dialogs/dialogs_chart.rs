@@ -334,7 +334,7 @@ pub fn data_ui(app: &mut WordApp, ui: &mut Ui, f: &mut ChartDataForm) -> bool {
     match f.params().and_then(|p| app.run("chart.editData", p)) {
         Ok(_) => true,
         Err(e) => {
-            f.message = e;
+            f.message = crate::i18n::shown_error(&e);
             false
         }
     }

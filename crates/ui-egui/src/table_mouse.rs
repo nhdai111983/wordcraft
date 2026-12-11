@@ -83,7 +83,7 @@ pub fn pointer(app: &mut WordApp, ui: &Ui, resp: &egui::Response, rects: &[Rect]
             let moved = (d.to.0 - d.from.0).abs() >= 0.5 || (d.to.1 - d.from.1).abs() >= 0.5;
             let id = if moved && table_mouse::movable(&d.target.geom) { "table.moveDrag" } else { "table.selectAt" };
             if let Err(e) = app.run_keep_view(id, at) {
-                app.status(e);
+                app.status_error(&e);
             }
             return true;
         }
@@ -99,7 +99,7 @@ pub fn pointer(app: &mut WordApp, ui: &Ui, resp: &egui::Response, rects: &[Rect]
             && resp.double_clicked()
             && let Err(e) = app.run("table.selectRow", json!({}))
         {
-            app.status(e);
+            app.status_error(&e);
         }
         return true;
     }
@@ -118,7 +118,7 @@ pub fn pointer(app: &mut WordApp, ui: &Ui, resp: &egui::Response, rects: &[Rect]
         app.canvas.last_press = Some((now, p, clicks));
         if clicks >= 3 || mods.command {
             if let Err(e) = app.run("select.all", json!({"whole": true})) {
-                app.status(e);
+                app.status_error(&e);
             }
             crate::canvas::hold_document_selection(app, clicks);
             return true;
@@ -138,7 +138,7 @@ pub fn pointer(app: &mut WordApp, ui: &Ui, resp: &egui::Response, rects: &[Rect]
     match target.spot {
         Spot::InsertRow(_) | Spot::InsertColumn(_) => {
             if let Err(e) = app.run_keep_view("table.insertAt", at) {
-                app.status(e);
+                app.status_error(&e);
             }
         }
         spot => {
@@ -146,7 +146,7 @@ pub fn pointer(app: &mut WordApp, ui: &Ui, resp: &egui::Response, rects: &[Rect]
             if spot != Spot::Handle
                 && let Err(e) = app.run_keep_view("table.selectAt", at)
             {
-                app.status(e);
+                app.status_error(&e);
             }
             app.canvas.table_drag = Some(TableDrag { page, from: (x, y), to: (x, y), sent: (x, y), reach, target, extend, anchor });
         }

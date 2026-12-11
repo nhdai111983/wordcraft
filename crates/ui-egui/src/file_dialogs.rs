@@ -403,17 +403,17 @@ impl WordApp {
     /// status bar while Backstage is open, so that page was otherwise left with nothing to explain
     /// a failed write (no permission, disk full, a bad path).
     fn fail_save_as(&mut self, error: &str) {
-        self.status(error.to_string());
+        self.status_error(error);
         if let Some(ctx) = self.ctx.clone() {
-            ctx.data_mut(|d| d.insert_temp(crate::backstage::save_as_error_id(), error.to_string()));
+            ctx.data_mut(|d| d.insert_temp(crate::backstage::save_as_error_id(), crate::i18n::shown_error(error)));
         }
     }
 
     /// An export failed or was refused: say so on the status bar and, for the Export page,
     /// there too, since Backstage's render loop skips the status bar (callers drop the result).
     fn fail_export(&mut self, error: String) -> String {
-        self.status(error.clone());
-        self.export_error = error.clone();
+        self.status_error(&error);
+        self.export_error = crate::i18n::shown_error(&error);
         error
     }
 

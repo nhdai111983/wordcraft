@@ -88,7 +88,7 @@ impl WordApp {
         let r = self.execute_user(id, params);
         // A save error already on the status line is the reason to see; the refusal shows otherwise.
         if let (Some(e), true) = (refused, r.is_ok()) {
-            self.status(e);
+            self.status_error(&e);
         }
         if let (Ok(_), Some(name)) = (&r, applied) {
             push_recent_font(&mut self.ui.recent_fonts, &name);
@@ -146,7 +146,7 @@ impl WordApp {
         let ctx = self.ctx.clone();
         if let Some(r) = zotero::command(self, id, &params, ctx.as_ref()) {
             if let Err(e) = &r {
-                self.status(e.clone());
+                self.status_error(e);
             }
             return r;
         }
@@ -220,7 +220,7 @@ impl WordApp {
                     self.session.doc.core.modified,
                     self.session.doc.core.revision,
                 ) = before_stamp;
-                let msg = i18n::fmt(tl!("Couldn't download {name}: {error}"), &[("name", &name), ("error", &e)]);
+                let msg = i18n::fmt(tl!("Couldn't download {name}: {error}"), &[("name", &name), ("error", &i18n::shown_error(&e))]);
                 log::error!("download of {name} failed: {e}");
                 self.status(msg.clone());
                 return Err(msg);
@@ -320,7 +320,7 @@ impl WordApp {
         }
         self.after_command(id);
         if let Err(e) = &r {
-            self.status(e.clone());
+            self.status_error(e);
         }
         r
     }
@@ -1000,7 +1000,7 @@ impl WordApp {
             }
             Err(e) => {
                 log::warn!("make default app: {e}");
-                let msg = i18n::fmt(tl!("Couldn't make WordCraft the default: {error}"), &[("error", &e)]);
+                let msg = i18n::fmt(tl!("Couldn't make WordCraft the default: {error}"), &[("error", &i18n::shown_error(&e))]);
                 self.status(msg.clone());
                 Err(msg)
             }

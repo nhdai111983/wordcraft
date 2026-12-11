@@ -140,7 +140,7 @@ pub(crate) fn put_result(app: &mut WordApp, ctx: &egui::Context, r: &Value) {
                 }
             }
             Err(e) => {
-                app.status(format!("Couldn't copy the picture: {e}"));
+                app.status(crate::i18n::fmt(tl!("Couldn't copy the picture: {error}"), &[("error", &crate::i18n::shown_error(&e))]));
             }
         }
     }
@@ -235,7 +235,7 @@ pub(crate) fn explain(app: &mut WordApp, id: &str, r: Result<Value, String>) -> 
     match r {
         Err(e) if is_paste(id) && e == "the clipboard is empty" => {
             let e = nothing_to_paste(app);
-            app.status(e.clone());
+            app.status_error(&e);
             Err(e)
         }
         r => r,

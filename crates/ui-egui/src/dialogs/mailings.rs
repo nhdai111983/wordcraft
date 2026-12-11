@@ -412,7 +412,7 @@ pub(crate) fn recipient_list(
     match r {
         Ok(_) => true,
         Err(e) => {
-            *message = e;
+            *message = crate::i18n::shown_error(&e);
             false
         }
     }

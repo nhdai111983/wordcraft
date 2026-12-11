@@ -210,7 +210,7 @@ fn note(ui: &mut Ui, text: &str) {
 /// Change settings through `file.options` (the command agents use).
 fn set(app: &mut WordApp, params: Value) {
     if let Err(e) = app.run("file.options", params) {
-        app.status(e);
+        app.status_error(&e);
     }
 }
 
@@ -385,7 +385,7 @@ fn dictionaries(app: &mut WordApp, ui: &mut Ui) {
             match app.run("file.options", json!({"dictionariesFolder": value})) {
                 // Shown as saved (`~/` expanded).
                 Ok(_) => folder = app.session.prefs.dictionaries_folder.clone().unwrap_or_default(),
-                Err(e) => app.status(e),
+                Err(e) => app.status_error(&e),
             }
         }
         if ui.add_enabled(!saved.is_empty(), egui::Button::new(tl!("Clear"))).clicked()
@@ -527,7 +527,7 @@ fn save(app: &mut WordApp, ui: &mut Ui) {
         if ui.checkbox(&mut v, tl!(label)).changed()
             && let Err(e) = app.run("file.privacyOptions", json!({ key: v }))
         {
-            app.status(e);
+            app.status_error(&e);
         }
     }
     note(ui, "The document you are editing keeps the names and dates; only the saved file leaves them out.");
@@ -717,7 +717,7 @@ fn templates_folder(app: &mut WordApp, ui: &mut Ui) {
             let value = if folder.trim().is_empty() { "auto" } else { folder.trim() };
             match app.run("file.options", json!({"userTemplatesFolder": value})) {
                 Ok(_) => folder = app.session.prefs.user_templates_folder.clone().unwrap_or_default(),
-                Err(e) => app.status(e),
+                Err(e) => app.status_error(&e),
             }
         }
         if ui.add_enabled(!saved.is_empty(), egui::Button::new(tl!("Clear"))).clicked()

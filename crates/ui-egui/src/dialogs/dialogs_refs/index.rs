@@ -106,7 +106,7 @@ pub(super) fn index_ui(app: &mut WordApp, ui: &mut Ui, f: &mut IndexForm) -> Nex
     }
     let (ok, cancel) = buttons(ui, tl!("OK"));
     if ok && let Err(e) = app.run("references.index", f.params()) {
-        app.status(e);
+        app.status_error(&e);
     }
     if ok || cancel { Next::Close } else { Next::Stay }
 }
