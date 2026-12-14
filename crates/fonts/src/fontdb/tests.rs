@@ -471,3 +471,36 @@ fn named_instances_and_collection_members_are_capped() {
     // (under 0.1 s on a loaded machine) only backs up "read once", with room for a busy CI.
     assert!(started.elapsed() < std::time::Duration::from_secs(10), "{:?}", started.elapsed());
 }
+
+/// The highest point of `c`'s outline in `face` (font units, y up).
+fn glyph_top(face: &FontFace, c: char) -> f64 {
+    -kurbo::Shape::bounding_box(&face.glyph_outline(face.glyph_for(c))).y0
+}
+
+/// NexusOffice: Carlito as published draws Ậ, Ệ and Ộ without their circumflex ("CỌNG HÒA XÃ
+/// HỌI"); loaded, each reaches as high as its circumflex letter and keeps its dot below. Carlito
+/// comes from craft-fonts (`CRAFT_FONTS_DIR`), as in CI.
+#[test]
+fn letters_with_a_circumflex_and_a_dot_below_keep_both_marks() {
+    let Some(dir) = option_env!("CRAFT_FONTS_DIR") else { return };
+    for style in ["Regular", "Bold"] {
+        let path = std::path::Path::new(dir).join(format!("fonts/carlito/Carlito-{style}.ttf"));
+        let Ok(bytes) = std::fs::read(&path) else { continue };
+        let face = make_face(FontBytes::Owned(Arc::new(bytes)), 0, "Carlito".into(), style.into(), "Carlito".into(), Vec::new()).unwrap();
+        for (stacked, plain, upper) in [('Ậ', 'A', 'Â'), ('Ệ', 'E', 'Ê'), ('Ộ', 'O', 'Ô')] {
+            let (ts, tp, tu) = (glyph_top(&face, stacked), glyph_top(&face, plain), glyph_top(&face, upper));
+            assert!(tu > tp, "{upper} has its circumflex above {plain} in Carlito {style}");
+            assert!(ts > tp + (tu - tp) / 2.0, "{stacked} in Carlito {style} has its circumflex: top {ts}, {plain} {tp}, {upper} {tu}");
+            let below = |c| kurbo::Shape::bounding_box(&face.glyph_outline(face.glyph_for(c))).y1;
+            assert!(below(stacked) > below(plain), "{stacked} in Carlito {style} keeps its dot below");
+        }
+    }
+}
+
+/// A font that draws its stacked letters is loaded as it is.
+#[test]
+fn a_font_with_whole_stacked_letters_is_not_changed() {
+    for bytes in BUNDLED {
+        assert!(super::stacked_marks::repair(bytes, 0).is_none());
+    }
+}

@@ -409,6 +409,16 @@ pub(super) fn make_face(
     legacy_family: String,
     coords: Vec<([u8; 4], f32)>,
 ) -> Option<FontFace> {
+    let bytes = {
+        let data: &[u8] = match &bytes {
+            FontBytes::Static(b) => b,
+            FontBytes::Owned(v) => v.as_slice(),
+        };
+        match super::stacked_marks::repair(data, index) {
+            Some(fixed) => FontBytes::Owned(Arc::new(fixed)),
+            None => bytes,
+        }
+    };
     let data: &[u8] = match &bytes {
         FontBytes::Static(b) => b,
         FontBytes::Owned(v) => v.as_slice(),
