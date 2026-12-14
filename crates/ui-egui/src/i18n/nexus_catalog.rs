@@ -569,6 +569,20 @@ const ROWS: &[(&str, &str)] = &[
     ("Install Language Pack", "Cài gói ngôn ngữ"),
     ("Remove Language Pack", "Gỡ gói ngôn ngữ"),
     // @@NEXUS_VI_MORE@@
+    // QC bấm khắp nơi 14/12 (NexusOffices #200): kiểu tệp khi lưu/xuất, menu Chấp nhận / Từ chối,
+    // các lỗi của Kiểm tra khả năng tiếp cận.
+    ("Rich Text Format (*.rtf)", "Định dạng văn bản RTF (*.rtf)"),
+    ("Accept and Move to Next", "Chấp nhận và tới thay đổi tiếp theo"),
+    ("Accept All Changes and Stop Tracking", "Chấp nhận mọi thay đổi và ngừng theo dõi"),
+    ("Reject and Move to Next", "Từ chối và tới thay đổi tiếp theo"),
+    ("Reject All Changes and Stop Tracking", "Từ chối mọi thay đổi và ngừng theo dõi"),
+    ("Document has no title", "Tài liệu chưa có tiêu đề"),
+    ("Missing alternative text", "Thiếu văn bản thay thế"),
+    ("Chart or diagram has no alternative text", "Biểu đồ hoặc sơ đồ chưa có văn bản thay thế"),
+    ("Object isn't in line with text, so its reading order is unclear", "Đối tượng không nằm cùng dòng với chữ nên thứ tự đọc không rõ"),
+    ("Table has no alternative text", "Bảng chưa có văn bản thay thế"),
+    ("Table has no header row", "Bảng chưa có hàng tiêu đề"),
+    ("Table has merged cells, which screen readers can lose track of", "Bảng có ô gộp, trình đọc màn hình có thể đọc lẫn"),
 ];
 
 static MAP: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| ROWS.iter().copied().collect());
