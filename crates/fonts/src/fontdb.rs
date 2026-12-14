@@ -23,6 +23,7 @@ mod fallback;
 mod fallback_data;
 mod lookup;
 mod names;
+mod stacked_marks;
 
 use face::{BUNDLED, FontBytes};
 pub use face::{FALLBACK_FAMILY, FaceRef, FontFace, bundled};
