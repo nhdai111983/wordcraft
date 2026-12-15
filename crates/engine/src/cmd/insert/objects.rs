@@ -73,6 +73,18 @@ pub fn base64_decode(s: &str) -> Option<Vec<u8>> {
 
 pub use craft_mime::transfer::base64 as base64_encode;
 
+/// Insert › Screenshot with the picture given: the desktop app takes it with the system's screen
+/// clipping tool and passes it here; without a picture nothing can be taken headless.
+pub(crate) fn screenshot(s: &mut Session, p: &Value) -> CmdResult {
+    if p.get("data").is_none() {
+        return Err(CmdError::Disabled(
+            "a screen clipping is taken with the system's clipping tool in the desktop app; pass `data` (a base64 picture) to insert one you have"
+                .into(),
+        ));
+    }
+    picture(s, p)
+}
+
 pub(crate) fn picture(s: &mut Session, v: &Value) -> CmdResult {
     let bytes = if let Some(d) = p::str(v, "data") {
         base64_decode(d).ok_or_else(|| CmdError::Params("bad base64 data".into()))?

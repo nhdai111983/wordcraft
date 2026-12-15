@@ -581,6 +581,11 @@ impl WordApp {
 
     /// Commands that live in the UI layer.
     pub(crate) fn ui_command(&mut self, id: &str, p: &Value) -> Option<Result<Value, String>> {
+        // NexusOffice: Insert › Screenshot takes a screen clipping (the engine inserts a picture
+        // given as `data`).
+        if id == "insert.screenshot" && p.get("data").is_none() {
+            return Some(crate::nexus_screen_clip::start(self));
+        }
         let s = |k: &str| p.get(k).and_then(Value::as_str);
         Some(Ok(match id {
             "ui.checkForUpdates" | "help.checkForUpdates" => {
