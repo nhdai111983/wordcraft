@@ -279,7 +279,7 @@ fn split_button(
     look: SplitLook,
     menu: impl FnOnce(&mut Ui, &mut WordApp),
 ) -> Response {
-    let ButtonAction { id, params, checked } = action;
+    let ButtonAction { id, params, checked, toggle } = action;
     let tip = tl!(tip);
     let t = Tokens::get(ui.ctx());
     let on = enabled(app, id);
@@ -318,7 +318,11 @@ fn split_button(
     }
     let (arrow_title, _) = tooltip_lines(&crate::i18n::fmt(tl!("{name} options"), &[("name", tip)]), "", "", None);
     show_hint(&aresp, &arrow_title, &[]);
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, on, tip));
+    if toggle {
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, on, checked, tip));
+    } else {
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, on, tip));
+    }
     // The arrow opens the choices beside the button: it says whose, so it is not just "button"
     // (#3172).
     aresp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, on, &arrow_title));
