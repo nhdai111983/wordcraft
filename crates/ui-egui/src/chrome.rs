@@ -1097,7 +1097,10 @@ pub fn status_bar(app: &mut WordApp, ui: &mut Ui) {
                             let rect = Rect::from_min_size(at, vec2(w + 1.0, TypeRung::Caption.line_height()));
                             // The whole message is in the tooltip; the bar only has room for the
                             // beginning of it (#2402).
-                            let _ = ui.interact(rect, status_message_id(), Sense::hover()).on_hover_text(msg.clone());
+                            let said = ui.interact(rect, status_message_id(), Sense::hover()).on_hover_text(msg.clone());
+                            // A message is news: screen readers say it when it appears (#223).
+                            said.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, msg.as_str()));
+                            ui.ctx().accesskit_node_builder(status_message_id(), |node| node.set_live(egui::accesskit::Live::Polite));
                             paint_text(ui.painter(), rect.min, Align2::LEFT_TOP, &msg_shown, &font, track, t.accent_text);
                             ui.allocate_space(vec2(w + 1.0, TypeRung::Caption.line_height()));
                         }

@@ -104,6 +104,13 @@ impl WordApp {
             self.spelling_review = Some(crate::proofing_pane::SpellingForm::new(self, v.clone()));
         }
         let r = system_clipboard::explain(self, id, r);
+        // NexusOffice (#223): a command whose result shows away from the focused button says it,
+        // in the status bar's live region.
+        if r.is_ok()
+            && let Some(said) = done_message(id)
+        {
+            self.status(tl!(said).to_string());
+        }
         // Check Accessibility shows its findings in the Accessibility pane, kept up to date there.
         if id == "file.accessibility" && r.is_ok() {
             self.session.view.accessibility_pane = true;
@@ -1269,4 +1276,16 @@ fn flushes_comment_drafts(id: &str, params: &Value) -> bool {
 /// replace only an untouched blank document, which has nothing to lose).
 pub(crate) fn discards_document(id: &str, _params: &Value) -> bool {
     id == "file.close"
+}
+
+/// What a command says once it has run, when nothing near the focused button shows it.
+fn done_message(id: &str) -> Option<&'static str> {
+    Some(match id {
+        "references.updateToc" => "Table of contents updated",
+        "references.updateFigures" => "Table of figures updated",
+        "references.updateAuthorities" => "Table of authorities updated",
+        "design.setDefault" => "Set as the default for new documents",
+        "review.deleteComment" => "Comment deleted",
+        _ => return None,
+    })
 }

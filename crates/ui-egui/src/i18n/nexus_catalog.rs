@@ -23,6 +23,12 @@ const ROWS: &[(&str, &str)] = &[
     ("The screen clipping couldn't be inserted.", "Không chèn được ảnh cắt màn hình."),
     ("No screen clipping tool was found on this computer.", "Không tìm thấy công cụ cắt màn hình trên máy này."),
     ("Screen clipping works in the desktop app.", "Cắt màn hình chỉ dùng được trong ứng dụng trên máy tính."),
+    // What a command did, said in the status bar's live region (NexusOffices#223).
+    ("Table of contents updated", "Đã cập nhật mục lục"),
+    ("Table of figures updated", "Đã cập nhật danh mục hình"),
+    ("Table of authorities updated", "Đã cập nhật danh mục trích dẫn"),
+    ("Set as the default for new documents", "Đã đặt làm mặc định cho tài liệu mới"),
+    ("Comment deleted", "Đã xóa nhận xét"),
     // The Recover page (File › Recover, NX-UI.8 / NX-UI.11).
     ("Recover documents", "Khôi phục tài liệu"),
     ("Restore opens an unsaved copy. Your original file stays unchanged.", "Khôi phục sẽ mở một bản sao chưa lưu. Tệp gốc của bạn giữ nguyên."),
