@@ -90,6 +90,7 @@ impl WordApp {
         } = window_ui::WindowUi::new(session.document_id());
         WordApp {
             session,
+            screen_clip: None,
             ui: UiState {
                 tab,
                 backstage,
@@ -407,6 +408,7 @@ impl WordApp {
         // needs a real UI pass, and so does an injected synthetic step, even while the window is
         // hidden.
         crate::control::drain_screenshots(self, ctx);
+        crate::nexus_screen_clip::poll(self, ctx);
         if self.shots.in_flight() || self.synthetic_pending || !self.synthetic.is_empty() {
             let viewport = self.active_viewport();
             if ctx.input_for(viewport, |i| i.viewport().visible()) != Some(true) {

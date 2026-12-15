@@ -107,6 +107,16 @@ pub(super) fn insert(app: &mut WordApp, ui: &mut Ui) {
             small(ui, app, "smartArt", Some("Diagram"), "Diagram", crate::widgets::ButtonAction::new("insert.smartArt", json!({}), false));
             small(ui, app, "chart", Some("Chart"), "Chart", crate::widgets::ButtonAction::new("insert.chart", json!({}), false));
         });
+        stack(ui, |ui| {
+            small(
+                ui,
+                app,
+                "screenshot",
+                Some("Screenshot"),
+                "Screen Clipping",
+                crate::widgets::ButtonAction::new("insert.screenshot", json!({}), false),
+            );
+        });
     });
     group(ui, "Links", None, app, |ui, app| {
         stack(ui, |ui| {

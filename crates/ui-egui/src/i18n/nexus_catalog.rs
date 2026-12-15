@@ -14,6 +14,15 @@ use std::sync::LazyLock;
 const ROWS: &[(&str, &str)] = &[
     // Review › Language and the status bar name vi-VN documents (NX-UI.6).
     ("Vietnamese", "Tiếng Việt"),
+    // Insert › Screenshot as a screen clipping (nexus_screen_clip).
+    ("Screenshot", "Ảnh chụp màn hình"),
+    ("Screen Clipping", "Cắt màn hình"),
+    ("Select an area of the screen; it is inserted here.", "Chọn một vùng trên màn hình; ảnh sẽ được chèn vào đây."),
+    ("Screen clipping inserted", "Đã chèn ảnh cắt màn hình"),
+    ("No screen clipping was taken.", "Chưa cắt màn hình nào."),
+    ("The screen clipping couldn't be inserted.", "Không chèn được ảnh cắt màn hình."),
+    ("No screen clipping tool was found on this computer.", "Không tìm thấy công cụ cắt màn hình trên máy này."),
+    ("Screen clipping works in the desktop app.", "Cắt màn hình chỉ dùng được trong ứng dụng trên máy tính."),
     // What a command did, said in the status bar's live region (NexusOffices#223).
     ("Table of contents updated", "Đã cập nhật mục lục"),
     ("Table of figures updated", "Đã cập nhật danh mục hình"),

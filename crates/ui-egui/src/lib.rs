@@ -59,6 +59,7 @@ pub mod md_source;
 pub mod mini_toolbar;
 pub mod nexus;
 pub mod nexus_save_prompt;
+mod nexus_screen_clip;
 pub mod nexus_toolbar;
 pub mod nexus_vi;
 pub mod nexus_wps;
@@ -685,6 +686,8 @@ pub struct WordApp {
     /// The language-aware spelling and grammar task pane.
     pub spelling_review: Option<proofing_pane::SpellingForm>,
     pub status_msg: Option<(String, f64)>,
+    /// Insert › Screenshot: a screen clipping being taken (`nexus_screen_clip`).
+    pub(crate) screen_clip: Option<nexus_screen_clip::Waiting>,
     pub previews: previews::Previews,
     /// Media key of the picture a pending Change Picture replaces (#147).
     pub change_picture_target: Option<String>,
