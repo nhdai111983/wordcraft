@@ -738,6 +738,22 @@ mod tests {
         h
     }
 
+    /// NexusOffices#223: a ribbon button for a mode (a Draw pen) is a toggle to a screen reader,
+    /// with its state; the pressed look alone told only sighted users. Action buttons are not.
+    #[test]
+    fn ribbon_modes_are_toggles_with_their_state() {
+        use egui_kittest::kittest::NodeT;
+        let mut h = harness((1600.0, 900.0), "en", |a| a.ui.tab = "Draw".into());
+        let pencil = |h: &H| h.query_all_by_label("Pencil").next().map(|n| n.accesskit_node().toggled());
+        assert_eq!(pencil(&h), Some(Some(egui::accesskit::Toggled::False)));
+        h.state_mut().run("draw.pencil", serde_json::json!({})).unwrap();
+        h.run_steps(4);
+        assert_eq!(pencil(&h), Some(Some(egui::accesskit::Toggled::True)));
+        h.state_mut().ui.tab = "Insert".into();
+        h.run_steps(8);
+        assert_eq!(h.query_all_by_label("Pictures").next().map(|n| n.accesskit_node().toggled()), Some(None));
+    }
+
     fn click_id(h: &mut H, id: Id) {
         let r = h.ctx.read_response(id).map(|r| r.rect);
         let r = r.unwrap_or_else(|| panic!("{id:?} is not drawn"));

@@ -108,12 +108,12 @@ pub(crate) fn run_from_ribbon(app: &mut WordApp, id: &str, params: Value) {
 
 /// A large ribbon button: 32 px icon over a (possibly two-line) label.
 pub fn big(ui: &mut Ui, app: &mut WordApp, icon: &str, label: &str, id: &str, params: Value, menu: bool) -> Response {
-    big_button(ui, app, icon, label, id, params, BigState { menu, checked: false })
+    big_button(ui, app, icon, label, id, params, BigState { menu, checked: false, toggle: false })
 }
 
 /// A large ribbon button for a mode that stays on (`checked` draws it pressed), run without params.
 pub fn big_toggle(ui: &mut Ui, app: &mut WordApp, icon: &str, label: &str, id: &str, checked: bool) -> Response {
-    big_button(ui, app, icon, label, id, Value::Object(Default::default()), BigState { menu: false, checked })
+    big_button(ui, app, icon, label, id, Value::Object(Default::default()), BigState { menu: false, checked, toggle: true })
 }
 
 /// Size of the drop-down marker drawn after a label or beside a split button (#659: one marker,
@@ -139,10 +139,12 @@ pub fn label_line(ui: &Ui, cx: f32, y: f32, text: &str, font: egui::FontId, colo
 struct BigState {
     menu: bool,
     checked: bool,
+    /// A mode that stays on ([`big_toggle`]): named a toggle with its state.
+    toggle: bool,
 }
 
 fn big_button(ui: &mut Ui, app: &mut WordApp, icon: &str, label: &str, id: &str, params: Value, state: BigState) -> Response {
-    let BigState { menu, checked } = state;
+    let BigState { menu, checked, toggle } = state;
     let label = tl!(label);
     let t = Tokens::get(ui.ctx());
     let g = big_layout(ui);
@@ -166,7 +168,9 @@ fn big_button(ui: &mut Ui, app: &mut WordApp, icon: &str, label: &str, id: &str,
     // NexusOffice (QC-DOC-12): in the NexusOffice layout the big buttons (Pictures, Comment,
     // Text Box…) have a name too. Upstream's ribbon leaves them unnamed (its tests find the status
     // bar's View buttons by the same names).
-    if app.wps {
+    if app.wps && toggle {
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, on, checked, &name));
+    } else if app.wps {
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, on, &name));
     }
     command_menu(&resp, app, id);
@@ -181,16 +185,24 @@ pub struct ButtonAction<'a> {
     pub id: &'a str,
     pub params: Value,
     pub checked: bool,
+    /// The button turns something on or off: screen readers hear it as a toggle and whether it
+    /// is on (`checked`), not only the pressed look (NexusOffices#223).
+    pub toggle: bool,
 }
 
 impl<'a> ButtonAction<'a> {
     pub fn new(id: &'a str, params: Value, checked: bool) -> Self {
-        Self { id, params, checked }
+        Self { id, params, checked, toggle: false }
+    }
+
+    /// A button for a mode or setting that is on when `checked`.
+    pub fn toggle(id: &'a str, params: Value, checked: bool) -> Self {
+        Self { id, params, checked, toggle: true }
     }
 }
 
 pub fn small(ui: &mut Ui, app: &mut WordApp, icon: &str, label: Option<&str>, tip: &str, action: ButtonAction<'_>) -> Response {
-    let ButtonAction { id, params, checked } = action;
+    let ButtonAction { id, params, checked, toggle } = action;
     let (label, tip) = (label.map(|l| tl!(l)), tl!(tip));
     // A compact group (#662) shows only the icon; the tooltip keeps the name.
     let label = label.filter(|_| !crate::ribbon_fit::compact(ui.ctx()));
@@ -213,7 +225,11 @@ pub fn small(ui: &mut Ui, app: &mut WordApp, icon: &str, label: Option<&str>, ti
     if resp.clicked() && on {
         run_from_ribbon(app, id, params);
     }
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, on, tip));
+    if toggle {
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, on, checked, tip));
+    } else {
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, on, tip));
+    }
     resp
 }
 

@@ -234,7 +234,7 @@ fn tools(app: &mut WordApp, ui: &mut Ui) {
         "painter",
         None,
         "Format Painter",
-        crate::widgets::ButtonAction::new("edit.formatPainter", json!({}), app.session.painter.is_some()),
+        crate::widgets::ButtonAction::toggle("edit.formatPainter", json!({}), app.session.painter.is_some()),
     );
     divider(ui);
 
@@ -274,10 +274,10 @@ fn tools(app: &mut WordApp, ui: &mut Ui) {
     }
     divider(ui);
 
-    small(ui, app, "bold", None, "Bold", crate::widgets::ButtonAction::new("format.bold", json!({}), flag("bold")));
-    small(ui, app, "italic", None, "Italic", crate::widgets::ButtonAction::new("format.italic", json!({}), flag("italic")));
-    small(ui, app, "underline", None, "Underline", crate::widgets::ButtonAction::new("format.underline", json!({}), flag("underline")));
-    small(ui, app, "strike", None, "Strikethrough", crate::widgets::ButtonAction::new("format.strikethrough", json!({}), flag("strike")));
+    small(ui, app, "bold", None, "Bold", crate::widgets::ButtonAction::toggle("format.bold", json!({}), flag("bold")));
+    small(ui, app, "italic", None, "Italic", crate::widgets::ButtonAction::toggle("format.italic", json!({}), flag("italic")));
+    small(ui, app, "underline", None, "Underline", crate::widgets::ButtonAction::toggle("format.underline", json!({}), flag("underline")));
+    small(ui, app, "strike", None, "Strikethrough", crate::widgets::ButtonAction::toggle("format.strikethrough", json!({}), flag("strike")));
     let fc = app.canvas.last_font_color.clone();
     let sw = wordcraft_doc::Rgb::parse(&fc).map(crate::theme::c32);
     split(ui, app, "fontcolor", "Font Color", crate::widgets::ButtonAction::new("format.color", json!({"color": fc}), false), sw, |ui, app| {
@@ -317,13 +317,13 @@ fn tools(app: &mut WordApp, ui: &mut Ui) {
     let align = rp.as_ref().map(|r| r.align.visual(r.bidi)).unwrap_or_default();
     let lists = wordcraft_engine::cmd::para::list_buttons(&app.session.doc, rp.as_ref().and_then(|r| r.numbering));
     use wordcraft_doc::Align as A;
-    small(ui, app, "alignLeft", None, "Align Left", crate::widgets::ButtonAction::new("para.alignLeft", json!({}), align == A::Left));
-    small(ui, app, "alignCenter", None, "Center", crate::widgets::ButtonAction::new("para.alignCenter", json!({}), align == A::Center));
-    small(ui, app, "alignRight", None, "Align Right", crate::widgets::ButtonAction::new("para.alignRight", json!({}), align == A::Right));
-    small(ui, app, "justify", None, "Justify", crate::widgets::ButtonAction::new("para.justify", json!({}), align == A::Justify));
+    small(ui, app, "alignLeft", None, "Align Left", crate::widgets::ButtonAction::toggle("para.alignLeft", json!({}), align == A::Left));
+    small(ui, app, "alignCenter", None, "Center", crate::widgets::ButtonAction::toggle("para.alignCenter", json!({}), align == A::Center));
+    small(ui, app, "alignRight", None, "Align Right", crate::widgets::ButtonAction::toggle("para.alignRight", json!({}), align == A::Right));
+    small(ui, app, "justify", None, "Justify", crate::widgets::ButtonAction::toggle("para.justify", json!({}), align == A::Justify));
     divider(ui);
-    small(ui, app, "bullets", None, "Bullets", crate::widgets::ButtonAction::new("para.bullets", json!({}), lists.bullets));
-    small(ui, app, "numbering", None, "Numbering", crate::widgets::ButtonAction::new("para.numbering", json!({}), lists.numbering));
+    small(ui, app, "bullets", None, "Bullets", crate::widgets::ButtonAction::toggle("para.bullets", json!({}), lists.bullets));
+    small(ui, app, "numbering", None, "Numbering", crate::widgets::ButtonAction::toggle("para.numbering", json!({}), lists.numbering));
     small(ui, app, "outdent", None, "Decrease Indent", crate::widgets::ButtonAction::new("para.outdent", json!({}), false));
     small(ui, app, "indent", None, "Increase Indent", crate::widgets::ButtonAction::new("para.indent", json!({}), false));
     crate::widgets::menu_button(

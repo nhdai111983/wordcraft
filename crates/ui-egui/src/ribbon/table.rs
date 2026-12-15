@@ -207,7 +207,7 @@ pub(super) fn table_layout(app: &mut WordApp, ui: &mut Ui) {
                 "gridlines",
                 Some("View Gridlines"),
                 "View Gridlines",
-                crate::widgets::ButtonAction::new("table.viewGridlines", json!({}), g),
+                crate::widgets::ButtonAction::toggle("table.viewGridlines", json!({}), g),
             );
             small(
                 ui,

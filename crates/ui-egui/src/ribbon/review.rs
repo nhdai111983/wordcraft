@@ -157,7 +157,7 @@ pub(super) fn developer(app: &mut WordApp, ui: &mut Ui) {
                 "designMode",
                 Some("Design Mode"),
                 "Design Mode",
-                crate::widgets::ButtonAction::new("developer.designMode", json!({}), design),
+                crate::widgets::ButtonAction::toggle("developer.designMode", json!({}), design),
             );
             small(
                 ui,
