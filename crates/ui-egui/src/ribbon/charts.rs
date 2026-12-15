@@ -22,7 +22,7 @@ pub(super) fn smart_art_design(app: &mut WordApp, ui: &mut Ui) {
                 "textPane",
                 Some("Text Pane"),
                 "Text Pane",
-                crate::widgets::ButtonAction::new("smartArt.textPane", json!({}), app.session.view.smart_art_pane),
+                crate::widgets::ButtonAction::toggle("smartArt.textPane", json!({}), app.session.view.smart_art_pane),
             );
         });
     });

@@ -13,7 +13,7 @@ pub(super) fn view(app: &mut WordApp, ui: &mut Ui) {
         stack(ui, |ui| {
             small(ui, app, "outline", Some("Outline"), "Outline", crate::widgets::ButtonAction::new("view.outline", json!({}), false));
             small(ui, app, "draft", Some("Draft"), "Draft", crate::widgets::ButtonAction::new("view.draft", json!({}), false));
-            let source = crate::widgets::ButtonAction::new("view.markdownSource", json!({}), v_source);
+            let source = crate::widgets::ButtonAction::toggle("view.markdownSource", json!({}), v_source);
             small(ui, app, "markdownSource", Some("Markdown"), "Markdown Source", source);
         });
     });
@@ -57,14 +57,21 @@ pub(super) fn view(app: &mut WordApp, ui: &mut Ui) {
             small(ui, app, "zoomOut", Some("Zoom Out"), "Zoom Out", crate::widgets::ButtonAction::new("view.zoomOut", json!({}), false));
         });
         stack(ui, |ui| {
-            small(ui, app, "onePage", Some("One Page"), "One Page", crate::widgets::ButtonAction::new("view.onePage", json!({}), v.fit == "onePage"));
+            small(
+                ui,
+                app,
+                "onePage",
+                Some("One Page"),
+                "One Page",
+                crate::widgets::ButtonAction::toggle("view.onePage", json!({}), v.fit == "onePage"),
+            );
             small(
                 ui,
                 app,
                 "multiplePages",
                 Some("Multiple Pages"),
                 "Multiple Pages",
-                crate::widgets::ButtonAction::new("view.multiplePages", json!({}), v.multi_page),
+                crate::widgets::ButtonAction::toggle("view.multiplePages", json!({}), v.multi_page),
             );
             small(
                 ui,
@@ -72,7 +79,7 @@ pub(super) fn view(app: &mut WordApp, ui: &mut Ui) {
                 "pageWidth",
                 Some("Page Width"),
                 "Page Width",
-                crate::widgets::ButtonAction::new("view.pageWidth", json!({}), v.fit == "pageWidth"),
+                crate::widgets::ButtonAction::toggle("view.pageWidth", json!({}), v.fit == "pageWidth"),
             );
         });
     });
@@ -107,10 +114,10 @@ pub(super) fn view(app: &mut WordApp, ui: &mut Ui) {
                     |ui, app| window_list(ui, app, &w.others, "view.sideBySide"),
                 );
             } else {
-                let action = crate::widgets::ButtonAction::new("view.sideBySide", json!({}), w.side_by_side.is_some());
+                let action = crate::widgets::ButtonAction::toggle("view.sideBySide", json!({}), w.side_by_side.is_some());
                 small(ui, app, "sideBySide", Some("View Side by Side"), "View Side by Side", action);
             }
-            let action = crate::widgets::ButtonAction::new("view.syncScroll", json!({}), w.sync_scroll);
+            let action = crate::widgets::ButtonAction::toggle("view.syncScroll", json!({}), w.sync_scroll);
             small(ui, app, "syncScroll", Some("Synchronous Scrolling"), "Synchronous Scrolling", action);
         });
         menu_button(

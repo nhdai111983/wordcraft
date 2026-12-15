@@ -357,7 +357,7 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
                 "equation",
                 Some("Unicode"),
                 "Type equations in the linear format (UnicodeMath)",
-                crate::widgets::ButtonAction::new("equation.inputFormat", json!({"format": "unicode"}), !latex),
+                crate::widgets::ButtonAction::toggle("equation.inputFormat", json!({"format": "unicode"}), !latex),
             );
             small(
                 ui,
@@ -365,7 +365,7 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
                 "formula",
                 Some("LaTeX"),
                 "Type equations in LaTeX",
-                crate::widgets::ButtonAction::new("equation.inputFormat", json!({"format": "latex"}), latex),
+                crate::widgets::ButtonAction::toggle("equation.inputFormat", json!({"format": "latex"}), latex),
             );
             crate::widgets::menu_button(
                 ui,
@@ -402,7 +402,7 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
                 "case",
                 Some("Normal Text"),
                 "Type normal (non-math) text in the equation",
-                crate::widgets::ButtonAction::new("equation.normalText", json!({}), normal),
+                crate::widgets::ButtonAction::toggle("equation.normalText", json!({}), normal),
             );
         });
     });
@@ -425,7 +425,7 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
                 "alignCenter",
                 Some("Display"),
                 "Show the equation on a line of its own",
-                crate::widgets::ButtonAction::new("equation.display", json!({"value": true}), display),
+                crate::widgets::ButtonAction::toggle("equation.display", json!({"value": true}), display),
             );
             small(
                 ui,
@@ -433,7 +433,7 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
                 "alignLeft",
                 Some("Inline"),
                 "Show the equation in the line of text",
-                crate::widgets::ButtonAction::new("equation.display", json!({"value": false}), !display),
+                crate::widgets::ButtonAction::toggle("equation.display", json!({"value": false}), !display),
             );
             small(
                 ui,
@@ -441,7 +441,7 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
                 "numbering",
                 Some("Number"),
                 "Number the equation; the number sits at the right margin (or type # then the number)",
-                crate::widgets::ButtonAction::new("equation.number", json!({}), numbered),
+                crate::widgets::ButtonAction::toggle("equation.number", json!({}), numbered),
             );
         });
         crate::rtl::vertical(ui, |ui| {
