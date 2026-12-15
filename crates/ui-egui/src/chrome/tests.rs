@@ -226,6 +226,26 @@ fn a_long_status_message_stops_before_the_controls() {
     assert!(f64::from(msg.rect.right()) <= focus.x0, "the message stops before the Focus button: {:?} vs {}", msg.rect, focus.x0);
 }
 
+/// NexusOffices#223: a command whose result shows away from the focused button (Delete Comment,
+/// Update Table) says it in the status bar, which a screen reader hears as a polite live region.
+#[test]
+fn a_command_result_is_said_in_the_live_status() {
+    let mut a = WordApp::new(wordcraft_engine::Session::new(wordcraft_doc::Document::new()), crate::Services::default());
+    a.run("text.insert", serde_json::json!({"text": "Hello"})).unwrap();
+    a.run("review.newComment", serde_json::json!({"text": "Check"})).unwrap();
+    a.status_msg = None;
+    a.run("review.deleteComment", serde_json::json!({"all": true})).unwrap();
+    let ctx = ctx();
+    ctx.enable_accesskit();
+    let input =
+        egui::RawInput { time: Some(0.0), screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1200.0, 800.0))), ..Default::default() };
+    let mut out = ctx.run_ui(input, |ui| status_bar(&mut a, ui));
+    out.textures_delta.clear();
+    let update = out.platform_output.accesskit_update.take().unwrap();
+    let said = &update.nodes.iter().find(|(_, node)| node.value() == Some("Comment deleted")).unwrap_or_else(|| panic!("the result is said")).1;
+    assert_eq!(said.live(), Some(egui::accesskit::Live::Polite));
+}
+
 /// The status bar's "editing a non-body story" line named every one of them "Editing
 /// header/footer", footnotes and endnotes included — it only ever checked "not the body,
 /// not a text box", with no regard for which kind of part it actually was.
