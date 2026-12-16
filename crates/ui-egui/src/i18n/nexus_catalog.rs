@@ -235,6 +235,7 @@ const ROWS: &[(&str, &str)] = &[
     ("Pane Options", "Tùy chọn ngăn"),
     ("Property names are 1–{max} characters.", "Tên thuộc tính dài từ 1 đến {max} ký tự."),
     ("Property values are at most {max} bytes.", "Giá trị thuộc tính dài tối đa {max} byte."),
+    ("Reading Layout", "Bố cục đọc"),
     ("Record…", "Ghi macro…"),
     ("Resize Pane", "Đổi kích thước ngăn"),
     ("Run", "Chạy"),

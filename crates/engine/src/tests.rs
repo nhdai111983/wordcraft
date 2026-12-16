@@ -7475,6 +7475,29 @@ fn interface_theme_queues_a_front_end_request_and_rejects_junk() {
     }
 }
 
+/// Read Mode's Paper layout shows the pages as printed, not the reading columns, and each entry
+/// to Read Mode starts in columns again.
+#[test]
+fn reading_paper_layout_shows_the_printed_pages() {
+    let mut s = s();
+    run(&mut s, "text.insert", json!({"text": "A long paragraph for reading. ".repeat(200)}));
+    let print = s.export_layout();
+    run(&mut s, "view.readMode", json!({}));
+    s.view.read_width = 240.0;
+    s.view.read_height = 420.0;
+    let columns = s.layout();
+    assert!(columns.pages[0].w < print.pages[0].w, "columns are narrower than the page");
+    run(&mut s, "view.readLayout", json!({"value": "paper"}));
+    assert!(s.view.read_mode, "still reading");
+    let paper = s.layout();
+    assert_eq!(paper.pages.len(), print.pages.len());
+    assert_eq!((paper.pages[0].w, paper.pages[0].h), (print.pages[0].w, print.pages[0].h));
+    assert!(s.run("view.readLayout", &json!({"value": "scroll"})).is_err());
+    run(&mut s, "view.printLayout", json!({}));
+    run(&mut s, "view.readMode", json!({}));
+    assert!(s.view.read_columns(), "a new reading starts in columns");
+}
+
 #[test]
 fn reading_mode_reflows_per_viewport_without_changing_document_or_export() {
     let mut s = s();

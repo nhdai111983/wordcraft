@@ -980,7 +980,7 @@ pub fn status_bar(app: &mut WordApp, ui: &mut Ui) {
                     let mut controls_left = if rtl { f32::NEG_INFINITY } else { f32::INFINITY };
                     ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
                         ui.spacing_mut().item_spacing = vec2(4.0, 0.0);
-                        let reading = app.session.view.read_mode;
+                        let reading = app.session.view.read_columns();
                         let z = (if reading { app.session.view.read_zoom } else { app.canvas.scale / crate::canvas::PX_PER_PT } * 100.0).round();
                         let ztxt = format!("{z}%");
                         let zfont = TypeRung::Caption.regular();

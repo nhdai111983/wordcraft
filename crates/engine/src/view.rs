@@ -72,6 +72,10 @@ pub struct ViewState {
     /// Read Mode's Page Color: the paper the reading columns are drawn on. `Prefs` saves its value.
     #[serde(skip)]
     pub read_page_color: crate::cmd::view::ReadPageColor,
+    /// Read Mode › Layout › Paper: the document's own pages, one under another, instead of
+    /// reading columns that turn sideways. Reset on each entry like the other reading controls.
+    #[serde(skip)]
+    pub read_paper: bool,
     pub dark_mode: bool,
     pub show_markup: bool,
     pub track_changes_pane: bool,
@@ -162,6 +166,12 @@ fn default_read_zoom() -> f32 {
 }
 
 impl ViewState {
+    /// Read Mode with its reading columns: text reflowed into screen-sized columns that turn
+    /// sideways. Read Mode's Paper layout shows the pages as printed instead.
+    pub fn read_columns(&self) -> bool {
+        self.read_mode && !self.read_paper
+    }
+
     /// Take the app-wide settings a view keeps a copy of from the saved preferences: Read Mode's
     /// page colour and Check spelling as you type (#5740). A view made active goes through this
     /// (a document switched to, opened or made, a window's view put back), so a change made while
@@ -204,6 +214,7 @@ impl Default for ViewState {
             read_zoom: default_read_zoom(),
             read_line_spacing: None,
             read_page_color: Default::default(),
+            read_paper: false,
             dark_mode: false,
             show_markup: true,
             track_changes_pane: false,
