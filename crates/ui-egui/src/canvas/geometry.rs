@@ -170,7 +170,7 @@ pub fn geometry(app: &WordApp, l: &DocLayout, avail: egui::Vec2) -> Geometry {
     let maxh = l.pages.iter().map(|p| sane_dim(p.h, 20_000.0)).fold(0.0f32, f32::max).max(72.0);
     let web = v.mode != wordcraft_layout::ViewMode::Print;
     let mut scale = v.zoom.clamp(0.1, 5.0) * PX_PER_PT;
-    if v.read_mode {
+    if v.read_columns() {
         scale = v.read_zoom.clamp(0.75, 1.5) * PX_PER_PT;
         let sizes: Vec<(f32, f32)> = l.pages.iter().map(|p| (p.w, p.h)).collect();
         let (rects, size) = place_read_pages(&sizes, scale, avail);

@@ -25,47 +25,20 @@ pub(crate) fn reading_toolbar(app: &mut WordApp, ui: &mut Ui, t: Tokens) {
                 ui.horizontal_centered(|ui| {
                     ui.label(egui::RichText::new(tl!("Reading Mode")).font(semibold(14.0)));
                     ui.separator();
-                    let w = app.session.view.read_column_width;
-                    let active = match w {
-                        None => "Auto",
-                        Some(v) if v <= 180.0 => "Narrow",
-                        Some(v) if v <= 240.0 => "Medium",
-                        Some(v) if v <= 350.0 => "Wide",
-                        _ => "Page",
-                    };
-                    ui.menu_button(format!("{}: {}", tl!("Column width"), tl!(active)), |ui| {
-                        for (name, value) in [("Auto", "auto"), ("Narrow", "narrow"), ("Medium", "medium"), ("Wide", "wide"), ("Page", "page")] {
-                            if ui.selectable_label(active == name, tl!(name)).clicked() {
-                                let _ = app.run("view.readColumnWidth", json!({"value": value}));
+                    // Columns turn sideways; Paper shows the pages as printed, one under another.
+                    let paper = app.session.view.read_paper;
+                    let current = if paper { tl!("Paper") } else { tl!("Columns") };
+                    ui.menu_button(format!("{}: {}", tl!("Layout"), current), |ui| {
+                        for (name, value, on) in [(tl!("Columns"), "columns", !paper), (tl!("Paper"), "paper", paper)] {
+                            if ui.selectable_label(on, name).clicked() {
+                                let _ = app.run("view.readLayout", json!({"value": value}));
                                 ui.close();
                             }
                         }
                     });
                     ui.separator();
-                    let pct = (app.session.view.read_zoom * 100.0).round() as u32;
-                    ui.menu_button(format!("{}: {pct}%", tl!("Text size")), |ui| {
-                        for percent in [75, 90, 100, 110, 125, 150] {
-                            if ui.selectable_label(pct == percent, format!("{percent}%")).clicked() {
-                                let _ = app.run("view.readTextSize", json!({"value": percent}));
-                                ui.close();
-                            }
-                        }
-                    });
-                    ui.separator();
-                    let spacing = app.session.view.read_line_spacing;
-                    let label = spacing.map_or_else(|| tl!("Document").to_owned(), |v| format!("{v}×"));
-                    ui.menu_button(format!("{}: {}", tl!("Line spacing"), label), |ui| {
-                        if ui.selectable_label(spacing.is_none(), tl!("Document")).clicked() {
-                            let _ = app.run("view.readLineSpacing", json!({"value": "document"}));
-                            ui.close();
-                        }
-                        for value in [1.0, 1.25, 1.5, 2.0] {
-                            if ui.selectable_label(spacing == Some(value), format!("{value}×")).clicked() {
-                                let _ = app.run("view.readLineSpacing", json!({"value": value}));
-                                ui.close();
-                            }
-                        }
-                    });
+                    // Width, size and spacing shape the reading columns only.
+                    ui.add_enabled_ui(!paper, |ui| reading_column_controls(app, ui));
                     ui.separator();
                     use wordcraft_engine::cmd::view::ReadPageColor;
                     let colors = [
@@ -98,6 +71,51 @@ pub(crate) fn reading_toolbar(app: &mut WordApp, ui: &mut Ui, t: Tokens) {
                 });
             })
         });
+}
+
+/// Read Mode's column width, text size and line spacing menus.
+fn reading_column_controls(app: &mut WordApp, ui: &mut Ui) {
+    let w = app.session.view.read_column_width;
+    let active = match w {
+        None => "Auto",
+        Some(v) if v <= 180.0 => "Narrow",
+        Some(v) if v <= 240.0 => "Medium",
+        Some(v) if v <= 350.0 => "Wide",
+        _ => "Page",
+    };
+    ui.menu_button(format!("{}: {}", tl!("Column width"), tl!(active)), |ui| {
+        for (name, value) in [("Auto", "auto"), ("Narrow", "narrow"), ("Medium", "medium"), ("Wide", "wide"), ("Page", "page")] {
+            if ui.selectable_label(active == name, tl!(name)).clicked() {
+                let _ = app.run("view.readColumnWidth", json!({"value": value}));
+                ui.close();
+            }
+        }
+    });
+    ui.separator();
+    let pct = (app.session.view.read_zoom * 100.0).round() as u32;
+    ui.menu_button(format!("{}: {pct}%", tl!("Text size")), |ui| {
+        for percent in [75, 90, 100, 110, 125, 150] {
+            if ui.selectable_label(pct == percent, format!("{percent}%")).clicked() {
+                let _ = app.run("view.readTextSize", json!({"value": percent}));
+                ui.close();
+            }
+        }
+    });
+    ui.separator();
+    let spacing = app.session.view.read_line_spacing;
+    let label = spacing.map_or_else(|| tl!("Document").to_owned(), |v| format!("{v}×"));
+    ui.menu_button(format!("{}: {}", tl!("Line spacing"), label), |ui| {
+        if ui.selectable_label(spacing.is_none(), tl!("Document")).clicked() {
+            let _ = app.run("view.readLineSpacing", json!({"value": "document"}));
+            ui.close();
+        }
+        for value in [1.0, 1.25, 1.5, 2.0] {
+            if ui.selectable_label(spacing == Some(value), format!("{value}×")).clicked() {
+                let _ = app.run("view.readLineSpacing", json!({"value": value}));
+                ui.close();
+            }
+        }
+    });
 }
 
 /// Whether the selection is a SmartArt graphic WordCraft can edit (so SmartArt Design is shown).

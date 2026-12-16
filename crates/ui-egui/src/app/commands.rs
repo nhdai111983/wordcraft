@@ -417,6 +417,11 @@ impl WordApp {
         if id == "view.readMode" {
             self.canvas.read_first_visible = None;
         }
+        if id == "view.readLayout" {
+            // The other layout scrolls the other way: start from its top-left, at the caret.
+            self.canvas.scroll_request = Some(egui::Vec2::ZERO);
+            self.canvas.scroll_to_caret = true;
+        }
         // Drawing leaves the caret where it was: following it would pull the view off the ink.
         // A mouse drag on a table (`run_keep_view`) does the same (#1738). A caret in an empty
         // story (a footer just made) also spans the whole story: it isn't a selection of it, and

@@ -520,7 +520,7 @@ impl Default for CanvasState {
 /// Update the deferred viewport sizes and return the text anchor to restore after reflow.
 fn update_viewport(app: &mut WordApp, ui: &Ui, full: Rect, now: f64) -> Option<Pos> {
     let mut reflow_anchor: Option<Pos> = None;
-    if app.session.view.read_mode {
+    if app.session.view.read_columns() {
         app.canvas.web_viewport.leave();
         let entering = app.canvas.read_viewport.entering();
         let scale = app.session.view.read_zoom.clamp(0.75, 1.5) * PX_PER_PT;
@@ -587,7 +587,7 @@ struct CanvasView {
 }
 
 fn prepare_view(app: &mut WordApp, ui: &Ui, full: Rect, layout: &DocLayout) -> CanvasView {
-    let read_mode = app.session.view.read_mode;
+    let read_mode = app.session.view.read_columns();
     // The paper under each page, as the page raster draws it without a page color: the dark page
     // of View › Switch Modes, or in Read Mode the Page color's white, sepia or dark paper.
     let paper = {
@@ -596,7 +596,7 @@ fn prepare_view(app: &mut WordApp, ui: &Ui, full: Rect, layout: &DocLayout) -> C
     };
     let show_ruler = app.session.view.ruler
         && app.session.view.mode == wordcraft_layout::ViewMode::Print
-        && !read_mode
+        && !app.session.view.read_mode
         && crate::chrome::Screen::of(&app.session.view) == crate::chrome::Screen::Normal;
     let (hruler, vruler, area) = if show_ruler {
         let h = Rect::from_min_max(pos2(full.min.x + RULER, full.min.y), pos2(full.max.x, full.min.y + RULER));
@@ -684,11 +684,11 @@ fn update_caret_scroll(app: &mut WordApp, view: &CanvasView) -> Option<Rect> {
             && let Some(pr) = view.geo.rects.get(c.page)
         {
             let x = (pr.left() - GAP).max(0.0);
-            let y = if app.session.view.read_mode { 0.0 } else { (pr.top() + c.top * view.geo.scale - 40.0).max(0.0) };
+            let y = if app.session.view.read_columns() { 0.0 } else { (pr.top() + c.top * view.geo.scale - 40.0).max(0.0) };
             app.canvas.scroll_request = Some(vec2(x, y));
         }
         app.canvas.nav_to_caret = false;
-    } else if app.canvas.scroll_to_caret && app.session.view.read_mode && app.canvas.scroll_request.is_none() {
+    } else if app.canvas.scroll_to_caret && app.session.view.read_columns() && app.canvas.scroll_request.is_none() {
         if let Some(c) = view.caret
             && let Some(pr) = view.geo.rects.get(c.page)
         {
@@ -722,10 +722,10 @@ struct ScrollMotion {
 /// Computes this frame's scroll motion from mouse wheel/touchpad input, edge autoscroll, and middle-drag.
 fn scroll_motion(app: &mut WordApp, ui: &Ui, full: Rect, view: &CanvasView) -> ScrollMotion {
     // Read Mode's centred columns leave margins at the sides; the wheel turns pages over them too.
-    let wheel_area = if app.session.view.read_mode { full } else { view.area };
+    let wheel_area = if app.session.view.read_columns() { full } else { view.area };
     let hovered = wheel_hovered(ui.rect_contains_pointer(wheel_area), ui.ctx().dragged_id().is_some(), app.canvas.drag_selecting());
     let notch = crate::scroll::notch_px(app.canvas.scale / PX_PER_PT) * app.ui.scroll_speed.wheel_factor();
-    let wheel_delta = if app.session.view.read_mode {
+    let wheel_delta = if app.session.view.read_columns() {
         let turns = ui.input(|i| read_wheel_turns(&i.events, hovered, &mut app.canvas.read_wheel_accum));
         for _ in 0..turns.unsigned_abs() {
             turn_read_page(app, turns.signum() as f32);
@@ -758,7 +758,7 @@ fn scroll_motion(app: &mut WordApp, ui: &Ui, full: Rect, view: &CanvasView) -> S
         app.canvas.column_drag = None;
         app.canvas.unit_drag = None;
     }
-    let auto_delta = if !app.session.view.read_mode
+    let auto_delta = if !app.session.view.read_columns()
         && app.canvas.drag_selecting()
         && down
         && let Some(vp) = app.canvas.viewport
@@ -769,7 +769,7 @@ fn scroll_motion(app: &mut WordApp, ui: &Ui, full: Rect, view: &CanvasView) -> S
         egui::Vec2::ZERO
     };
     // Middle-click scrolling (#1065): Print Layout and the other editing views, not Read Mode.
-    let middle_delta = if app.session.view.read_mode || app.dialog.is_some() {
+    let middle_delta = if app.session.view.read_columns() || app.dialog.is_some() {
         app.canvas.auto_scroll.cancel();
         egui::Vec2::ZERO
     } else {
@@ -793,19 +793,19 @@ fn configure_scroll_area(app: &mut WordApp, ui: &Ui, view: &CanvasView, motion: 
         // Bringing the caret into view glides there, or jumps with animation effects off.
         .animated(view.animate)
         .scroll_source(egui::scroll_area::ScrollSource { mouse_wheel: false, ..Default::default() });
-    if app.session.view.read_mode {
+    if app.session.view.read_columns() {
         scroll_area = scroll_area.scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden);
     }
     // Synchronous Scrolling (#322): the partner window's scrolling, in document points.
     let synced = std::mem::take(&mut app.canvas.sync_in) * view.geo.scale;
     let before = app.canvas.scroll_offset;
     let mut from_partner = 0.0;
-    if delta != egui::Vec2::ZERO || app.canvas.scroll_request.is_some() || app.session.view.read_mode || synced != 0.0 {
+    if delta != egui::Vec2::ZERO || app.canvas.scroll_request.is_some() || app.session.view.read_columns() || synced != 0.0 {
         let step = app.session.view.read_width * view.geo.scale + GAP;
         let snapped = if step.is_finite() && step > 0.0 { vec2((before.x / step).round() * step, 0.0) } else { egui::Vec2::ZERO };
         let after = match app.canvas.scroll_request.take() {
             Some(request) => request.clamp(egui::Vec2::ZERO, app.canvas.scroll_max),
-            None if app.session.view.read_mode => snapped.clamp(egui::Vec2::ZERO, app.canvas.scroll_max),
+            None if app.session.view.read_columns() => snapped.clamp(egui::Vec2::ZERO, app.canvas.scroll_max),
             None => clamped_scroll(before, delta, app.canvas.scroll_max),
         };
         let after = if synced != 0.0 {
@@ -894,7 +894,7 @@ fn update_canvas_scroll_state(
     scrollbar_page_tip(app, ui, out.id, &geo.rects, &geo.bands, layout.pages.len());
     // The page the status bar names (#3880): the caret's, or a whole-story selection's page, while
     // it is on screen; else the page at the top of the window.
-    app.canvas.viewed_page = (!app.session.view.read_mode && !geo.rects.is_empty()).then(|| {
+    app.canvas.viewed_page = (!app.session.view.read_columns() && !geo.rects.is_empty()).then(|| {
         let extent = if app.session.selects_whole_story() {
             let page = app.session.page_hint.min(geo.rects.len() - 1);
             geo.rects.get(page).map(|r| (page, r.top(), r.bottom()))
@@ -911,7 +911,7 @@ fn update_canvas_scroll_state(
     if app.session.windows.sync_scroll && !sync.rescaled && own.abs() > 0.01 && geo.scale > 0.0 {
         app.canvas.sync_out += own / geo.scale;
     }
-    if app.session.view.read_mode {
+    if app.session.view.read_columns() {
         let step = app.session.view.read_width * geo.scale + GAP;
         if step.is_finite() && step > 0.0 {
             let page = (app.canvas.scroll_offset.x / step).round().max(0.0) as usize;
@@ -940,7 +940,12 @@ fn scrollbar_track_paging(
 ) {
     let scroll_id = out.id.with(1usize);
     let dragging_bar = ui.ctx().is_being_dragged(scroll_id);
-    if app.session.view.read_mode || !out.inner_rect.is_finite() || !out.content_size.is_finite() || app.canvas.scroll_max.y <= 0.0 || dragging_bar {
+    if app.session.view.read_columns()
+        || !out.inner_rect.is_finite()
+        || !out.content_size.is_finite()
+        || app.canvas.scroll_max.y <= 0.0
+        || dragging_bar
+    {
         return;
     }
     let step = out.inner_rect.height();
@@ -1658,7 +1663,7 @@ fn finish_canvas_frame(finish: CanvasFinish<'_>, out: egui::scroll_area::ScrollA
     {
         crate::mini_toolbar::show(app, ui.ctx(), sel, out.inner_rect);
     }
-    if app.session.view.read_mode {
+    if app.session.view.read_columns() {
         // Fixed navigation chrome, independent of the horizontally moving columns.
         let step = app.session.view.read_width * app.canvas.scale + GAP;
         let current = if step > 0.0 { (app.canvas.scroll_offset.x / step).round() as usize + 1 } else { 1 };
@@ -1758,7 +1763,7 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
         let resp = canvas_response(ui, content, scroll_target);
         // Read Mode's neighbouring columns end right at the viewport's edges: keep their
         // shadows from showing there as hairlines.
-        let clip = if app.session.view.read_mode { ui.clip_rect().shrink2(vec2(3.0, 0.0)) } else { ui.clip_rect() };
+        let clip = if app.session.view.read_columns() { ui.clip_rect().shrink2(vec2(3.0, 0.0)) } else { ui.clip_rect() };
         let painter = ui.painter_at(clip);
         let ppp = ui.ctx().pixels_per_point();
         let max_tex = ui.ctx().input(|i| i.max_texture_side).min(wordcraft_render::MAX_SIDE as usize).max(1) as f32;

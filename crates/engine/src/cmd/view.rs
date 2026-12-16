@@ -40,6 +40,9 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("view.readLineSpacing", "Reading Line Spacing", "Reading › Layout", read_line_spacing)
             .params(r#"{"value": "document" | 1.0 | 1.25 | 1.5 | 2.0}"#)
             .pure(),
+        CommandSpec::new("view.readLayout", "Reading Layout", "Reading › Layout", read_layout)
+            .params(r#"{"value": "columns" | "paper"}"#)
+            .pure(),
         CommandSpec::new("view.readPageColor", "Reading Page Color", "Reading › Layout", read_page_color)
             .params(r#"{"value": "none" | "sepia" | "inverse"}"#)
             .pure(),
@@ -297,6 +300,7 @@ fn mode(s: &mut Session, m: ViewMode, read: bool) -> CmdResult {
         s.view.read_zoom = 1.0;
         s.view.read_line_spacing = None;
         s.view.read_page_color = s.prefs.read_page_color;
+        s.view.read_paper = false;
     }
     s.view.mode = m;
     s.view.read_mode = read;
@@ -325,6 +329,19 @@ fn read_column_width(s: &mut Session, v: &Value) -> CmdResult {
     };
     s.view.read_column_width = width;
     Ok(json!({"width": width}))
+}
+
+/// Read Mode › View › Layout: reading columns, or the pages as printed one under another. The
+/// column width, text size and line spacing shape the columns only.
+fn read_layout(s: &mut Session, v: &Value) -> CmdResult {
+    let paper = match v.get("value").and_then(Value::as_str) {
+        Some("columns") => false,
+        Some("paper") => true,
+        _ => return Err(CmdError::Params("reading layout must be columns or paper".into())),
+    };
+    s.view.read_paper = paper;
+    s.relayout();
+    Ok(json!({"layout": if paper { "paper" } else { "columns" }}))
 }
 
 fn read_text_size(s: &mut Session, v: &Value) -> CmdResult {

@@ -117,6 +117,13 @@ pub(super) fn reading_anchor_page(layout: &DocLayout, anchor: &Pos) -> Option<us
 /// Turn one reading column left/right. Multiple ticks during an animation queue additional
 /// columns, rather than rounding the partially animated position and losing a tick.
 pub(crate) fn turn_read_page(app: &mut WordApp, direction: f32) {
+    if !app.session.view.read_columns() {
+        // Paper layout: the pages run downward, so a turn scrolls one screen down or up.
+        let screen = app.canvas.viewport.map_or(0.0, |v| v.height() * 0.9);
+        let y = (app.canvas.scroll_offset.y + direction * screen).clamp(0.0, app.canvas.scroll_max.y.max(0.0));
+        app.canvas.scroll_request = Some(vec2(app.canvas.scroll_offset.x, y));
+        return;
+    }
     let step = app.session.view.read_width * app.canvas.scale + GAP;
     if step.is_finite() && step > 0.0 {
         let current = app.canvas.read_target_page.unwrap_or_else(|| (app.canvas.scroll_offset.x / step).round().max(0.0) as usize);

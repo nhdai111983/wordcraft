@@ -1471,6 +1471,48 @@ fn web_layout_fills_the_window_width() {
     assert_eq!(lines(&mut a), print_lines, "Print Layout is unchanged");
 }
 
+/// Read Mode's Paper layout shows the printed pages one under another: Page Down scrolls down,
+/// not sideways, and the reading still takes no typing.
+#[test]
+fn reading_paper_layout_scrolls_down_the_pages() {
+    let ctx = egui::Context::default();
+    let mut a = app();
+    a.run("text.insert", json!({"text": "One readable paragraph on printed pages. ".repeat(300)})).unwrap();
+    a.run("caret.set", json!({"pos": wordcraft_doc::Pos::body(0, 0)})).unwrap();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 740.0));
+    let mut t = 0.0;
+    let mut frame = |a: &mut WordApp, events: Vec<egui::Event>| {
+        t += 1.0 / 60.0;
+        let input = egui::RawInput { events, time: Some(t), screen_rect: Some(screen), ..Default::default() };
+        ctx.run_ui(input, |ui| {
+            a.logic(ui.ctx());
+            a.ui(ui);
+        })
+        .drop_without_applying_deltas();
+    };
+    a.run("view.readMode", json!({})).unwrap();
+    a.run("view.readLayout", json!({"value": "paper"})).unwrap();
+    for _ in 0..3 {
+        frame(&mut a, vec![]);
+    }
+    let pages = a.session.layout().pages.len();
+    assert!(pages > 1, "the text runs over several printed pages");
+    let key = |key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+    let text = a.session.doc.clone();
+    frame(&mut a, vec![key(egui::Key::PageDown), egui::Event::Text("x".into())]);
+    for _ in 0..30 {
+        frame(&mut a, vec![]);
+    }
+    assert!(a.canvas.scroll_offset.y > 0.0, "Page Down scrolls down: {:?}", a.canvas.scroll_offset);
+    assert_eq!(a.canvas.scroll_offset.x, 0.0, "not sideways");
+    assert_eq!(a.session.doc, text, "reading takes no typing");
+    a.run("view.readLayout", json!({"value": "columns"})).unwrap();
+    for _ in 0..3 {
+        frame(&mut a, vec![]);
+    }
+    assert!(a.session.layout().pages.len() > pages, "back in narrower reading columns");
+}
+
 /// Read Mode turns columns with the keyboard (#1772): Right/Page Down forward, Left/Page Up back.
 #[test]
 fn reading_mode_keys_turn_columns() {
