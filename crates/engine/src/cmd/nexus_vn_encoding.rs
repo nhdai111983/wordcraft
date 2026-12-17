@@ -14,7 +14,7 @@ use wordcraft_doc::para::OBJ;
 use wordcraft_doc::props::CharProps;
 use wordcraft_doc::{Path, Pos, StoryRef};
 
-use crate::nexus_vn_legacy::{Legacy, legacy_of_font, to_unicode, unicode_font_for};
+use crate::nexus_vn_legacy::{Legacy, legacy_of_font, looks_unicode, to_unicode, unicode_font_for};
 use crate::{CmdError, CmdResult, CommandSpec, Session, p};
 
 /// The command id.
@@ -25,7 +25,7 @@ const MAX_PARAS: usize = 200_000;
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![CommandSpec::new(ID, "Convert Vietnamese Encoding", "Review › Language", convert).params(
-        r#"{"from"?: "auto" | "tcvn3" | "vni", "font"?: name} → {"runs": n, "paragraphs": n, "styles": n, "fonts": {old: new}}: text in TCVN3 (.Vn… fonts, .Vn…H in capitals) or VNI (VNI-… fonts) becomes Unicode in the matching Unicode font (or `font`). "auto" (the default) converts every run in a legacy font in the whole document and the styles that use one; "tcvn3" or "vni" converts the selection whatever its font. One undo step."#,
+        r#"{"from"?: "auto" | "tcvn3" | "vni", "font"?: name} → {"runs": n, "paragraphs": n, "styles": n, "skipped": n, "fonts": {old: new}}: text in TCVN3 (.Vn… fonts, .Vn…H in capitals) or VNI (VNI-… fonts) becomes Unicode in the matching Unicode font (or `font`). "auto" (the default) converts every run in a legacy font in the whole document and the styles that use one; "tcvn3" or "vni" converts the selection whatever its font. Text that already holds Unicode Vietnamese is left alone (counted in "skipped"). One undo step."#,
     )]
 }
 
@@ -39,7 +39,8 @@ pub fn has_legacy_text(doc: &wordcraft_doc::Document) -> bool {
         .filter_map(|(story, path)| doc.para(story, &path))
         .any(|p| {
             p.run_ranges().any(|(r, c)| {
-                p.text.get(r).is_some_and(|t| !t.is_ascii()) && legacy_of_font(&doc.styles.resolve_char(p.props.style.as_deref(), c).font).is_some()
+                p.text.get(r).is_some_and(|t| !t.is_ascii() && !looks_unicode(t))
+                    && legacy_of_font(&doc.styles.resolve_char(p.props.style.as_deref(), c).font).is_some()
             })
         })
 }
@@ -76,6 +77,8 @@ struct Job {
 struct Tally {
     runs: usize,
     paragraphs: usize,
+    /// Runs in an old font whose text is already Unicode, left alone.
+    skipped: usize,
     fonts: BTreeMap<String, String>,
 }
 
@@ -128,7 +131,7 @@ fn convert(s: &mut Session, v: &Value) -> CmdResult {
         }
     }
     let styles = if forced.is_none() { convert_styles(s, job.chosen_font.as_deref(), &mut tally) } else { 0 };
-    Ok(json!({"runs": tally.runs, "paragraphs": tally.paragraphs, "styles": styles, "fonts": tally.fonts}))
+    Ok(json!({"runs": tally.runs, "paragraphs": tally.paragraphs, "styles": styles, "skipped": tally.skipped, "fonts": tally.fonts}))
 }
 
 /// Converts the runs of one paragraph in `from..to` (bytes; `None` = its end). Returns how many
@@ -154,6 +157,11 @@ fn convert_para(
         }
         let font = s.doc.styles.resolve_char(pstyle.as_deref(), props).font;
         let Some(plan) = plan_for(&font, forced, chosen_font) else { continue };
+        // Unicode typed over an old font (Unikey after opening the file) is left as it is.
+        if para.text.get(start..end).is_some_and(looks_unicode) {
+            tally.skipped += 1;
+            continue;
+        }
         tally.fonts.insert(font, plan.font.clone());
         pieces.push((start, end, plan));
     }
