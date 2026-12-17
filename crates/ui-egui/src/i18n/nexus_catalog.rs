@@ -29,6 +29,14 @@ const ROWS: &[(&str, &str)] = &[
     ("Table of authorities updated", "Đã cập nhật danh mục trích dẫn"),
     ("Set as the default for new documents", "Đã đặt làm mặc định cho tài liệu mới"),
     ("Comment deleted", "Đã xóa nhận xét"),
+    ("Convert Encoding", "Chuyển mã"),
+    ("Convert Vietnamese Encoding", "Chuyển mã tiếng Việt"),
+    (
+        "This document uses old TCVN3 or VNI fonts: Review › Convert Encoding turns it into Unicode.",
+        "Văn bản này dùng phông TCVN3 hoặc VNI cũ: bấm Xem lại › Chuyển mã để đổi sang Unicode.",
+    ),
+    ("No text in TCVN3 or VNI fonts was found.", "Không thấy chữ nào ở phông TCVN3 hay VNI."),
+    ("Vietnamese text converted to Unicode", "Đã chuyển chữ tiếng Việt sang Unicode"),
     // The Recover page (File › Recover, NX-UI.8 / NX-UI.11).
     ("Recover documents", "Khôi phục tài liệu"),
     ("Restore opens an unsaved copy. Your original file stays unchanged.", "Khôi phục sẽ mở một bản sao chưa lưu. Tệp gốc của bạn giữ nguyên."),

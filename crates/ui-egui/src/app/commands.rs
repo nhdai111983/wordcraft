@@ -111,6 +111,14 @@ impl WordApp {
         {
             self.status(tl!(said).to_string());
         }
+        // NexusOffice: Convert Vietnamese Encoding says what it found, nothing included.
+        if id == wordcraft_engine::cmd::nexus_vn_encoding::ID
+            && let Ok(out) = &r
+        {
+            let none = out.get("runs").and_then(Value::as_u64) == Some(0) && out.get("styles").and_then(Value::as_u64) == Some(0);
+            let said = if none { "No text in TCVN3 or VNI fonts was found." } else { "Vietnamese text converted to Unicode" };
+            self.status(tl!(said).to_string());
+        }
         // Check Accessibility shows its findings in the Accessibility pane, kept up to date there.
         if id == "file.accessibility" && r.is_ok() {
             self.session.view.accessibility_pane = true;
@@ -385,6 +393,10 @@ impl WordApp {
             self.dialog =
                 Some(dialogs::Dialog::Password { name, then: id.to_string(), params, password: Default::default(), message: String::new() });
             return Ok(json!({"pending": "password"}));
+        }
+        // NexusOffice: a document typed in the old TCVN3 or VNI fonts says how to convert it.
+        if r.is_ok() && id == "file.open" && wordcraft_engine::cmd::nexus_vn_encoding::has_legacy_text(&self.session.doc) {
+            self.status(tl!("This document uses old TCVN3 or VNI fonts: Review › Convert Encoding turns it into Unicode.").to_string());
         }
         // Whoever asked, a failed open names the file and the cause (#1103).
         if let (Err(e), Some(params)) = (&r, retry_path) {
