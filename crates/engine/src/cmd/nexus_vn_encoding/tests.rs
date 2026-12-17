@@ -99,3 +99,29 @@ fn a_given_encoding_converts_the_selection() {
     assert!(s.run(ID, &json!({"from": "vni"})).is_err());
     assert!(s.run(ID, &json!({"from": "big5"})).is_err());
 }
+
+/// Objects inside a legacy-font run (a note reference, a field) are kept where they were: only
+/// the text around them is converted.
+#[test]
+fn objects_in_a_legacy_run_survive_the_conversion() {
+    use wordcraft_doc::para::{InlineObject, NoteKind};
+    let mut s = Session::new(Document::from_text("ViÖt Nam\n"));
+    let note = s.doc.add_part(
+        wordcraft_doc::PartKind::Footnote,
+        vec![wordcraft_doc::para_block(wordcraft_doc::Paragraph::with_text("Ghi chó", CharProps::default()))],
+    );
+    let noteref = InlineObject::NoteRef { kind: NoteKind::Footnote, id: note, custom: String::new() };
+    s.doc.insert_object(&Pos::body(0, "ViÖt".len()), noteref, &CharProps::default()).unwrap();
+    let field = InlineObject::Field { instr: "PAGE".into(), result: "1".into(), locked: false, dirty: false, code: false, form: String::new() };
+    s.doc.insert_object(&Pos::body(0, 0), field, &CharProps::default()).unwrap();
+    let p = s.doc.para_mut(StoryRef::Body, &Path::top(0)).unwrap();
+    let len = p.len();
+    p.format(0, len, &|c| c.font = Some(".VnTime".into())).unwrap();
+    let objects_before = s.doc.para(StoryRef::Body, &Path::top(0)).map_or(0, |p| p.objects.len());
+    s.run(ID, &json!({})).unwrap();
+    let p = s.doc.para(StoryRef::Body, &Path::top(0)).unwrap();
+    assert_eq!(p.objects.len(), objects_before, "pictures, notes and fields aren't dropped");
+    assert_eq!(p.text.replace(OBJ, ""), "Việt Nam");
+    assert!(p.text.starts_with(OBJ) && p.text.contains(&format!("Việt{OBJ}")), "each object stays where it was: {:?}", p.text);
+    assert!(fonts(&s, 0).iter().all(|f| f == "Times New Roman"), "{:?}", fonts(&s, 0));
+}

@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
+use wordcraft_doc::para::OBJ;
 use wordcraft_doc::props::CharProps;
 use wordcraft_doc::{Path, Pos, StoryRef};
 
@@ -144,18 +145,17 @@ fn convert_para(
     let Some(para) = s.doc.para(story, path) else { return Ok(0) };
     let to = to.unwrap_or(para.len()).min(para.len());
     let pstyle = para.props.style.clone();
-    // (start, end, new text, plan) per run piece, in text order.
-    let mut pieces: Vec<(usize, usize, String, Plan)> = Vec::new();
+    // (start, end, plan) per run piece, in text order.
+    let mut pieces: Vec<(usize, usize, Plan)> = Vec::new();
     for (range, props) in para.run_ranges() {
         let (start, end) = (range.start.max(from), range.end.min(to));
-        if start >= end {
+        if start >= end || para.text.get(start..end).is_none() {
             continue;
         }
         let font = s.doc.styles.resolve_char(pstyle.as_deref(), props).font;
         let Some(plan) = plan_for(&font, forced, chosen_font) else { continue };
-        let Some(old) = para.text.get(start..end) else { continue };
-        pieces.push((start, end, to_unicode(old, plan.legacy, plan.capitals), plan));
-        tally.fonts.insert(font, pieces.last().map(|p| p.3.font.clone()).unwrap_or_default());
+        tally.fonts.insert(font, plan.font.clone());
+        pieces.push((start, end, plan));
     }
     // The paragraph mark: new text typed at its end uses the Unicode font too.
     let mark_font = s.doc.styles.resolve_char(pstyle.as_deref(), &para.mark).font;
@@ -164,17 +164,32 @@ fn convert_para(
         return Ok(0);
     }
     let para = s.doc.para_mut(story, path)?;
+    let mut grown = 0isize;
     // Right to left, so the offsets before each piece hold.
-    for (start, end, new, plan) in pieces.iter().rev() {
+    for (start, end, plan) in pieces.iter().rev() {
         let mut props: CharProps = para.props_of_char(*start).clone();
         set_font(&mut props, &plan.font);
-        if para.text.get(*start..*end) != Some(new.as_str()) {
-            para.delete(*start, *end)?;
-            para.insert_text(*start, new, &props)?;
-        } else {
-            let font = plan.font.clone();
-            para.format(*start, *end, &move |c| set_font(c, &font))?;
+        // Objects in the run (pictures, note references, fields, text boxes) stay: only the text
+        // between them is replaced, last stretch first.
+        let old = para.text.get(*start..*end).unwrap_or_default().to_string();
+        let mut stretches = Vec::new();
+        let mut at = *start;
+        for text in old.split(OBJ) {
+            stretches.push((at, text));
+            at += text.len() + OBJ.len_utf8();
         }
+        let mut piece_grown = 0isize;
+        for (at, text) in stretches.into_iter().rev() {
+            let new = to_unicode(text, plan.legacy, plan.capitals);
+            if new != text {
+                para.delete(at, at + text.len())?;
+                para.insert_text(at, &new, &props)?;
+                piece_grown += isize::try_from(new.len()).unwrap_or(0) - isize::try_from(text.len()).unwrap_or(0);
+            }
+        }
+        let font = plan.font.clone();
+        para.format(*start, end.saturating_add_signed(piece_grown), &move |c| set_font(c, &font))?;
+        grown += piece_grown;
         tally.runs += 1;
     }
     if let Some(plan) = mark_plan {
@@ -184,7 +199,6 @@ fn convert_para(
     if !pieces.is_empty() {
         tally.paragraphs += 1;
     }
-    let grown: isize = pieces.iter().map(|(a, b, new, _)| isize::try_from(new.len()).unwrap_or(0) - isize::try_from(b - a).unwrap_or(0)).sum();
     Ok(grown)
 }
 
