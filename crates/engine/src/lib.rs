@@ -18,6 +18,7 @@ pub(crate) mod locale;
 pub mod math_gallery;
 pub mod nexus_samples_vi;
 pub mod nexus_vi;
+pub mod nexus_vn_legacy;
 pub mod packs;
 pub(crate) mod prefs;
 pub mod print;

@@ -26,6 +26,8 @@ pub(super) fn review(app: &mut WordApp, ui: &mut Ui) {
     group(ui, "Language", None, app, |ui, app| {
         big(ui, app, "translate", "Translate", "review.translate", json!({}), false);
         menu_button(ui, app, crate::widgets::MenuButtonOptions::new("language", Some("Language"), "Language", true, ""), language_menu);
+        // NexusOffice: text in the old TCVN3 and VNI fonts to Unicode.
+        big(ui, app, "replace", "Convert\nEncoding", wordcraft_engine::cmd::nexus_vn_encoding::ID, json!({}), false);
     });
     group(ui, "Comments", None, app, |ui, app| {
         big(ui, app, "newComment", "New\nComment", "review.newComment", json!({}), false);

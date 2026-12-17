@@ -9287,3 +9287,31 @@ fn mouse_wheel_scroll_speed_does_not_alter_ctrl_wheel_zoom_distance() {
             .drop_without_applying_deltas();
     }
 }
+
+/// NexusOffice (W1.1): a .docx typed in the old TCVN3 fonts says how to convert it when it opens,
+/// and Review › Convert Encoding turns it into Unicode and says so; a Unicode document says
+/// nothing was found.
+#[test]
+fn an_old_tcvn3_document_offers_convert_encoding_and_converts() {
+    let dir = std::env::temp_dir().join(format!("wc-tcvn3-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("cu.docx");
+    let mut old = Session::new(wordcraft_doc::Document::from_text("Céng hoµ x· héi chñ nghÜa ViÖt Nam\n"));
+    old.run("select.all", &json!({})).unwrap();
+    old.run("format.font", &json!({"name": ".VnTime"})).unwrap();
+    old.run("file.saveAs", &json!({"path": path.to_string_lossy()})).unwrap();
+    let mut a = app();
+    a.ui.language = "vi".into();
+    a.run("file.open", json!({"path": path.to_string_lossy()})).unwrap();
+    let said = a.status_msg.as_ref().map(|(m, _)| m.clone()).unwrap_or_default();
+    assert!(said.contains("TCVN3"), "the open says the fonts are old: {said:?}");
+    a.run(wordcraft_engine::cmd::nexus_vn_encoding::ID, json!({})).unwrap();
+    let text = a.session.doc.para(wordcraft_doc::StoryRef::Body, &wordcraft_doc::Path::top(0)).map(|p| p.text.clone()).unwrap_or_default();
+    assert_eq!(text, "Cộng hoà xã hội chủ nghĩa Việt Nam");
+    let said = a.status_msg.as_ref().map(|(m, _)| m.clone()).unwrap_or_default();
+    assert!(said.contains("Unicode"), "{said:?}");
+    a.run(wordcraft_engine::cmd::nexus_vn_encoding::ID, json!({})).unwrap();
+    let said = a.status_msg.as_ref().map(|(m, _)| m.clone()).unwrap_or_default();
+    assert!(said.contains("TCVN3"), "the second run finds nothing: {said:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
