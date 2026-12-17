@@ -29,7 +29,7 @@ const ROWS: &[(&str, &str)] = &[
     ("Table of authorities updated", "Đã cập nhật danh mục trích dẫn"),
     ("Set as the default for new documents", "Đã đặt làm mặc định cho tài liệu mới"),
     ("Comment deleted", "Đã xóa nhận xét"),
-    ("Convert Encoding", "Chuyển mã"),
+    ("Convert\nEncoding", "Chuyển\nmã"),
     ("Convert Vietnamese Encoding", "Chuyển mã tiếng Việt"),
     (
         "This document uses old TCVN3 or VNI fonts: Review › Convert Encoding turns it into Unicode.",
