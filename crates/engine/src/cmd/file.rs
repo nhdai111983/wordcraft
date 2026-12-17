@@ -220,7 +220,9 @@ fn privacy(s: &Session) -> Value {
 fn new(s: &mut Session, v: &Value) -> CmdResult {
     let name = p::str(v, "template").unwrap_or("blank");
     // NexusOffice (QC-DOC-07): Vietnamese templates on the region's page in Vietnam.
-    let vi = (s.region().language == "vi").then(|| crate::nexus_samples_vi::template(name, normal_document(s))).flatten();
+    // NexusOffice (W1.3): the Vietnamese office templates, on A4 in Vietnamese anywhere.
+    let vi = crate::nexus_templates_vi::template(name)
+        .or_else(|| (s.region().language == "vi").then(|| crate::nexus_samples_vi::template(name, normal_document(s))).flatten());
     let doc = match (vi, name) {
         (Some(d), _) => d,
         (None, "sample") => crate::sample::sample_document(),
