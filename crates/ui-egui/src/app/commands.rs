@@ -396,7 +396,12 @@ impl WordApp {
         }
         // NexusOffice: a document typed in the old TCVN3 or VNI fonts says how to convert it.
         if r.is_ok() && id == "file.open" && wordcraft_engine::cmd::nexus_vn_encoding::has_legacy_text(&self.session.doc) {
-            self.status(tl!("This document uses old TCVN3 or VNI fonts: Review › Convert Encoding turns it into Unicode.").to_string());
+            // In this window's language: a file opened into a window that hasn't drawn yet (a new
+            // tab of the suite) would otherwise speak whichever language the thread last drew in.
+            let lang = crate::i18n::Lang::from_pref(&self.ui.language);
+            self.status(
+                crate::i18n::tr(lang, "This document uses old TCVN3 or VNI fonts: Review › Convert Encoding turns it into Unicode.").to_string(),
+            );
         }
         // Whoever asked, a failed open names the file and the cause (#1103).
         if let (Err(e), Some(params)) = (&r, retry_path) {
