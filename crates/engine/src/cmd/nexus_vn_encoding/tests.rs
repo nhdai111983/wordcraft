@@ -125,3 +125,22 @@ fn objects_in_a_legacy_run_survive_the_conversion() {
     assert!(p.text.starts_with(OBJ) && p.text.contains(&format!("Việt{OBJ}")), "each object stays where it was: {:?}", p.text);
     assert!(fonts(&s, 0).iter().all(|f| f == "Times New Roman"), "{:?}", fonts(&s, 0));
 }
+
+/// Unicode typed into a paragraph that still has an old font (Unikey over `.VnTime` or
+/// `VNI-Times`) is left as it is and counted as skipped, rather than read as TCVN3 or VNI and
+/// garbled (`có` would become `cú`).
+#[test]
+fn unicode_text_in_an_old_font_is_kept() {
+    let mut s = Session::new(Document::from_text("Tiếng Việt có dấu\nTiếng Việt có dấu\n"));
+    for (i, font) in [".VnTime", "VNI-Times"].into_iter().enumerate() {
+        let p = s.doc.para_mut(StoryRef::Body, &Path::top(i)).unwrap();
+        let len = p.len();
+        p.format(0, len, &move |c| c.font = Some(font.into())).unwrap();
+    }
+    assert!(!has_legacy_text(&s.doc), "nothing to offer");
+    let r = s.run(ID, &json!({})).unwrap();
+    assert_eq!(r["skipped"], json!(2), "{r}");
+    for i in 0..2 {
+        assert_eq!(text(&s, i), "Tiếng Việt có dấu");
+    }
+}
