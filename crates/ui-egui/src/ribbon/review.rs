@@ -26,7 +26,7 @@ pub(super) fn review(app: &mut WordApp, ui: &mut Ui) {
     group(ui, "Language", None, app, |ui, app| {
         big(ui, app, "translate", "Translate", "review.translate", json!({}), false);
         stack(ui, |ui| {
-            menu_button(ui, app, crate::widgets::MenuButtonOptions::new("language", Some("Language"), "Language", true, ""), language_menu);
+            menu_button(ui, app, crate::widgets::MenuButtonOptions::new("language", Some("Language"), "Language", false, ""), language_menu);
             // NexusOffice: text in the old TCVN3 and VNI fonts to Unicode.
             small(
                 ui,
