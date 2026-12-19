@@ -9304,7 +9304,8 @@ fn an_old_tcvn3_document_offers_convert_encoding_and_converts() {
     a.ui.language = "vi".into();
     a.run("file.open", json!({"path": path.to_string_lossy()})).unwrap();
     let said = a.status_msg.as_ref().map(|(m, _)| m.clone()).unwrap_or_default();
-    assert!(said.contains("TCVN3"), "the open says the fonts are old: {said:?}");
+    // In the app's language even before any frame of it has been drawn (a new tab of the suite).
+    assert!(said.contains("TCVN3") && said.contains("Chuyển mã"), "the open says the fonts are old: {said:?}");
     a.run(wordcraft_engine::cmd::nexus_vn_encoding::ID, json!({})).unwrap();
     let text = a.session.doc.para(wordcraft_doc::StoryRef::Body, &wordcraft_doc::Path::top(0)).map(|p| p.text.clone()).unwrap_or_default();
     assert_eq!(text, "Cộng hoà xã hội chủ nghĩa Việt Nam");
