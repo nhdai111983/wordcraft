@@ -45,7 +45,7 @@ fn split(s: &mut Session, v: &Value) -> CmdResult {
         let label = if title.is_empty() { format!("{k:02}") } else { format!("{k:02} {}", short(&title)) };
         let path = free_path(Path::new(dir), &format!("{} - {}", safe(&stem), safe(&label)));
         let bytes = crate::io::save_bytes(&path, &part).map_err(CmdError::Params)?;
-        std::fs::write(&path, &bytes).map_err(|e| CmdError::Params(format!("couldn't write {path}: {e}")))?;
+        crate::io::write_file(&path, &bytes).map_err(|e| CmdError::Params(format!("couldn't write {path}: {e}")))?;
         files.push(path);
     }
     Ok(json!({ "files": files }))
