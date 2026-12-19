@@ -53,7 +53,7 @@ fn split(s: &mut Session, v: &Value) -> CmdResult {
 
 /// The body cut before each paragraph whose style makes it a heading of `level` or above:
 /// (heading text, blocks) per part; the part before the first heading has no title and is
-/// left out when it holds no text.
+/// left out when it holds nothing: no text, no picture or other object, no section break.
 fn parts(doc: &Document, level: u8) -> Vec<(String, wordcraft_doc::Blocks)> {
     let mut out: Vec<(String, wordcraft_doc::Blocks)> = vec![(String::new(), Vec::new())];
     for b in &doc.body {
@@ -66,8 +66,9 @@ fn parts(doc: &Document, level: u8) -> Vec<(String, wordcraft_doc::Blocks)> {
             last.1.push(b.clone());
         }
     }
-    let intro_empty =
-        out.first().is_some_and(|(_, blocks)| blocks.iter().all(|b| matches!(&**b, Block::Para(p) if p.plain_text().trim().is_empty())));
+    let intro_empty = out.first().is_some_and(|(_, blocks)| {
+        blocks.iter().all(|b| matches!(&**b, Block::Para(p) if p.plain_text().trim().is_empty() && p.objects.is_empty() && p.section.is_none()))
+    });
     if intro_empty {
         out.remove(0);
     }
@@ -132,6 +133,25 @@ mod tests {
         assert!(text.starts_with("Chương 2") && text.contains("Nội dung hai") && !text.contains("Nội dung một"), "{text}");
         assert_eq!(s.doc.plain_text(StoryRef::Body), before, "the open document is untouched");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A cover holding no text but a section break (its page setup) before the first heading
+    /// is a part of its own, not dropped.
+    #[test]
+    fn a_cover_without_text_is_kept() {
+        let mut doc = Document::from_text("\nChương 1\nNội dung một\nChương 2\nNội dung hai\n");
+        if let Some(Block::Para(p)) = doc.body.first_mut().map(std::sync::Arc::make_mut) {
+            p.section = Some(Box::new(wordcraft_doc::SectionProps::default()));
+        }
+        let mut s = Session::new(doc);
+        for i in [1, 3] {
+            crate::cmd::para::set_heading(&mut s, StoryRef::Body, &wordcraft_doc::Path::top(i), Some(1)).unwrap();
+        }
+        let all = parts(&s.doc, 2);
+        let headed = all.iter().filter(|(t, _)| !t.is_empty()).count();
+        assert!(all.len() > headed, "the cover is a part too: {:?}", all.iter().map(|(t, _)| t).collect::<Vec<_>>());
+        let blocks: usize = all.iter().map(|(_, b)| b.len()).sum();
+        assert_eq!(blocks, s.doc.body.len(), "every block lands in some part");
     }
 
     #[test]
