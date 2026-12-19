@@ -28,8 +28,8 @@ pub mod md_source;
 pub mod moves;
 /// NexusOffice: Vietnamese administrative document format (Decree 30).
 pub mod nexus_decree30;
-pub mod nexus_split;
 pub mod nexus_merge;
+pub mod nexus_split;
 pub mod nexus_templates;
 pub mod nexus_vn_encoding;
 pub mod objects;
