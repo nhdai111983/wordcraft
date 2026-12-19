@@ -29,6 +29,7 @@ pub mod moves;
 /// NexusOffice: Vietnamese administrative document format (Decree 30).
 pub mod nexus_decree30;
 pub mod nexus_merge;
+pub mod nexus_split;
 pub mod nexus_templates;
 pub mod nexus_vn_encoding;
 pub mod objects;
@@ -116,6 +117,7 @@ pub fn registry() -> Registry {
     v.extend(nexus_decree30::specs());
     v.extend(nexus_vn_encoding::specs());
     v.extend(nexus_templates::specs());
+    v.extend(nexus_split::specs());
     v.extend(nexus_merge::specs());
     Registry::new(v)
 }
