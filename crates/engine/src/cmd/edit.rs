@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use wordcraft_doc::edit::Fragment;
 use wordcraft_doc::{Path, Pos, StoryRef};
 
-use super::{delete_selection, find_pattern, pos_json, sel_result};
+use super::{delete_selection, find_pattern, nexus_case, pos_json, sel_result};
 use crate::{CmdError, CmdResult, CommandSpec, Selection, Session, p};
 
 /// Browsers reserve Mod+Shift+C for their inspector. Keep the desktop binding, but
@@ -159,7 +159,7 @@ pub fn specs() -> Vec<CommandSpec> {
         .params(r#"{"tab"?: "find|replace|goto" (default replace)}"#)
         .pure(),
         CommandSpec::new("edit.replaceAll", "Replace All", "Home › Editing › Replace", replace_all)
-            .params(r#"{"text": string, "with": string (^p ^t ^& ^c …; \\1 with wildcards; with regex also $1 ${n} ${name} $0 $$ \\1 \\n (paragraph mark) \\t), …options of edit.find}"#),
+            .params(r#"{"text": string, "with": string (^p ^t ^& ^c …; \\1 with wildcards; with regex also $1 ${n} ${name} $0 $$ \\1 \\n (paragraph mark) \\t), …options of edit.find}; without matchCase, wildcards and regex, a `with` in small letters takes each match's first capital or all capitals"#),
         CommandSpec::new("edit.goto", "Go To", "Home › Editing › Find", goto)
             .key("Mod+Alt+G / F5")
             .params(r#"{"page"?: n, "pageBy"?: int (pages forward, negative back, from the caret's page), "bookmark"?: string (selects its text), "paragraph"?: n}; none opens Find and Replace on its Go To tab"#)
@@ -523,6 +523,7 @@ pub(crate) fn search_full(s: &Session, story: StoryRef, with_rep: bool) -> Resul
         let index = |name: &str| re.group_info().to_index(regex_automata::PatternID::ZERO, name);
         find_pattern::resolve_names(find_pattern::parse_replace(&f.replace, &opts), &index)
     });
+    let follow_case = pieces.as_ref().is_some_and(|pc| nexus_case::follows_match(pc, &opts));
     let paths = s.doc.para_paths(story);
     // Paragraphs read as one text: consecutive siblings when the pattern spans paragraphs.
     let mut chunks: Vec<std::ops::Range<usize>> = Vec::new();
@@ -610,7 +611,15 @@ pub(crate) fn search_full(s: &Session, story: StoryRef, with_rep: bool) -> Resul
                 let (Some(a), Some(b)) = (pos_of(m.start(), false), pos_of(m.end(), true)) else { continue };
                 let rep = pieces.as_ref().map(|pc| {
                     let group = |n: usize| caps.get_group(n).and_then(|g| hay.get(g.range())).map(str::to_string);
-                    find_pattern::expand(pc, hay.get(m.range()).unwrap_or(""), &group, &s.clipboard_text)
+                    let found = hay.get(m.range()).unwrap_or("");
+                    if !follow_case {
+                        return find_pattern::expand(pc, found, &group, &s.clipboard_text);
+                    }
+                    let turkic = s.doc.para_at(&a).is_some_and(|p| {
+                        let lang = s.doc.styles.resolve_char(p.props.style.as_deref(), p.props_of_char(a.off)).lang;
+                        super::tools::is_turkic(lang.as_deref().or(s.editing_lang.as_deref()))
+                    });
+                    find_pattern::expand(&nexus_case::in_case_of(pc, found, turkic), found, &group, &s.clipboard_text)
                 });
                 out.push(Found { a, b, rep });
                 if out.len() >= 100_000 {

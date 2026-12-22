@@ -27,6 +27,7 @@ pub mod mailings;
 pub mod md_source;
 pub mod moves;
 /// NexusOffice: Vietnamese administrative document format (Decree 30).
+pub(crate) mod nexus_case;
 pub mod nexus_decree30;
 pub mod nexus_long_image;
 pub mod nexus_merge;
