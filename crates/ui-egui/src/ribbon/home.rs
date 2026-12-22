@@ -80,6 +80,7 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
                         preview: Some(&*prev),
                         tip: tl!("Font"),
                         shown_as: warning.as_deref(),
+                        inset: crate::widgets::COMBO_INSET,
                     },
                 ) {
                     let _ = if f == crate::widgets::ADD_FONT {

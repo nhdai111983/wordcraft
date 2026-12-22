@@ -273,6 +273,7 @@ fn content(app: &mut WordApp, ui: &mut egui::Ui, t: &Tokens, preview_on_hover: b
             preview: Some(&*prev),
             tip: tl!("Font"),
             shown_as: warning.as_deref(),
+            inset: crate::widgets::COMBO_INSET,
         };
         let picked = widgets::font_combo_with_recent_hint(ui, options);
         if preview_on_hover

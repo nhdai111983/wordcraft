@@ -254,14 +254,14 @@ pub(super) fn manual_ui(app: &mut WordApp, ui: &mut Ui, f: &mut ManualForm) -> b
     let mut close = false;
     ui.horizontal(|ui| {
         ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
-            if ui.button(tl!("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                close = true;
-            }
-            if ui.button(tl!("No")).clicked() {
-                f.skip(app);
-            }
             if ui.add(crate::widgets::primary_button(ui, tl!("Yes"))).clicked() {
                 f.accept(app);
+            }
+            if ui.add(crate::widgets::dialog_button(tl!("No"))).clicked() {
+                f.skip(app);
+            }
+            if ui.add(crate::widgets::dialog_button(tl!("Cancel"))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                close = true;
             }
         });
     });
@@ -382,6 +382,7 @@ pub(super) fn language_ui(app: &mut WordApp, ui: &mut Ui, f: &mut LanguageForm) 
     let list = crate::ribbon::language_list(&f.lang);
     egui::Frame::NONE.stroke(egui::Stroke::new(1.0, crate::theme::Tokens::get(ui.ctx()).border_strong)).inner_margin(4.0).show(ui, |ui| {
         egui::ScrollArea::vertical().max_height(220.0).min_scrolled_height(220.0).show(ui, |ui| {
+            crate::widgets::compact_rows(ui);
             ui.set_min_width(300.0);
             for (tag, name) in &list {
                 let on = crate::ribbon::same_language(&f.lang, tag);

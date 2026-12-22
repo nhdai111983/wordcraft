@@ -511,8 +511,9 @@ pub(super) fn custom_properties(app: &mut WordApp, ui: &mut Ui, f: &mut CustomPr
     let t = Tokens::get(ui.ctx());
     let mut clicked = None;
     let rows = f.props.len().clamp(1, 8);
-    let row_h = ui.spacing().interact_size.y + ui.spacing().item_spacing.y;
+    let row_h = ui.spacing().interact_size.y + 2.0;
     egui::ScrollArea::vertical().id_salt("custom_props").max_height(rows as f32 * row_h + 4.0).auto_shrink([false, true]).show(ui, |ui| {
+        crate::widgets::compact_rows(ui);
         if f.props.is_empty() {
             ui.label(egui::RichText::new(tl!("This document has no custom properties.")).color(t.text_dim));
         }

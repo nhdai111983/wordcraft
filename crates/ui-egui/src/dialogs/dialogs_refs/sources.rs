@@ -244,6 +244,7 @@ pub(super) fn sources_ui(app: &mut WordApp, ui: &mut Ui, selected: &mut Option<u
     egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border_strong)).inner_margin(4.0).show(ui, |ui| {
         ui.set_min_size(vec2(380.0, 160.0));
         egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+            crate::widgets::compact_rows(ui);
             if list.is_empty() {
                 ui.label(egui::RichText::new(tl!("No sources yet.")).color(t.text_dim));
             }

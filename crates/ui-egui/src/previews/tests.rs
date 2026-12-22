@@ -219,9 +219,10 @@ fn equation_pictures() -> Vec<(String, wordcraft_doc::math::Arg, bool, f32, egui
 }
 
 /// #1002: drawn the way the Equation tab draws them (the picture tinted with the theme's text
-/// colour on an input-coloured tile), every gallery tile, button and symbol is the theme's
-/// greys only: its background is the tile colour and its ink no darker or lighter than the
-/// text, in light and dark mode, with no red or teal anywhere.
+/// colour on an input-coloured tile), every gallery tile, button and symbol is a blend of the
+/// theme's two colours only: its background is the tile colour and its ink no darker or lighter
+/// than the text, in light and dark mode, with no red or teal anywhere. Each channel is held
+/// between its own two ends, as the dark tile is a night blue, not a grey (NexusOffice).
 #[test]
 fn equation_pictures_follow_the_theme() {
     let mix = |fg: u8, bg: u8, a: u8| ((u32::from(fg) * u32::from(a) + u32::from(bg) * (255 - u32::from(a))) / 255) as u8;
@@ -232,12 +233,12 @@ fn equation_pictures_follow_the_theme() {
         assert!(img.pixels.iter().any(|p| p.a() == 0), "{key}: transparent paper");
         for t in [Tokens::light(), Tokens::dark()] {
             let (bg, fg) = (t.input, t.text);
-            let (lo, hi) = (bg.r().min(fg.r()), bg.r().max(fg.r()));
             for p in &img.pixels {
                 let a = p.a();
-                let c = [mix(fg.r(), bg.r(), a), mix(fg.g(), bg.g(), a), mix(fg.b(), bg.b(), a)];
-                assert!(c[0] == c[1] && c[1] == c[2], "{key}: a grey, not {c:?}");
-                assert!((lo..=hi).contains(&c[0]), "{key}: between the tile and the text colour, not {c:?}");
+                for (b, f) in [(bg.r(), fg.r()), (bg.g(), fg.g()), (bg.b(), fg.b())] {
+                    let c = mix(f, b, a);
+                    assert!((b.min(f)..=b.max(f)).contains(&c), "{key}: between the tile and the text colour, not {c}");
+                }
             }
         }
     }

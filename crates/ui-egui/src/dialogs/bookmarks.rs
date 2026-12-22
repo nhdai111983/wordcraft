@@ -24,6 +24,28 @@ pub(super) fn bookmark_names(doc: &wordcraft_doc::Document, by_location: bool, h
     names
 }
 
+/// Bookmark and Macros: the dialog's width, and the width of the name box and the list under it.
+/// The buttons beside them take the rest.
+const LIST_DIALOG_W: f32 = 400.0;
+const LIST_W: f32 = 272.0;
+
+/// The framed list under a name box, as wide as the box ([`LIST_W`]).
+fn list_box(ui: &mut Ui, t: &Tokens, id: &str, add: impl FnOnce(&mut Ui)) {
+    // The frame's line and margin, on both sides.
+    let around = 2.0 * (1.0 + 4.0);
+    egui::Frame::NONE.fill(t.input).stroke(egui::Stroke::new(1.0, t.input_border)).corner_radius(4).inner_margin(4).show(ui, |ui| {
+        ui.set_width(LIST_W - around);
+        ui.set_height(150.0);
+        crate::widgets::compact_rows(ui);
+        egui::ScrollArea::vertical().id_salt(id).max_height(150.0).auto_shrink([false, false]).show(ui, add);
+    });
+}
+
+/// A button beside the list, reaching the dialog's far edge.
+fn side_button(ui: &Ui, label: &str) -> egui::Button<'static> {
+    crate::widgets::dialog_button(label).min_size(vec2(ui.available_width(), 0.0))
+}
+
 /// Insert › Bookmark, laid out as Word's (#1236): the name box over the list, Add / Delete / Go To
 /// beside them, Sort by and Hidden bookmarks below. Add (Enter) closes the dialog; Delete and Go
 /// To leave it open, and once a bookmark is deleted Cancel reads Close.
@@ -31,42 +53,34 @@ pub(super) fn bookmark(app: &mut WordApp, ui: &mut Ui, name: &mut String, by_loc
     let marks = bookmark_names(&app.session.doc, *by_location, *hidden);
     let t = Tokens::get(ui.ctx());
     let (mut add, mut delete, mut go_to) = (false, false, false);
+    ui.set_width(LIST_DIALOG_W);
+    let name_label = ui.label(tl!("Bookmark name:"));
     crate::rtl::horizontal_top(ui, |ui| {
         crate::rtl::vertical(ui, |ui| {
-            let name_label = ui.label(tl!("Bookmark name:"));
-            ui.add(egui::TextEdit::singleline(name).desired_width(240.0)).labelled_by(name_label.id);
-            egui::Frame::NONE.stroke(egui::Stroke::new(1.0, t.border)).inner_margin(4).show(ui, |ui| {
-                ui.set_width(232.0);
-                ui.set_height(150.0);
-                egui::ScrollArea::vertical().id_salt("bookmark_list").max_height(150.0).auto_shrink([false, false]).show(ui, |ui| {
-                    if marks.is_empty() {
-                        // #1904: a blank box says nothing; reuse the Field dialog's wording.
-                        ui.label(egui::RichText::new(tl!("The document has no bookmarks yet.")).small().color(t.text_dim));
+            ui.add(egui::TextEdit::singleline(name).desired_width(LIST_W)).labelled_by(name_label.id);
+            list_box(ui, &t, "bookmark_list", |ui| {
+                if marks.is_empty() {
+                    // #1904: a blank box says nothing; reuse the Field dialog's wording.
+                    ui.label(egui::RichText::new(tl!("The document has no bookmarks yet.")).color(t.text_dim));
+                }
+                for n in &marks {
+                    if ui.selectable_label(*n == *name, n.as_str()).clicked() {
+                        *name = n.clone();
                     }
-                    for n in &marks {
-                        if ui.selectable_label(*n == *name, n.as_str()).clicked() {
-                            *name = n.clone();
-                        }
-                    }
-                });
+                }
             });
         });
         crate::rtl::vertical(ui, |ui| {
-            ui.add_space(18.0);
             let listed = marks.iter().any(|n| n == name.trim());
-            let w = vec2(90.0, 0.0);
-            add = ui.add_enabled(wordcraft_engine::cmd::insert::bookmark_name_ok(name.trim()), egui::Button::new(tl!("Add")).min_size(w)).clicked();
-            delete = ui.add_enabled(listed, egui::Button::new(tl!("Delete")).min_size(w)).clicked();
-            go_to = ui.add_enabled(listed, egui::Button::new(tl!("Go To")).min_size(w)).clicked();
+            add = ui.add_enabled(wordcraft_engine::cmd::insert::bookmark_name_ok(name.trim()), side_button(ui, tl!("Add"))).clicked();
+            delete = ui.add_enabled(listed, side_button(ui, tl!("Delete"))).clicked();
+            go_to = ui.add_enabled(listed, side_button(ui, tl!("Go To"))).clicked();
         });
     });
-    ui.add_space(6.0);
-    crate::rtl::horizontal_top(ui, |ui| {
+    ui.horizontal(|ui| {
         ui.label(tl!("Sort by:"));
-        crate::rtl::vertical(ui, |ui| {
-            ui.radio_value(by_location, false, tl!("Name"));
-            ui.radio_value(by_location, true, tl!("Location"));
-        });
+        ui.radio_value(by_location, false, tl!("Name"));
+        ui.radio_value(by_location, true, tl!("Location"));
     });
     ui.checkbox(hidden, tl!("Hidden bookmarks"));
     let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -81,12 +95,9 @@ pub(super) fn bookmark(app: &mut WordApp, ui: &mut Ui, name: &mut String, by_loc
     if go_to {
         let _ = app.run("edit.goto", json!({"bookmark": name.trim()}));
     }
-    ui.add_space(8.0);
     let mut close = ui.input(|i| i.key_pressed(egui::Key::Escape));
-    ui.horizontal(|ui| {
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
-            close |= ui.button(if *deleted { tl!("Close") } else { tl!("Cancel") }).clicked();
-        });
+    super::chrome::button_row(ui, |ui| {
+        close |= ui.add(crate::widgets::dialog_button(if *deleted { tl!("Close") } else { tl!("Cancel") })).clicked();
     });
     close
 }
@@ -208,33 +219,28 @@ pub(super) fn macros(app: &mut WordApp, ui: &mut Ui, name: &mut String) -> bool 
     let recording = app.session.recording.as_ref().map(|(n, _)| n.clone());
     let t = Tokens::get(ui.ctx());
     let (mut run, mut delete, mut record) = (false, false, false);
+    ui.set_width(LIST_DIALOG_W);
+    let name_label = ui.label(tl!("Macro name:"));
     crate::rtl::horizontal_top(ui, |ui| {
         crate::rtl::vertical(ui, |ui| {
-            let name_label = ui.label(tl!("Macro name:"));
-            ui.add(egui::TextEdit::singleline(name).desired_width(240.0)).labelled_by(name_label.id);
-            egui::Frame::NONE.stroke(egui::Stroke::new(1.0, t.border)).inner_margin(4).show(ui, |ui| {
-                ui.set_width(232.0);
-                ui.set_height(150.0);
-                egui::ScrollArea::vertical().id_salt("macro_list").max_height(150.0).auto_shrink([false, false]).show(ui, |ui| {
-                    if names.is_empty() {
-                        ui.label(egui::RichText::new(tl!("There are no macros yet. Record one to add it here.")).small().color(t.text_dim));
+            ui.add(egui::TextEdit::singleline(name).desired_width(LIST_W)).labelled_by(name_label.id);
+            list_box(ui, &t, "macro_list", |ui| {
+                if names.is_empty() {
+                    ui.label(egui::RichText::new(tl!("There are no macros yet. Record one to add it here.")).color(t.text_dim));
+                }
+                for n in &names {
+                    if ui.selectable_label(*n == *name, n.as_str()).clicked() {
+                        *name = n.clone();
                     }
-                    for n in &names {
-                        if ui.selectable_label(*n == *name, n.as_str()).clicked() {
-                            *name = n.clone();
-                        }
-                    }
-                });
+                }
             });
         });
         crate::rtl::vertical(ui, |ui| {
-            ui.add_space(18.0);
             let listed = names.contains(name);
-            let w = vec2(110.0, 0.0);
-            run = ui.add_enabled(listed && recording.is_none(), egui::Button::new(tl!("Run")).min_size(w)).clicked();
-            delete = ui.add_enabled(listed, egui::Button::new(tl!("Delete")).min_size(w)).clicked();
+            run = ui.add_enabled(listed && recording.is_none(), side_button(ui, tl!("Run"))).clicked();
+            delete = ui.add_enabled(listed, side_button(ui, tl!("Delete"))).clicked();
             let record_label = if recording.is_some() { tl!("Stop Recording") } else { tl!("Record…") };
-            record = ui.add_enabled(recording.is_some() || !name.trim().is_empty(), egui::Button::new(record_label).min_size(w)).clicked();
+            record = ui.add_enabled(recording.is_some() || !name.trim().is_empty(), side_button(ui, record_label)).clicked();
         });
     });
     if run {
@@ -249,12 +255,7 @@ pub(super) fn macros(app: &mut WordApp, ui: &mut Ui, name: &mut String) -> bool 
         let _ = app.run("tools.recordMacro", if recording.is_some() { json!({}) } else { json!({"name": name.trim()}) });
         return true;
     }
-    ui.add_space(8.0);
     let mut close = ui.input(|i| i.key_pressed(egui::Key::Escape));
-    ui.horizontal(|ui| {
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            close |= ui.button(tl!("Close")).clicked();
-        });
-    });
+    super::chrome::button_row(ui, |ui| close |= ui.add(crate::widgets::dialog_button(tl!("Close"))).clicked());
     close
 }

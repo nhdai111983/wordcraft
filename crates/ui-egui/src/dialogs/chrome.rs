@@ -9,6 +9,11 @@ pub(crate) fn color_menu(ui: &mut Ui, theme: &[wordcraft_doc::Rgb], value: &mut 
 /// A colour field: a swatch and a drop-down with `none_label` (which sets `none_value`), the
 /// colour grid, Recent Colors and More Colors… (#606). `value` is hex or `none_value`.
 pub(crate) fn color_field(ui: &mut Ui, theme: &[wordcraft_doc::Rgb], value: &mut String, none_label: &str, none_value: &str) {
+    color_field_sized(ui, theme, value, (none_label, none_value), 0.0);
+}
+
+/// [`color_field`] at least `width` wide in all, to end where the fields above and below it do.
+pub(crate) fn color_field_sized(ui: &mut Ui, theme: &[wordcraft_doc::Rgb], value: &mut String, (none_label, none_value): (&str, &str), width: f32) {
     ui.horizontal(|ui| {
         let id = ui.scope_id().with("colorField");
         crate::colors::take_field(ui.ctx(), id, value);
@@ -25,7 +30,8 @@ pub(crate) fn color_field(ui: &mut Ui, theme: &[wordcraft_doc::Rgb], value: &mut
         }
         ui.painter().rect_stroke(r, 2.0, egui::Stroke::new(1.0, t.border_strong), egui::StrokeKind::Inside);
         let label = if c.is_some() { value.clone() } else { tl!(none_label).to_string() };
-        ui.menu_button(label, |ui| {
+        let button = egui::Button::new(label).min_size(vec2((width - 16.0 - ui.spacing().item_spacing.x).max(0.0), 0.0));
+        egui::containers::menu::MenuButton::from_button(button).ui(ui, |ui| {
             if ui.button(tl!(none_label)).clicked() {
                 *value = none_value.to_string();
                 ui.close();
@@ -74,6 +80,9 @@ fn embedded_save_prompt(app: &mut WordApp, ctx: &egui::Context, d: Dialog) {
 fn dialog_top_key() -> egui::Id {
     egui::Id::unique("dialog_top")
 }
+
+/// Space between two rows of a dialog.
+const ROW_GAP: f32 = 8.0;
 
 /// Frames a dialog stays centred: the first one measures it, the second centres that size.
 const DIALOG_CENTRED_FRAMES: u8 = 2;
@@ -266,6 +275,8 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
     let held = (app.file_browser_open() || app.colors.is_some()).then(|| ctx.input_mut(|i| std::mem::take(&mut i.events)));
     let shown = place_dialog(ctx, id, window).show(ctx, |ui| {
         ui.set_min_width(340.0);
+        crate::theme::roomy_controls(ui);
+        ui.spacing_mut().item_spacing.y = ROW_GAP;
         // Scrolls only when the last frame's body was taller than the screen.
         let room = (ui.ctx().content_rect().height() - 110.0).max(160.0);
         let key = id.with("body_height");
@@ -338,17 +349,19 @@ pub(crate) fn cancel_key_pressed(ui: &Ui) -> bool {
     ui.input(|i| i.key_pressed(egui::Key::Escape) || (cfg!(target_os = "macos") && i.modifiers.command && i.key_pressed(egui::Key::Period)))
 }
 
-/// Lays out an OK and a Cancel button right-to-left, in the platform's order:
-/// macOS puts Cancel left of the default OK button; Windows and Linux put OK left of Cancel.
+/// Lays out an OK and a Cancel button right-to-left. NexusOffice: Cancel, then OK at the far end,
+/// on every platform and in every Nexus app (upstream follows the platform).
 /// Returns `(ok, cancel)` responses. Call inside a right-to-left layout.
 pub(crate) fn ok_cancel_responses(ui: &mut Ui, draw_ok: impl FnOnce(&mut Ui) -> egui::Response, cancel: &str) -> (egui::Response, egui::Response) {
-    if cfg!(target_os = "macos") {
-        let okb = draw_ok(ui);
-        (okb, ui.button(cancel))
-    } else {
-        let cancelb = ui.button(cancel);
-        (draw_ok(ui), cancelb)
-    }
+    let okb = draw_ok(ui);
+    (okb, ui.add(crate::widgets::dialog_button(cancel)))
+}
+
+/// A dialog's last row: `add` draws its buttons from the far corner inwards, the main one first.
+pub(crate) fn button_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.add_space(8.0);
+    let far = crate::rtl::far_side(ui, egui::Align::Center);
+    ui.horizontal(|ui| ui.with_layout(far, add).inner).inner
 }
 
 pub(crate) fn buttons(ui: &mut Ui, ok: &str) -> (bool, bool) {

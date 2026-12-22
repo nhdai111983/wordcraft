@@ -281,16 +281,11 @@ fn ribbon_page(app: &mut WordApp, ui: &mut Ui, f: &mut RibbonForm, h: f32) {
                 ui.label(tl!("Name:"));
                 let r = ui.add(egui::TextEdit::singleline(name).desired_width(140.0));
                 let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                // macOS puts Cancel before OK.
-                let mac = cfg!(target_os = "macos");
-                if mac && ui.button(tl!("Cancel")).clicked() {
+                if ui.button(tl!("Cancel")).clicked() {
                     done = Some(None);
                 }
                 if ui.button(tl!("OK")).clicked() || enter {
                     done = Some(Some(name.clone()));
-                }
-                if !mac && ui.button(tl!("Cancel")).clicked() {
-                    done = Some(None);
                 }
             });
         }
@@ -318,6 +313,7 @@ fn tree(app: &mut WordApp, ui: &mut Ui, f: &mut RibbonForm, rows: &[Row], h: f32
         ui.set_width(250.0);
         ui.set_height(h);
         egui::ScrollArea::vertical().id_salt("rb_tree").auto_shrink([false, false]).show(ui, |ui| {
+            crate::widgets::compact_rows(ui);
             ui.set_width(ui.available_width());
             ui.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| tree_rows_ui(app, ui, f, rows));
         });

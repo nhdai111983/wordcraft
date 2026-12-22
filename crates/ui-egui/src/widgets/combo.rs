@@ -106,7 +106,7 @@ pub fn combo(
     items: &[String],
     preview: Option<&dyn Fn(&mut Ui, &str) -> Response>,
 ) -> Option<String> {
-    combo_impl(ui, ComboOptions { id, width, current, items, recent: &[], preview, search: false, tip: "", shown_as: None })
+    combo_impl(ui, ComboOptions { id, width, current, items, recent: &[], preview, search: false, tip: "", shown_as: None, inset: COMBO_INSET })
 }
 
 /// [`combo`] whose field and arrow show the hover hint `tip` (already translated).
@@ -119,7 +119,7 @@ pub fn combo_hint(
     preview: Option<&dyn Fn(&mut Ui, &str) -> Response>,
     tip: &str,
 ) -> Option<String> {
-    combo_impl(ui, ComboOptions { id, width, current, items, recent: &[], preview, search: false, tip, shown_as: None })
+    combo_impl(ui, ComboOptions { id, width, current, items, recent: &[], preview, search: false, tip, shown_as: None, inset: COMBO_INSET })
 }
 
 /// What [`font_combo`] returns when its list's last entry, Add Font…, is chosen (#582): the
@@ -143,7 +143,10 @@ pub fn font_combo(
     items: &[String],
     preview: Option<&dyn Fn(&mut Ui, &str) -> Response>,
 ) -> Option<String> {
-    combo_impl(ui, ComboOptions { id, width, current, items, recent: &[], preview, search: true, tip: tl!("Font"), shown_as: None })
+    combo_impl(
+        ui,
+        ComboOptions { id, width, current, items, recent: &[], preview, search: true, tip: tl!("Font"), shown_as: None, inset: COMBO_INSET },
+    )
 }
 
 /// [`font_combo`] with the `recent` families (most recent first) in a Recently Used Fonts
@@ -160,7 +163,7 @@ pub fn font_combo_with_recent(
     recent: &[String],
     preview: Option<&dyn Fn(&mut Ui, &str) -> Response>,
 ) -> Option<String> {
-    combo_impl(ui, ComboOptions { id, width, current, items, recent, preview, search: true, tip: tl!("Font"), shown_as: None })
+    combo_impl(ui, ComboOptions { id, width, current, items, recent, preview, search: true, tip: tl!("Font"), shown_as: None, inset: COMBO_INSET })
 }
 
 /// [`font_combo_with_recent`] with a hover hint `tip` (already translated). With `shown_as`
@@ -175,7 +178,12 @@ pub struct FontComboOptions<'a> {
     pub preview: Option<&'a dyn Fn(&mut Ui, &str) -> Response>,
     pub tip: &'a str,
     pub shown_as: Option<&'a str>,
+    /// Space before the text: [`COMBO_INSET`] on the ribbon, the other fields' padding in a dialog.
+    pub inset: i8,
 }
+
+/// Space before the text of a combo on the ribbon, where width is short.
+pub const COMBO_INSET: i8 = 4;
 
 pub fn font_combo_with_recent_hint(ui: &mut Ui, options: FontComboOptions<'_>) -> Option<String> {
     combo_impl(
@@ -190,6 +198,7 @@ pub fn font_combo_with_recent_hint(ui: &mut Ui, options: FontComboOptions<'_>) -
             preview: options.preview,
             tip: options.tip,
             shown_as: options.shown_as,
+            inset: options.inset,
         },
     )
 }
@@ -215,6 +224,7 @@ struct ComboOptions<'a> {
     tip: &'a str,
     /// See [`FontComboOptions::shown_as`].
     shown_as: Option<&'a str>,
+    inset: i8,
 }
 
 /// The arrow's box next to a combo's field: its corner radii and the rectangle it paints, reaching
@@ -478,7 +488,7 @@ fn missing_font_mark(ui: &Ui, resp: &egui::Response, current: &str, shown_as: Op
 /// keyboard selection, popup rows with recent and preview sections, an arrow and hint, and
 /// returns the chosen or committed text.
 fn combo_impl(ui: &mut Ui, options: ComboOptions<'_>) -> Option<String> {
-    let ComboOptions { id, width, current, items, recent, preview, search, tip, shown_as } = options;
+    let ComboOptions { id, width, current, items, recent, preview, search, tip, shown_as, inset } = options;
     let mut out = None;
     let edit_id = ui.scope_id().with(("combo_text", id));
     let te_id = ui.scope_id().with(("combo_edit", id));
@@ -502,12 +512,12 @@ fn combo_impl(ui: &mut Ui, options: ComboOptions<'_>) -> Option<String> {
         // A font that isn't installed: room at the field's right end for the warning mark.
         let mark = shown_as.filter(|_| !current.is_empty());
         let right = if mark.is_some() { 18 } else { 4 };
-        let te = egui::TextEdit::singleline(&mut text).id(te_id).desired_width(width - 16.0).font(regular(12.0)).margin(egui::Margin {
-            left: 4,
-            right,
-            top: 3,
-            bottom: 3,
-        });
+        let te = egui::TextEdit::singleline(&mut text)
+            .id(te_id)
+            .desired_width(width - 16.0)
+            .font(regular(12.0))
+            .align(egui::Align2::LEFT_CENTER)
+            .margin(egui::Margin { left: inset, right, top: 3, bottom: 3 });
         // The arrow's box is painted here, under the field, once its size is known.
         let arrow_bg = ui.painter().add(egui::Shape::Noop);
         let resp = ui.add(te);

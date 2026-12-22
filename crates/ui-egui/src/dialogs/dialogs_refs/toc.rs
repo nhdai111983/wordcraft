@@ -145,6 +145,7 @@ pub(super) fn toc_options_ui(app: &mut WordApp, ui: &mut Ui, f: &mut TocForm, wa
     // A solid scroll bar takes its own room beside the list instead of floating over the level boxes.
     ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
     egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
+        crate::widgets::compact_rows(ui);
         crate::rtl::Table::new("toc_styles").columns(2).spacing(vec2(10.0, 3.0)).show(ui, |t| {
             for (name, level) in f.style_levels.iter_mut() {
                 // Built-in styles read in the interface language; the document keeps the English name.
@@ -187,6 +188,7 @@ pub(super) fn toc_options_ui(app: &mut WordApp, ui: &mut Ui, f: &mut TocForm, wa
 pub(super) fn toc_styles_ui(app: &mut WordApp, ui: &mut Ui, f: &mut TocForm, level: &mut u8) -> Next {
     ui.label(tl!("Styles:"));
     egui::ScrollArea::vertical().max_height(200.0).show(ui, |ui| {
+        crate::widgets::compact_rows(ui);
         for l in 1..=9u8 {
             let name = app.session.doc.styles.get(&format!("TOC{l}")).map(|s| s.name.clone()).unwrap_or_else(|| format!("TOC {l}"));
             ui.selectable_value(level, l, name);

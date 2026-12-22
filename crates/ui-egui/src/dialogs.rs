@@ -949,4 +949,6 @@ pub mod dialogs_smart_art;
 pub mod dialogs_table_style;
 pub mod dialogs_templates;
 #[cfg(test)]
+mod nexus_layout_tests;
+#[cfg(test)]
 mod tests;

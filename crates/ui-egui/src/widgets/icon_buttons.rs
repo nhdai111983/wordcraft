@@ -5,7 +5,65 @@ use super::{Color32, CornerRadius, Rect, Response, Sense, Stroke, Tokens, Ui, ic
 /// A dialog's primary button (OK, Save, Close): the accent fill with `on_accent` text, per theme.
 pub fn primary_button(ui: &Ui, text: impl Into<String>) -> egui::Button<'static> {
     let t = Tokens::get(ui.ctx());
-    egui::Button::new(egui::RichText::new(text.into()).color(t.on_accent)).fill(t.accent)
+    dialog_button(egui::RichText::new(text.into()).color(t.on_accent)).fill(t.accent)
+}
+
+/// The narrowest button in a dialog's last row, so "OK" and "Hủy" are as easy to hit as longer ones.
+const DIALOG_BUTTON_W: f32 = 72.0;
+
+/// A dialog's button: at least [`DIALOG_BUTTON_W`] wide, its text in the middle (a wide egui button
+/// starts its text at the edge).
+pub fn dialog_button(text: impl Into<egui::RichText>) -> egui::Button<'static> {
+    egui::Button::new((egui::Atom::grow(), text.into(), egui::Atom::grow())).min_size(vec2(DIALOG_BUTTON_W, 0.0))
+}
+
+/// Puts the rows of a list box close together, one [`crate::theme::CONTROL_H`] each: a dialog's own
+/// row spacing is for its fields.
+pub fn compact_rows(ui: &mut Ui) {
+    ui.spacing_mut().item_spacing.y = 2.0;
+}
+
+/// A dialog's labelled fields as two columns: every label starts at the same edge and every field
+/// starts and ends at the same two, so the rows line up whatever their labels say.
+#[derive(Clone, Copy, Debug)]
+pub struct Form {
+    label_w: f32,
+    field_w: f32,
+}
+
+impl Form {
+    /// Columns for the width `ui` has, wide enough for the longest of `labels` (already translated).
+    pub fn new(ui: &Ui, labels: &[&str]) -> Form {
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        let width = |l: &&str| ui.painter().layout_no_wrap((*l).to_string(), font.clone(), Color32::PLACEHOLDER).size().x;
+        let label_w = labels.iter().map(width).fold(0.0, f32::max).ceil();
+        let field_w = (ui.available_width() - label_w - Self::GAP).max(120.0);
+        Form { label_w, field_w }
+    }
+
+    /// Space between the two columns.
+    const GAP: f32 = 12.0;
+
+    /// The fields' width.
+    pub fn field_width(&self) -> f32 {
+        self.field_w
+    }
+
+    /// One row: `label`, and the field `add` draws, which gets the field column's width.
+    pub fn row<R>(&self, ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui, f32, &Response) -> R) -> R {
+        let h = ui.spacing().interact_size.y;
+        ui.horizontal(|ui| {
+            let gap = ui.spacing().item_spacing.x;
+            let lead = crate::rtl::row_layout(ui, egui::Align::Center);
+            let named = ui.allocate_ui_with_layout(vec2(self.label_w, h), lead, |ui| {
+                ui.set_min_size(vec2(self.label_w, h));
+                ui.label(label)
+            });
+            ui.add_space(Self::GAP - gap);
+            add(ui, self.field_w, &named.inner)
+        })
+        .inner
+    }
 }
 
 /// A frameless 22 px icon button (pane close buttons): ribbon-style hover and press feedback.

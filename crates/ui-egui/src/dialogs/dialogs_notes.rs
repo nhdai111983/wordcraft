@@ -166,16 +166,10 @@ pub fn note_options(app: &mut WordApp, ui: &mut Ui, f: &mut NoteForm) -> bool {
         ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
             let label = if f.endnote { "Insert Endnote" } else { "Insert Footnote" };
             let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if cfg!(target_os = "macos") {
-                // macOS: [Apply] [Cancel] [Insert], the default button rightmost.
-                insert = ui.add(crate::widgets::primary_button(ui, tl!(label))).clicked() || enter;
-                cancel = ui.button(tl!("Cancel")).clicked();
-                apply = ui.button(tl!("Apply")).clicked();
-            } else {
-                cancel = ui.button(tl!("Cancel")).clicked();
-                apply = ui.button(tl!("Apply")).clicked();
-                insert = ui.add(crate::widgets::primary_button(ui, tl!(label))).clicked() || enter;
-            }
+            // [Cancel] [Apply] [Insert], the default button at the far end.
+            insert = ui.add(crate::widgets::primary_button(ui, tl!(label))).clicked() || enter;
+            apply = ui.add(crate::widgets::dialog_button(tl!("Apply"))).clicked();
+            cancel = ui.add(crate::widgets::dialog_button(tl!("Cancel"))).clicked();
             cancel |= crate::dialogs::cancel_key_pressed(ui);
         });
     });
