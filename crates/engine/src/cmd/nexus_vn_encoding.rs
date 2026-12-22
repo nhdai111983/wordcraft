@@ -14,7 +14,8 @@ use wordcraft_doc::para::OBJ;
 use wordcraft_doc::props::CharProps;
 use wordcraft_doc::{Path, Pos, StoryRef};
 
-use crate::nexus_vn_legacy::{Legacy, legacy_of_font, looks_unicode, to_unicode, unicode_font_for};
+use crate::nexus_vn_legacy::{Legacy, legacy_of_font, to_unicode, unicode_font_for};
+use crate::nexus_vn_reading::{Reading, Votes, reading};
 use crate::{CmdError, CmdResult, CommandSpec, Session, p};
 
 /// The command id.
@@ -39,8 +40,11 @@ pub fn has_legacy_text(doc: &wordcraft_doc::Document) -> bool {
         .filter_map(|(story, path)| doc.para(story, &path))
         .any(|p| {
             p.run_ranges().any(|(r, c)| {
-                p.text.get(r).is_some_and(|t| !t.is_ascii() && !looks_unicode(t))
-                    && legacy_of_font(&doc.styles.resolve_char(p.props.style.as_deref(), c).font).is_some()
+                p.text.get(r).is_some_and(|t| {
+                    !t.is_ascii()
+                        && legacy_of_font(&doc.styles.resolve_char(p.props.style.as_deref(), c).font)
+                            .is_some_and(|(legacy, _)| reading(t, legacy) == Reading::Legacy)
+                })
             })
         })
 }
@@ -70,6 +74,9 @@ fn plan_for(font: &str, forced: Option<Legacy>, chosen_font: Option<&str>) -> Op
 struct Job {
     forced: Option<Legacy>,
     chosen_font: Option<String>,
+    /// What the clear runs of the document are, for the runs that could be either (none for a
+    /// given encoding, which is believed).
+    votes: Votes,
 }
 
 /// Counts for the result.
@@ -90,7 +97,8 @@ fn convert(s: &mut Session, v: &Value) -> CmdResult {
         other => return Err(CmdError::Params(format!("from: {other:?} isn't auto, tcvn3 or vni"))),
     };
     let chosen_font = p::str(v, "font").map(str::trim).filter(|f| !f.is_empty()).map(str::to_string);
-    let job = Job { forced, chosen_font };
+    let votes = if forced.is_none() { votes(&s.doc) } else { Votes::default() };
+    let job = Job { forced, chosen_font, votes };
     let mut tally = Tally::default();
     match forced {
         // The given encoding: the selection, whatever its font.
@@ -134,6 +142,22 @@ fn convert(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({"runs": tally.runs, "paragraphs": tally.paragraphs, "styles": styles, "skipped": tally.skipped, "fonts": tally.fonts}))
 }
 
+/// How the runs in old fonts read, over the whole document (up to [`MAX_PARAS`] paragraphs).
+fn votes(doc: &wordcraft_doc::Document) -> Votes {
+    let mut votes = Votes::default();
+    let paras = doc.shown_stories().into_iter().flat_map(|story| doc.para_paths(story).into_iter().map(move |path| (story, path)));
+    for (story, path) in paras.take(MAX_PARAS) {
+        let Some(p) = doc.para(story, &path) else { continue };
+        for (r, c) in p.run_ranges() {
+            let Some((legacy, _)) = legacy_of_font(&doc.styles.resolve_char(p.props.style.as_deref(), c).font) else { continue };
+            if let Some(t) = p.text.get(r) {
+                votes.add(legacy, reading(t, legacy));
+            }
+        }
+    }
+    votes
+}
+
 /// Converts the runs of one paragraph in `from..to` (bytes; `None` = its end). Returns how many
 /// bytes longer the paragraph got; counts go to `tally`.
 fn convert_para(
@@ -158,7 +182,7 @@ fn convert_para(
         let font = s.doc.styles.resolve_char(pstyle.as_deref(), props).font;
         let Some(plan) = plan_for(&font, forced, chosen_font) else { continue };
         // Unicode typed over an old font (Unikey after opening the file) is left as it is.
-        if para.text.get(start..end).is_some_and(looks_unicode) {
+        if para.text.get(start..end).is_some_and(|t| job.votes.keep(plan.legacy, reading(t, plan.legacy))) {
             tally.skipped += 1;
             continue;
         }
