@@ -18,7 +18,6 @@ const ROWS: &[(&str, &str)] = &[
     // Review › Language and the status bar name vi-VN documents (NX-UI.6).
     ("Vietnamese", "Tiếng Việt"),
     // Strings the picture-by-picture QC of 2026-12-23 found in English.
-    ("No Scaling", "Không co giãn"),
     ("Check Again", "Kiểm tra lại"),
     ("Export as One Long Picture", "Xuất thành một ảnh dài"),
     ("Delete the column and use cell margins instead", "Xóa cột này và dùng lề ô thay thế"),
