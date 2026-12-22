@@ -11,6 +11,8 @@ pub const ID: &str = "file.exportLongImage";
 /// edges show on a white page).
 const GAP: f32 = 16.0;
 const GAP_RGBA: [u8; 4] = [0xE6, 0xE6, 0xE6, 0xFF];
+/// A JPEG writes each side in 16 bits, so a taller picture can't be encoded.
+const JPEG_MAX_SIDE: f32 = u16::MAX as f32;
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
@@ -38,7 +40,12 @@ fn export(s: &mut Session, v: &Value) -> CmdResult {
     let height1 = pages.iter().map(|pg| pg.h.min(1e6)).sum::<f32>() + GAP * (pages.len() - 1) as f32;
     let budget = wordcraft_geom::MAX_RASTER_PIXELS as f32 * 0.95;
     let fit = (budget / (width1 * height1).max(1.0)).sqrt();
-    let scale = wanted.min(fit);
+    let mut scale = wanted.min(fit);
+    if jpeg {
+        // Each page and gap may round up by a pixel.
+        let side = JPEG_MAX_SIDE - 2.0 * pages.len() as f32;
+        scale = scale.min(side / height1).min(JPEG_MAX_SIDE / width1.max(1.0));
+    }
     if !(scale.is_finite() && scale >= 0.05) {
         return Err(CmdError::Failed("the document is too long for one picture; export a PDF instead".into()));
     }
@@ -96,5 +103,26 @@ mod tests {
         assert!(std::fs::read(&long).unwrap().starts_with(b"\x89PNG"));
         assert!(s.run(ID, &json!({"path": dir.join("x.gif").to_string_lossy()})).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+    /// A long document still makes a JPEG: the picture keeps within JPEG's 65,535-pixel side,
+    /// which a PNG of the same pages would pass.
+    #[test]
+    fn a_long_document_fits_a_jpeg() {
+        let mut s = Session::new(wordcraft_doc::Document::default());
+        s.run("file.new", &json!({})).unwrap();
+        s.run("layout.margins", &json!({"top": 18.0, "bottom": 18.0, "left": 18.0, "right": 18.0})).unwrap();
+        s.run("layout.size", &json!({"width": 144.0, "height": 1584.0})).unwrap();
+        for i in 0..12 {
+            s.run("text.insert", &json!({"text": format!("Trang {i}")})).unwrap();
+            s.run("insert.pageBreak", &json!({})).unwrap();
+        }
+        let dir = std::env::temp_dir().join(format!("wc-long-jpg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("long.jpg");
+        let r = s.run(ID, &json!({"path": out.to_string_lossy(), "scale": 4.0}));
+        let _ = std::fs::remove_dir_all(&dir);
+        let r = r.unwrap();
+        assert!(r["pages"].as_u64().unwrap() > 10, "{r}");
+        assert!(r["height"].as_u64().unwrap() <= u64::from(u16::MAX), "{r}");
     }
 }
