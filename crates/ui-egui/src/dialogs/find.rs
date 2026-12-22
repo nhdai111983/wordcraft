@@ -179,6 +179,7 @@ pub(super) fn goto_body(app: &mut WordApp, ui: &mut Ui, what: &mut GoToWhat, tar
     };
     crate::rtl::horizontal_top(ui, |ui| {
         crate::rtl::vertical(ui, |ui| {
+            crate::widgets::compact_rows(ui);
             ui.label(tl!("Go to what:"));
             for (w, label) in [(GoToWhat::Page, "Page"), (GoToWhat::Bookmark, "Bookmark")] {
                 if ui.selectable_label(*what == w, tl!(label)).clicked() && *what != w {
@@ -189,10 +190,12 @@ pub(super) fn goto_body(app: &mut WordApp, ui: &mut Ui, what: &mut GoToWhat, tar
             }
         });
         ui.add_space(16.0);
+        // The field reaches the dialog's far edge, as the fields of the other two tabs do.
+        let width = ui.available_width();
         crate::rtl::vertical(ui, |ui| match what {
             GoToWhat::Page => {
                 let label = ui.label(tl!("Enter page number:"));
-                let r = ui.add(egui::TextEdit::singleline(target).desired_width(220.0)).labelled_by(label.id);
+                let r = ui.add(egui::TextEdit::singleline(target).desired_width(width)).labelled_by(label.id);
                 if !r.has_focus() {
                     r.request_focus();
                 }
@@ -201,7 +204,7 @@ pub(super) fn goto_body(app: &mut WordApp, ui: &mut Ui, what: &mut GoToWhat, tar
             GoToWhat::Bookmark => {
                 let label = ui.label(tl!("Enter bookmark name:"));
                 craft_ui::ComboBox::from_id_salt("goto_bookmark")
-                    .width(220.0)
+                    .width(width)
                     .selected_text(target.as_str())
                     .show_ui(ui, |ui| {
                         for b in &bookmarks {
@@ -222,14 +225,10 @@ pub(super) fn goto_body(app: &mut WordApp, ui: &mut Ui, what: &mut GoToWhat, tar
     let mut close = false;
     let mut go: Option<Value> = None;
     let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-    ui.add_space(8.0);
-    ui.horizontal(|ui| {
+    super::chrome::button_row(ui, |ui| {
         let page_step = *what == GoToWhat::Page && target.trim().is_empty();
-        if page_step && ui.button(tl!("Previous")).clicked() {
-            go = Some(json!({"pageBy": -1}));
-        }
         let label = if page_step { tl!("Next") } else { tl!("Go To") };
-        if ui.button(label).clicked() || enter {
+        if ui.add(crate::widgets::primary_button(ui, label)).clicked() || enter {
             go = match what {
                 GoToWhat::Page => match goto_page(target) {
                     Some(p) => Some(p),
@@ -242,7 +241,10 @@ pub(super) fn goto_body(app: &mut WordApp, ui: &mut Ui, what: &mut GoToWhat, tar
                 GoToWhat::Bookmark => None,
             };
         }
-        if ui.button(tl!("Close")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if page_step && ui.add(crate::widgets::dialog_button(tl!("Previous"))).clicked() {
+            go = Some(json!({"pageBy": -1}));
+        }
+        if ui.add(crate::widgets::dialog_button(tl!("Close"))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             close = true;
         }
     });

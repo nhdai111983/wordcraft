@@ -15,8 +15,20 @@ fn new_document_is_valid() {
 #[test]
 fn word_count() {
     let d = Document::from_text("Hello, world!\nThis is — a test 42.\n\n");
-    assert_eq!(d.word_count(), 7);
-    assert_eq!(count_words(" -- "), 0);
+    assert_eq!(d.word_count(), 8, "a dash with spaces around it is a word of its own");
+    assert_eq!(count_words(" -- "), 1);
+}
+
+/// NexusOffice: every run of text between spaces is a word, also one of punctuation or symbols
+/// only, so a Vietnamese official letter's totals agree with what people count on the page.
+#[test]
+fn punctuation_between_spaces_counts_as_a_word() {
+    assert_eq!(count_words("Độc lập - Tự do - Hạnh phúc"), 8);
+    assert_eq!(count_words("Thành tiền (₫)"), 3);
+    assert_eq!(count_words("25/CV-KT"), 1, "punctuation inside a run doesn't split it");
+    assert_eq!(count_words(" \t\n"), 0, "only spaces");
+    assert_eq!(count_words("a \u{200B} b \u{AD} c"), 3, "invisible characters alone are no word");
+    assert_eq!(count_words("公园 - 公园"), 5, "the dash between Chinese words too");
 }
 
 /// #2797: the status bar's character counts, worded like the Word Count dialog's: characters

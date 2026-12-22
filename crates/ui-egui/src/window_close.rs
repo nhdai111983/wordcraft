@@ -29,13 +29,15 @@ pub(crate) fn geometry(ctx: &egui::Context) -> Geometry {
     Geometry { title_h, width: (WIDTH * title_h).round().clamp(0.0, 127.0) }
 }
 
-/// Reserves the box's room at the right end of `w`'s title bar. Pair with [`show`] after
+/// Reserves the box's room at the right end of `w`'s title bar, and gives the window the margin every
+/// dialog has around its contents. Pair with [`show`] after
 /// `Window::show`; the window must not use egui's own close button (`Window::open`).
 pub(crate) fn window<'a>(ctx: &egui::Context, w: egui::Window<'a>) -> egui::Window<'a> {
     let style = ctx.global_style();
     let m = style.spacing.window_margin;
     let right = geometry(ctx).width as i8;
     w.title_frame(egui::Frame::window(&style).inner_margin(Margin { right, ..m }))
+        .frame(egui::Frame::window(&style).inner_margin(Margin::same(crate::theme::DIALOG_MARGIN)))
 }
 
 /// The box for a window whose outer rect is `window` (frame line included), with a title bar

@@ -3,14 +3,34 @@ use super::parts::PartKind;
 use super::position::Path;
 use super::{InlineObject, Numbering, numbering, para, section, styles};
 
-/// Words in `s`, as Word counts them: tokens separated by whitespace that contain at least one
-/// alphanumeric char, plus each Han ideograph and kana as a word of its own (Chinese and Japanese
-/// are written without spaces, #4547; Korean is spaced, so Hangul counts by tokens).
+/// Words in `s`: every run of visible characters between whitespace is one, also a run of
+/// punctuation or symbols only (`-`, `(₫)`). Each Han ideograph and kana is a word of its own
+/// (Chinese and Japanese are written without spaces, #4547; Korean is spaced, so Hangul counts by
+/// runs), and the punctuation written against them is none.
 pub fn count_words(s: &str) -> usize {
+    s.split(|c: char| c.is_whitespace() || c == para::OBJ).map(count_run_words).fold(0, usize::saturating_add)
+}
+
+/// Words in one run without whitespace (see [`count_words`]).
+fn count_run_words(run: &str) -> usize {
+    let cjk = run.chars().filter(|c| is_cjk_word(*c)).count();
+    if cjk == 0 {
+        return usize::from(run.chars().any(|c| !is_invisible(c) && !is_cjk_punctuation(c)));
+    }
     // The half-width voiced sound marks belong to the kana before them, not a word of their own.
     let word_char = |c: char| c.is_alphanumeric() && !matches!(c, '\u{FF9E}' | '\u{FF9F}');
-    let tokens = s.split(|c: char| c.is_whitespace() || c == para::OBJ || is_cjk_word(c)).filter(|w| w.chars().any(word_char)).count();
-    tokens.saturating_add(s.chars().filter(|c| is_cjk_word(*c)).count())
+    cjk.saturating_add(run.split(is_cjk_word).filter(|w| w.chars().any(word_char)).count())
+}
+
+/// Control characters and the ones that only steer layout (soft hyphen, zero-width spaces and
+/// joiners, direction marks): alone between spaces they show nothing.
+fn is_invisible(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{AD}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FEFF}')
+}
+
+/// Chinese and Japanese punctuation, including its full-width and half-width forms.
+fn is_cjk_punctuation(c: char) -> bool {
+    matches!(c, '\u{3000}'..='\u{303F}' | '\u{30FB}' | '\u{FF00}'..='\u{FF65}') && !c.is_alphanumeric()
 }
 
 /// Words in a generated list label: whitespace-separated tokens holding a letter or digit, so a

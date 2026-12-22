@@ -511,7 +511,7 @@ impl Tokens {
             canvas: Color32::from_rgb(0x02, 0x06, 0x17),
             panel: Color32::from_rgb(0x1E, 0x29, 0x3B),
             border: Color32::from_rgb(0x33, 0x41, 0x55),
-            border_strong: Color32::from_rgb(0x55, 0x55, 0x55),
+            border_strong: Color32::from_rgb(0x47, 0x55, 0x69),
             text: Color32::from_rgb(0xEE, 0xEE, 0xEE),
             text_dim: Color32::from_rgb(0xC8, 0xC8, 0xC8),
             text_disabled: Color32::from_rgb(0x6A, 0x6A, 0x6A),
@@ -524,8 +524,9 @@ impl Tokens {
             accent_text: Color32::from_rgb(0xA5, 0xB4, 0xFC),
             // Dark text on the light dark-theme accent (#655).
             on_accent: Color32::from_rgb(0x1E, 0x1B, 0x4B),
-            input: Color32::from_rgb(0x1E, 0x1E, 0x1E),
-            input_border: Color32::from_rgb(0x7A, 0x7A, 0x7A),
+            // The surfaces' own night blue, a step darker than the dialog and the ribbon around them.
+            input: Color32::from_rgb(0x0F, 0x17, 0x2A),
+            input_border: Color32::from_rgb(0x7C, 0x8B, 0xA1),
             group_label: Color32::from_rgb(0xA0, 0xA0, 0xA0),
             // The text area is lighter than the margins, as in the light theme (#1148).
             ruler: Color32::from_rgb(0x45, 0x45, 0x45),
@@ -996,6 +997,23 @@ pub fn paint_text(painter: &egui::Painter, pos: egui::Pos2, anchor: Align2, text
 fn tracked_job(text: &str, font: &FontId, tracking: f32, color: Color32) -> egui::text::LayoutJob {
     let format = egui::text::TextFormat { font_id: font.clone(), extra_letter_spacing: tracking, line_height: None, color, ..Default::default() };
     egui::text::LayoutJob::single_section(text.to_string(), format)
+}
+
+/// Height of a field, button or list row in a dialog, the File pages and the side panes: a
+/// Vietnamese capital with its marks (Ấ) and a descender both clear the outline.
+pub const CONTROL_H: f32 = 24.0;
+
+/// Space between a dialog's edge and its contents.
+pub const DIALOG_MARGIN: i8 = 12;
+
+/// Gives `ui` the control metrics of dialogs, the File pages and the side panes ([`CONTROL_H`]).
+/// The padding centres a line of interface text in that height: egui lays a field's text from its
+/// top edge, so a field taller than its padded line would show the text above the middle. The
+/// ribbon keeps its own, tighter rows.
+pub fn roomy_controls(ui: &mut egui::Ui) {
+    let s = ui.spacing_mut();
+    s.interact_size.y = CONTROL_H;
+    s.button_padding.y = 4.0;
 }
 
 /// Apply the interface theme setting to egui. Both palettes go in, our light one as egui's light

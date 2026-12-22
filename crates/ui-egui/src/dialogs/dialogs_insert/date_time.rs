@@ -119,6 +119,7 @@ pub(super) fn date_time_ui(app: &mut WordApp, ui: &mut Ui, f: &mut DateTimeForm)
             ui.label(tl!("Date formats:"));
             egui::Frame::new().stroke(Stroke::new(1.0, tokens.border)).inner_margin(2.0).show(ui, |ui| {
                 egui::ScrollArea::vertical().id_salt("date_time_formats").max_height(245.0).auto_shrink([false, false]).show(ui, |ui| {
+                    crate::widgets::compact_rows(ui);
                     for picture in f.formats() {
                         let sample = wordcraft_engine::cmd::insert::format_date_in(picture, Some(&f.language));
                         if ui.selectable_label(f.format == *picture, sample).on_hover_text(*picture).clicked() {

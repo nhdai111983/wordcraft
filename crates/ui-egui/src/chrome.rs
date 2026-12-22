@@ -854,15 +854,15 @@ pub fn status_bar(app: &mut WordApp, ui: &mut Ui) {
                             icons::paint(ui.painter(), ir, icon, t.icon, t.accent);
                             paint_text(
                                 ui.painter(),
-                                pos2(crate::rtl::lead_x(rtl, r, lead), r.min.y),
-                                crate::rtl::lead_top(rtl),
+                                pos2(crate::rtl::lead_x(rtl, r, lead), r.center().y),
+                                crate::rtl::lead_center(rtl),
                                 s,
                                 &font,
                                 track,
                                 t.text_dim,
                             );
                         } else {
-                            paint_text(ui.painter(), pos2(r.min.x, r.min.y), Align2::LEFT_TOP, s, &font, track, t.text_dim);
+                            paint_text(ui.painter(), pos2(r.min.x, r.center().y), Align2::LEFT_CENTER, s, &font, track, t.text_dim);
                         }
                         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, s));
                         Some(resp)
@@ -990,7 +990,7 @@ pub fn status_bar(app: &mut WordApp, ui: &mut Ui) {
                         // left don't shift as the percentage gains or loses digits (#1975).
                         let zslot = text_width(ui.painter(), "000%", &zfont, ztrack, t.text_dim) + 4.0;
                         let (zr, zresp) = ui.allocate_exact_size(vec2(zw.max(zslot) + 1.0, TypeRung::Caption.line_height()), Sense::click());
-                        paint_text(ui.painter(), pos2(zr.max.x - 1.0, zr.min.y), Align2::RIGHT_TOP, &ztxt, &zfont, ztrack, t.text_dim);
+                        paint_text(ui.painter(), pos2(zr.max.x - 1.0, zr.center().y), Align2::RIGHT_CENTER, &ztxt, &zfont, ztrack, t.text_dim);
                         if zresp.clicked() && !reading {
                             let _ = app.run("ui.dialog", json!({ "name": "zoom" }));
                         }
@@ -1060,8 +1060,8 @@ pub fn status_bar(app: &mut WordApp, ui: &mut Ui) {
                         let ftrack = TypeRung::Caption.tracking();
                         paint_text(
                             ui.painter(),
-                            pos2(crate::rtl::lead_x(rtl, r, 22.0), r.center().y - TypeRung::Caption.line_height() / 2.0),
-                            crate::rtl::lead_top(rtl),
+                            pos2(crate::rtl::lead_x(rtl, r, 22.0), r.center().y),
+                            crate::rtl::lead_center(rtl),
                             focus,
                             &ffont,
                             ftrack,
@@ -1093,15 +1093,17 @@ pub fn status_bar(app: &mut WordApp, ui: &mut Ui) {
                         let msg_shown = fit_text(ui.painter(), msg, &font, track, t.accent_text, room);
                         if !msg_shown.is_empty() {
                             let w = text_width(ui.painter(), &msg_shown, &font, track, t.accent_text);
-                            let at = if rtl { pos2(msg_edge - w - 1.0, msg_at.y) } else { msg_at };
-                            let rect = Rect::from_min_size(at, vec2(w + 1.0, TypeRung::Caption.line_height()));
+                            // Centred in the bar, as the row centres its other items.
+                            let line = TypeRung::Caption.line_height();
+                            let left = if rtl { msg_edge - w - 1.0 } else { msg_at.x };
+                            let rect = Rect::from_min_size(pos2(left, ui.max_rect().center().y - line / 2.0), vec2(w + 1.0, line));
                             // The whole message is in the tooltip; the bar only has room for the
                             // beginning of it (#2402).
                             let said = ui.interact(rect, status_message_id(), Sense::hover()).on_hover_text(msg.clone());
                             // A message is news: screen readers say it when it appears (#223).
                             said.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, msg.as_str()));
                             ui.ctx().accesskit_node_builder(status_message_id(), |node| node.set_live(egui::accesskit::Live::Polite));
-                            paint_text(ui.painter(), rect.min, Align2::LEFT_TOP, &msg_shown, &font, track, t.accent_text);
+                            paint_text(ui.painter(), rect.left_center(), Align2::LEFT_CENTER, &msg_shown, &font, track, t.accent_text);
                             ui.allocate_space(vec2(w + 1.0, TypeRung::Caption.line_height()));
                         }
                     }

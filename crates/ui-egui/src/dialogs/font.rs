@@ -95,6 +95,9 @@ pub(super) fn font_sample_box(
     }
 }
 
+/// The width of every field of the Font dialog, so they start and end at the same edges.
+pub(super) const FIELD_W: f32 = 240.0;
+
 /// One of the Font dialog's font boxes: type to find a font, with the missing-font warning
 /// `shown_as` (the families drawn instead of `current`, see [`WordApp::font_dialog_warning`]).
 pub(super) fn font_box(
@@ -104,8 +107,17 @@ pub(super) fn font_box(
     preview: &dyn Fn(&mut egui::Ui, &str) -> egui::Response,
     shown_as: Option<&str>,
 ) -> Option<String> {
-    let options =
-        crate::widgets::FontComboOptions { id, width: 220.0, current, items, recent: &[], preview: Some(preview), tip: tl!("Font"), shown_as };
+    let options = crate::widgets::FontComboOptions {
+        id,
+        width: FIELD_W,
+        current,
+        items,
+        recent: &[],
+        preview: Some(preview),
+        tip: tl!("Font"),
+        shown_as,
+        inset: ui.spacing().button_padding.x as i8,
+    };
     crate::widgets::font_combo_with_recent_hint(ui, options)
 }
 

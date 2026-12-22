@@ -206,10 +206,13 @@ pub(super) fn mark_ui(app: &mut WordApp, ui: &mut Ui, f: &mut MarkForm) -> Next 
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
-            if ui.button(tl!("Close")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                close = true;
-            }
             let can = !f.entry.trim().is_empty();
+            if ui.add_enabled(can, crate::widgets::primary_button(ui, tl!("Mark"))).clicked() {
+                f.message = match app.run("references.markEntry", f.params(false)) {
+                    Ok(_) => tl!("Entry marked.").to_string(),
+                    Err(e) => e,
+                };
+            }
             if ui.add_enabled(can, egui::Button::new(tl!("Mark All"))).clicked() {
                 f.message = match app.run("references.markEntry", f.params(true)) {
                     Ok(v) => {
@@ -218,11 +221,8 @@ pub(super) fn mark_ui(app: &mut WordApp, ui: &mut Ui, f: &mut MarkForm) -> Next 
                     Err(e) => e,
                 };
             }
-            if ui.add_enabled(can, crate::widgets::primary_button(ui, tl!("Mark"))).clicked() {
-                f.message = match app.run("references.markEntry", f.params(false)) {
-                    Ok(_) => tl!("Entry marked.").to_string(),
-                    Err(e) => e,
-                };
+            if ui.add(crate::widgets::dialog_button(tl!("Close"))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                close = true;
             }
         });
     });

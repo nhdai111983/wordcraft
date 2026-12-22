@@ -375,6 +375,7 @@ pub(super) fn field_ui(app: &mut WordApp, ui: &mut Ui, f: &mut FieldForm) -> boo
             let mut picked = None;
             egui::Frame::new().stroke(Stroke::new(1.0, t.border)).inner_margin(2.0).show(ui, |ui| {
                 egui::ScrollArea::vertical().id_salt("field_names").max_height(230.0).auto_shrink([false, false]).show(ui, |ui| {
+                    crate::widgets::compact_rows(ui);
                     for (name, cat, _) in FIELDS {
                         if (f.category == "(All)" || f.category == *cat) && ui.selectable_label(f.name == *name, *name).clicked() {
                             picked = Some(*name);
@@ -431,6 +432,7 @@ fn field_options(ui: &mut Ui, f: &mut FieldForm, t: &Tokens) {
             ui.add(egui::TextEdit::singleline(&mut f.date_format).desired_width(f32::INFINITY));
             egui::Frame::new().stroke(Stroke::new(1.0, t.border)).inner_margin(2.0).show(ui, |ui| {
                 egui::ScrollArea::vertical().id_salt("field_dates").max_height(170.0).auto_shrink([false, false]).show(ui, |ui| {
+                    crate::widgets::compact_rows(ui);
                     for pic in DATE_FORMATS {
                         let sample = wordcraft_engine::cmd::insert::format_date(pic);
                         if ui.selectable_label(f.date_format == *pic, sample).on_hover_text(*pic).clicked() {

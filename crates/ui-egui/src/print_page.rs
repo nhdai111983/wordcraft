@@ -9,7 +9,7 @@ use egui::{Rect, Sense, Stroke, TextureHandle, Ui, pos2, vec2};
 use serde_json::{Value, json};
 use wordcraft_layout::DocLayout;
 
-use crate::theme::{Tokens, medium, regular};
+use crate::theme::{Tokens, medium, regular, semibold};
 use crate::{WordApp, icons};
 
 /// The Print page's settings. Not saved with the document or the UI state.
@@ -236,6 +236,7 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
     let settings = |app: &mut WordApp, ui: &mut Ui| {
         {
             ui.set_width(SETTINGS_WIDTH);
+            crate::theme::roomy_controls(ui);
             // The settings scroll on their own: the preview beside them keeps the whole height (#1156).
             // egui draws the bar at the right edge, over the right-aligned controls of a mirrored
             // column: a solid bar there takes its own gutter instead of floating over them.
@@ -361,12 +362,11 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
                         ui.label(egui::RichText::new(crate::i18n::shown_error(&e.to_string())).color(t.red));
                     }
                 }
-                ui.add_space(8.0);
+                // NexusOffice: a group of its own, not more print settings.
+                ui.add_space(16.0);
                 ui.separator();
-                ui.add_space(4.0);
-                if hook {
-                    ui.label(tl!("Or save a copy in another format:"));
-                }
+                ui.add_space(8.0);
+                ui.label(egui::RichText::new(tl!("Save a Copy")).font(semibold(15.0)));
                 export_formats(app, ui);
             });
         }

@@ -12,6 +12,9 @@ use std::sync::LazyLock;
 
 /// (English key, Vietnamese).
 const ROWS: &[(&str, &str)] = &[
+    // The Navigation pane's count and File › Print › Scale to paper size.
+    ("{n} result|{n} results", "{n} kết quả"),
+    ("No Scaling", "Không co giãn"),
     // Review › Language and the status bar name vi-VN documents (NX-UI.6).
     ("Vietnamese", "Tiếng Việt"),
     // Insert › Screenshot as a screen clipping (nexus_screen_clip).

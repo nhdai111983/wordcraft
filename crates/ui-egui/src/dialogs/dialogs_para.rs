@@ -224,6 +224,7 @@ pub fn tabs(app: &mut WordApp, ui: &mut Ui, f: &mut TabsForm) -> bool {
                     // The stops as an inline-editable table: position, alignment, clear. Fill the
                     // frame, so rows span its width and the scrollbar sits at its edge.
                     egui::ScrollArea::vertical().max_height(96.0).auto_shrink([false, true]).show(ui, |ui| {
+                        crate::widgets::compact_rows(ui);
                         for i in 0..f.stops.len() {
                             let Some(t) = f.stops.get(i).copied() else { continue };
                             ui.push_id(i, |ui| {

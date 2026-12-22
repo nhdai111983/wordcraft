@@ -472,6 +472,7 @@ fn autocorrect_tab(app: &mut WordApp, ui: &mut Ui, f: &mut AutoCorrectForm) {
     let typed = f.from.trim().to_lowercase();
     let mut picked: Option<(String, String)> = None;
     egui::ScrollArea::vertical().id_salt("ac_list").max_height(170.0).auto_shrink([false, true]).show(ui, |ui| {
+        crate::widgets::compact_rows(ui);
         if !list.iter().any(|(a, _, _)| typed.is_empty() || a.to_lowercase().starts_with(&typed)) {
             // #3036: the filter matches nothing — say so instead of showing an empty box.
             ui.label(egui::RichText::new(tl!("(none)")).small().color(Tokens::get(ui.ctx()).text_dim));
@@ -523,6 +524,7 @@ fn exceptions(app: &mut WordApp, ui: &mut Ui, f: &mut AutoCorrectForm) {
         let list = f.options.exception_list();
         let mut picked = None;
         egui::ScrollArea::vertical().id_salt("ac_exceptions").max_height(90.0).auto_shrink([false, true]).show(ui, |ui| {
+            crate::widgets::compact_rows(ui);
             for e in &list {
                 if ui.add(egui::Button::selectable(f.exception == *e, e.as_str())).clicked() {
                     picked = Some(e.clone());
@@ -560,6 +562,7 @@ fn math_tab(ui: &mut Ui, f: &mut AutoCorrectForm) {
     });
     let filter = f.math_filter.trim().trim_start_matches('\\').to_string();
     egui::ScrollArea::vertical().id_salt("ac_math").max_height(240.0).auto_shrink([false, true]).show(ui, |ui| {
+        crate::widgets::compact_rows(ui);
         crate::rtl::Table::new("ac_math_grid").columns(2).spacing(vec2(16.0, 1.0)).striped(true).show(ui, |t| {
             for (name, c) in wordcraft_doc::math_symbols::SYMBOLS.iter().filter(|(n, _)| filter.is_empty() || n.starts_with(filter.as_str())) {
                 t.row(|r| {
@@ -648,6 +651,7 @@ fn setup_ui(app: &mut WordApp, ui: &mut Ui, st: &mut RestrictPane) {
             }
         });
         egui::ScrollArea::vertical().id_salt("restrict_styles").max_height(160.0).show(ui, |ui| {
+            crate::widgets::compact_rows(ui);
             for (id, name) in &styles {
                 let mut on = allowed.contains(id);
                 if ui.checkbox(&mut on, crate::i18n::tr(crate::i18n::current(), name)).changed() {
@@ -698,9 +702,7 @@ fn setup_ui(app: &mut WordApp, ui: &mut Ui, st: &mut RestrictPane) {
         ui.label(egui::RichText::new(tl!("The password is optional; without it anyone can stop the protection.")).small());
         passwords(ui, st, true);
         ui.horizontal_wrapped(|ui| {
-            // macOS puts Cancel before OK.
-            let mac = cfg!(target_os = "macos");
-            let mut cancel = mac && ui.button(tl!("Cancel")).clicked();
+            let cancel = ui.button(tl!("Cancel")).clicked();
             if ui.button(tl!("OK")).clicked() {
                 if st.password != st.confirm {
                     st.message = tl!("The passwords don't match.").to_string();
@@ -724,7 +726,6 @@ fn setup_ui(app: &mut WordApp, ui: &mut Ui, st: &mut RestrictPane) {
                     st.confirm = Password::default();
                 }
             }
-            cancel |= !mac && ui.button(tl!("Cancel")).clicked();
             if cancel {
                 st.asking = false;
                 st.password = Password::default();
@@ -784,13 +785,11 @@ fn enforced_ui(app: &mut WordApp, ui: &mut Ui, st: &mut RestrictPane, mode: &str
         ui.label(egui::RichText::new(tl!("Type the password to stop the protection.")).small());
         passwords(ui, st, false);
         ui.horizontal_wrapped(|ui| {
-            // macOS puts Cancel before OK.
-            let mac = cfg!(target_os = "macos");
-            let cancel_first = mac && ui.button(tl!("Cancel")).clicked();
+            let cancel = ui.button(tl!("Cancel")).clicked();
             if ui.button(tl!("OK")).clicked() {
                 stop(app, st);
             }
-            if cancel_first || (!mac && ui.button(tl!("Cancel")).clicked()) {
+            if cancel {
                 st.asking = false;
                 st.password = Password::default();
             }

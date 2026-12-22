@@ -1,13 +1,14 @@
 use super::bookmarks::{bookmark, enclose_preview, icons_body, macros};
-use super::chrome::{buttons, color_field};
+use super::chrome::{buttons, color_field_sized};
 use super::find::{FindTab, SEARCH_SUGGESTIONS, command_matches, find_in_navigation_pane, goto_body, special_menu, swallow_shortcut_text};
-use super::font::{apply_font, font_box, font_sample_box, font_sample_props, sample_paper};
+use super::font::{FIELD_W, apply_font, font_box, font_sample_box, font_sample_props, sample_paper};
 use super::forms::{cell_margins_dialog, custom_properties, table_properties};
 use super::mailings::{ADDRESS_PARTS, recipient_list, rule_params};
 use super::page_setup::{page_layout_commands, page_paper_group, page_valign_combo, page_valign_value, run_as_one_step};
 use super::paragraph::{ParaNumber, apply_paragraph, para_check, para_number, para_special};
 use super::styles::manage_styles;
 use super::{Dialog, MeasureExt, Tokens, Ui, Value, WordApp, json, semibold, vec2};
+use crate::widgets::dialog_button;
 
 /// Returns true to close.
 pub(super) fn body(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
@@ -124,7 +125,7 @@ fn font_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let sample_props =
         font_sample_props(app, sample_paper(app), font, size, color, (*bold, *italic, *underline, *strike), (*small_caps, *caps, *hidden), *spacing);
     crate::widgets::section(ui, "", |ui| {
-        crate::rtl::Table::new("fontdlg").columns(2).spacing(vec2(10.0, 6.0)).show(ui, |t| {
+        crate::rtl::Table::new("fontdlg").columns(2).spacing(vec2(12.0, 8.0)).show(ui, |t| {
             // Word's two font boxes when East Asian text is in use: the Latin text font and
             // the Asian text font, each with its own list (type to find a font).
             let prev = app.previews.font_preview_fn();
@@ -167,18 +168,21 @@ fn font_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
             });
             t.row(|r| {
                 let size_label = r.cell(|ui| ui.label(tl!("Size:")));
-                r.cell(|ui| ui.text_edit_singleline(size).labelled_by(size_label.id));
+                r.cell(|ui| ui.add(egui::TextEdit::singleline(size).desired_width(FIELD_W)).labelled_by(size_label.id));
             });
             t.row(|r| {
                 r.cell(|ui| ui.label(tl!("Font color:")));
                 r.cell(|ui| {
                     let theme = app.session.doc.settings.theme_colors.clone();
-                    color_field(ui, &theme, color, "Automatic", "auto");
+                    color_field_sized(ui, &theme, color, ("Automatic", "auto"), FIELD_W);
                 });
             });
             t.row(|r| {
                 let spacing_label = r.cell(|ui| ui.label(tl!("Spacing (pt):")));
-                r.cell(|ui| ui.add(egui::DragValue::new(spacing).speed(0.1).range(-20.0..=20.0)).labelled_by(spacing_label.id));
+                r.cell(|ui| {
+                    let field = egui::DragValue::new(spacing).speed(0.1).range(-20.0..=20.0).min_size(vec2(FIELD_W, ui.spacing().interact_size.y));
+                    ui.add(field).labelled_by(spacing_label.id)
+                });
             });
             t.row(|r| {
                 let label = tl!("Kerning for fonts:");
@@ -195,7 +199,11 @@ fn font_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
                 r.cell(|ui| {
                     ui.horizontal(|ui| {
                         let enabled = *kern == Some(true);
-                        let field = egui::DragValue::new(kern_at).speed(0.5).range(1.0..=1638.0).max_decimals(1);
+                        let field = egui::DragValue::new(kern_at)
+                            .speed(0.5)
+                            .range(1.0..=1638.0)
+                            .max_decimals(1)
+                            .min_size(vec2(72.0, ui.spacing().interact_size.y));
                         // The number comes first in the reading order, then "points and above"; a left-to-right
                         // row in a right-to-left interface runs the other way, so there the label is first.
                         if crate::rtl::on() && !crate::rtl::flows(ui) {
@@ -385,10 +393,14 @@ fn paragraph_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     ok || cancel || tabs
 }
 
+/// The width of Find and Replace, the same on its three tabs.
+const FIND_W: f32 = 460.0;
+
 fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let Dialog::Find { query, replace, match_case, whole_word, regex, extra, tab, goto_what, goto_target, message, focus } = d else {
         return false;
     };
+    ui.set_width(FIND_W);
     const FIND_TABS: [(FindTab, &str); 3] = [(FindTab::Find, "Find"), (FindTab::Replace, "Replace"), (FindTab::GoTo, "Go To")];
     let names = FIND_TABS.map(|(_, l)| tl!(l).to_string());
     let current = FIND_TABS.iter().position(|(t, _)| t == tab).unwrap_or(0);
@@ -401,9 +413,10 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         return goto_body(app, ui, goto_what, goto_target, message);
     }
     let replace_mode = *tab == FindTab::Replace;
-    ui.horizontal(|ui| {
-        let find_label = ui.label(tl!("Find what:"));
-        let r = ui.add(egui::TextEdit::singleline(query).id(egui::Id::unique("find_what")).desired_width(240.0)).labelled_by(find_label.id);
+    // Both labels, on both tabs: the first field stays put as the tab changes.
+    let form = crate::widgets::Form::new(ui, &[tl!("Find what:"), tl!("Replace with:")]);
+    form.row(ui, tl!("Find what:"), |ui, width, label| {
+        let r = ui.add(egui::TextEdit::singleline(query).id(egui::Id::unique("find_what")).desired_width(width)).labelled_by(label.id);
         if std::mem::take(focus) {
             r.request_focus();
         }
@@ -412,9 +425,8 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         }
     });
     if replace_mode {
-        ui.horizontal(|ui| {
-            let replace_label = ui.label(tl!("Replace with:"));
-            if ui.add(egui::TextEdit::singleline(replace).desired_width(228.0)).labelled_by(replace_label.id).gained_focus() {
+        form.row(ui, tl!("Replace with:"), |ui, width, label| {
+            if ui.add(egui::TextEdit::singleline(replace).desired_width(width)).labelled_by(label.id).gained_focus() {
                 extra.to_replace = true;
             }
         });
@@ -423,7 +435,7 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     }
     // Word greys out Match case and the word options with wildcards (they always match case).
     let plain = !extra.wildcards;
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.add_enabled_ui(plain, |ui| ui.checkbox(match_case, tl!("Match case")));
         ui.add_enabled_ui(plain, |ui| ui.checkbox(whole_word, tl!("Whole words")));
         ui.checkbox(&mut extra.wildcards, tl!("Use wildcards"));
@@ -477,20 +489,10 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     if !message.is_empty() {
         ui.label(egui::RichText::new(message.as_str()).weak());
     }
+    // Right to left from the corner: Find Next (Enter), Replace, Replace All, Close.
     let mut close = false;
-    ui.horizontal(|ui| {
-        if replace_mode {
-            if ui.button(tl!("Replace All")).clicked() {
-                match app.run("edit.replaceAll", opts.clone()) {
-                    Ok(r) => *message = crate::i18n::fmt(tl!("All done. We made {n} replacements."), &[("n", &r["replaced"].to_string())]),
-                    Err(e) => *message = crate::i18n::shown_error(&e),
-                }
-            }
-            if ui.button(tl!("Replace")).clicked() {
-                let _ = app.run("edit.replace", opts.clone());
-            }
-        }
-        if ui.button(tl!("Find Next")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+    super::chrome::button_row(ui, |ui| {
+        if ui.add(crate::widgets::primary_button(ui, tl!("Find Next"))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             // One step per click: `edit.find` would select a match itself, and the step after it skip one.
             match app.run("edit.findNext", opts.clone()) {
                 Ok(r) => {
@@ -500,7 +502,18 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
                 Err(e) => *message = crate::i18n::shown_error(&e),
             }
         }
-        if ui.button(tl!("Close")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if replace_mode {
+            if ui.add(dialog_button(tl!("Replace"))).clicked() {
+                let _ = app.run("edit.replace", opts.clone());
+            }
+            if ui.add(dialog_button(tl!("Replace All"))).clicked() {
+                match app.run("edit.replaceAll", opts.clone()) {
+                    Ok(r) => *message = crate::i18n::fmt(tl!("All done. We made {n} replacements."), &[("n", &r["replaced"].to_string())]),
+                    Err(e) => *message = crate::i18n::shown_error(&e),
+                }
+            }
+        }
+        if ui.add(dialog_button(tl!("Close"))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             close = true;
         }
     });
@@ -738,41 +751,37 @@ fn link_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let Dialog::Link { url, text, place, targets, pick, focus } = d else {
         return false;
     };
+    ui.set_width(460.0);
+    let form = crate::widgets::Form::new(ui, &[tl!("Link to:"), tl!("Text to display:"), tl!("Address:")]);
     // Word's "Link to:" choices; the places are read once, when that tab is first shown.
-    ui.horizontal(|ui| {
-        ui.label(tl!("Link to:"));
+    form.row(ui, tl!("Link to:"), |ui, _, _| {
         ui.selectable_value(place, false, tl!("Existing File or Web Page"));
         if ui.selectable_value(place, true, tl!("Place in This Document")).clicked() && targets.is_none() {
             *targets = app.run("link.targets", json!({})).ok();
         }
     });
-    ui.add_space(4.0);
-    crate::rtl::Table::new("lnk").columns(2).show(ui, |t| {
-        t.row(|r| {
-            r.cell(|ui| ui.label(tl!("Text to display:")));
-            r.cell(|ui| ui.text_edit_singleline(text));
-        });
-        if !*place {
-            t.row(|r| {
-                r.cell(|ui| ui.label(tl!("Address:")));
-                r.cell(|ui| {
-                    let mut out = egui::TextEdit::singleline(url).id(egui::Id::unique("link_address")).show(ui);
-                    if std::mem::take(focus) {
-                        out.response.request_focus();
-                        let all = egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(url.chars().count()));
-                        out.state.cursor.set_char_range(Some(all));
-                        out.state.store(ui.ctx(), out.response.id);
-                    }
-                });
-            });
-        }
+    form.row(ui, tl!("Text to display:"), |ui, width, label| {
+        ui.add(egui::TextEdit::singleline(text).desired_width(width)).labelled_by(label.id);
     });
+    if !*place {
+        form.row(ui, tl!("Address:"), |ui, width, label| {
+            let mut out = egui::TextEdit::singleline(url).id(egui::Id::unique("link_address")).desired_width(width).show(ui);
+            out.response.clone().labelled_by(label.id);
+            if std::mem::take(focus) {
+                out.response.request_focus();
+                let all = egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(url.chars().count()));
+                out.state.cursor.set_char_range(Some(all));
+                out.state.store(ui.ctx(), out.response.id);
+            }
+        });
+    }
     if *place {
         ui.add_space(4.0);
         ui.label(tl!("Select a place in this document:"));
         let mut chosen: Option<(Value, String)> = None;
         egui::Frame::group(ui.style()).show(ui, |ui| {
             egui::ScrollArea::vertical().max_height(220.0).min_scrolled_height(160.0).auto_shrink([false, true]).show(ui, |ui| {
+                crate::widgets::compact_rows(ui);
                 let is = |pick: &Option<(Value, String)>, key: &str, val: &Value| pick.as_ref().is_some_and(|(v, _)| v.get(key) == Some(val));
                 let top = tl!("Top of the Document").to_string();
                 if ui.selectable_label(is(pick, "top", &json!(true)), &top).clicked() {
@@ -1222,10 +1231,10 @@ fn discard_recovery_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bo
     let name = crate::backstage::recovery_name(name);
     ui.label(crate::i18n::fmt(tl!("Discard the recovery copy of {name}?"), &[("name", name.as_str())]));
     ui.label(tl!("This cannot be undone. Your original file stays unchanged."));
-    let answer = ui
-        .horizontal(|ui| {
-            let cancel = ui.button(tl!("Cancel"));
-            let discard = ui.button(tl!("Discard"));
+    let answer = {
+        super::chrome::button_row(ui, |ui| {
+            let discard = ui.add(dialog_button(tl!("Discard")));
+            let cancel = ui.add(dialog_button(tl!("Cancel")));
             if cancel.clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 Some("cancel")
             } else if discard.clicked() {
@@ -1234,7 +1243,7 @@ fn discard_recovery_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bo
                 None
             }
         })
-        .inner;
+    };
     if let Some(answer) = answer {
         app.dialog = Some(d.clone());
         let result = app.run("ui.recoveryDiscard", json!({"answer": answer}));
@@ -1305,6 +1314,7 @@ fn insert_merge_field_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> 
     } else {
         ui.label(tl!("Fields:"));
         egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+            crate::widgets::compact_rows(ui);
             for f in fields.iter() {
                 let resp = ui.selectable_label(field == f, f);
                 if resp.clicked() {
@@ -1453,6 +1463,7 @@ fn select_table_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     egui::Frame::group(ui.style()).show(ui, |ui| {
         ui.set_min_width(300.0);
         egui::ScrollArea::vertical().id_salt("select_table").max_height(220.0).show(ui, |ui| {
+            crate::widgets::compact_rows(ui);
             for (i, name) in sheets.iter().enumerate() {
                 let r = ui.selectable_label(*selected == i, name.as_str());
                 if r.clicked() || r.double_clicked() {
@@ -1634,6 +1645,7 @@ fn check_errors_dialog(ui: &mut Ui, d: &mut Dialog) -> bool {
     } else {
         ui.label(tl!("These merge fields aren't in the recipient list:"));
         egui::ScrollArea::vertical().max_height(200.0).show(ui, |ui| {
+            crate::widgets::compact_rows(ui);
             for f in unknown.iter() {
                 ui.label(egui::RichText::new(format!("• {f}")).color(Tokens::get(ui.ctx()).red));
             }

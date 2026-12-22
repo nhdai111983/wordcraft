@@ -7,8 +7,13 @@ pub(super) fn heading(ui: &mut Ui, s: &str) {
 
 /// A choice from `options` ((value, label)) in a drop-down, named by its visible label.
 pub(super) fn choice<T: PartialEq + Clone>(ui: &mut Ui, id: &str, value: &mut T, options: &[(T, &str)], label: &egui::Response) {
+    choice_sized(ui, id, value, options, label, 150.0);
+}
+
+/// [`choice`] with a list box `width` wide.
+pub(super) fn choice_sized<T: PartialEq + Clone>(ui: &mut Ui, id: &str, value: &mut T, options: &[(T, &str)], label: &egui::Response, width: f32) {
     let shown = options.iter().find(|(v, _)| v == value).map(|(_, l)| tl!(l).to_string()).unwrap_or_default();
-    let combo = craft_ui::ComboBox::from_id_salt(id).selected_text(shown).width(150.0).show_ui(ui, |ui| {
+    let combo = craft_ui::ComboBox::from_id_salt(id).selected_text(shown).width(width).show_ui(ui, |ui| {
         for (v, l) in options {
             ui.selectable_value(value, v.clone(), tl!(l));
         }
