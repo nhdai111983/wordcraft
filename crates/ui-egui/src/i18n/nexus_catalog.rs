@@ -12,6 +12,15 @@ use std::sync::LazyLock;
 
 /// (English key, Vietnamese).
 const ROWS: &[(&str, &str)] = &[
+    (
+        "{n} more places look like this; change their style to change them all at once.",
+        "Còn {n} chỗ khác giống định dạng này; sửa kiểu để đổi tất cả cùng lúc.",
+    ),
+    (
+        "Read Aloud needs a speech program: install espeak-ng or Speech Dispatcher from your distribution's packages",
+        "Đọc to cần một chương trình giọng đọc: hãy cài espeak-ng hoặc Speech Dispatcher từ kho phần mềm của hệ thống",
+    ),
+    ("Read Aloud couldn't find the system's speech program", "Đọc to không tìm thấy chương trình giọng đọc của hệ thống"),
     // Labels the click sweep of 2026-12-23 found in English.
     ("Comments from the document properties", "Nhận xét lấy từ thuộc tính tài liệu"),
     ("Keywords from the document properties", "Từ khóa lấy từ thuộc tính tài liệu"),

@@ -1,4 +1,5 @@
-//! NexusOffice: Replace keeps the capitals of the text it replaces.
+//! NexusOffice: Replace keeps the capitals of the text it replaces; Select Text with Similar
+//! Formatting keeps to text that looks the same.
 
 use serde_json::Value;
 
@@ -98,4 +99,24 @@ fn a_single_replace_and_a_tracked_one_follow_the_case_too() {
     run(&mut s, "edit.replaceAll", json!({"text": "cửa hàng", "with": "chi nhánh"}));
     run(&mut s, "review.acceptAll", json!({}));
     assert_eq!(text(&s), "Chi nhánh Huế");
+}
+
+/// The selection never takes in text that looks different: a title and plain text far below are
+/// not selected with the headings and bold words between them.
+#[test]
+fn select_similar_stops_where_the_look_changes() {
+    let mut s = doc("Tên sách\nMở đầu\nThân bài\nKết luận");
+    run(&mut s, "caret.docStart", json!({}));
+    run(&mut s, "para.heading1", json!({}));
+    let r = run(&mut s, "select.similar", json!({}));
+    assert_eq!((s.selected_text().trim(), &r["elsewhere"]), ("Tên sách", &json!(0)), "the heading only");
+    // Two plain paragraphs, a heading, a plain one: the two touching ones, and one place more.
+    run(&mut s, "document.setText", json!({"text": "Một\nHai\nTiêu đề\nBa"}));
+    run(&mut s, "edit.find", json!({"text": "Tiêu đề"}));
+    run(&mut s, "para.heading1", json!({}));
+    run(&mut s, "caret.docStart", json!({}));
+    let r = run(&mut s, "select.similar", json!({}));
+    let picked = s.selected_text();
+    assert!(picked.contains("Một") && picked.contains("Hai") && !picked.contains("Tiêu đề"), "{picked:?}");
+    assert_eq!(r["elsewhere"], 1);
 }
