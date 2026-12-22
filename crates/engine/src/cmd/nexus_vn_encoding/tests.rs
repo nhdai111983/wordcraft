@@ -144,3 +144,21 @@ fn unicode_text_in_an_old_font_is_kept() {
         assert_eq!(text(&s, i), "Tiếng Việt có dấu");
     }
 }
+
+/// Short words typed in Unicode over an old font are kept, a word that could be either follows
+/// them, and old text in the same document is still converted.
+#[test]
+fn short_unicode_paragraphs_are_kept() {
+    let words = ["Có", "Không", "Tên", "Giá", "mét"];
+    let mut s = Session::new(Document::from_text(&format!("{}\nS\u{00E8} l\u{00AD}\u{00EE}ng\n", words.join("\n"))));
+    for i in 0..=words.len() {
+        let p = s.doc.para_mut(StoryRef::Body, &Path::top(i)).unwrap();
+        let len = p.len();
+        p.format(0, len, &|c| c.font = Some(".VnTime".into())).unwrap();
+    }
+    s.run(ID, &json!({})).unwrap();
+    for (i, word) in words.iter().enumerate() {
+        assert_eq!(text(&s, i), *word);
+    }
+    assert_eq!(text(&s, words.len()), "Số lượng");
+}

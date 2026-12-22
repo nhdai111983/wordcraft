@@ -20,6 +20,7 @@ pub mod nexus_samples_vi;
 pub mod nexus_templates_vi;
 pub mod nexus_vi;
 pub mod nexus_vn_legacy;
+pub mod nexus_vn_reading;
 pub mod packs;
 pub(crate) mod prefs;
 pub mod print;
