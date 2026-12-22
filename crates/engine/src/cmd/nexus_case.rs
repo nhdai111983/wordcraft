@@ -1,5 +1,5 @@
 //! NexusOffice: letter case that follows the text it goes into. Replace without Match case keeps a
-//! sentence's capital ("Cửa hàng" → "Chi nhánh").
+//! sentence's capital ("Cửa hàng" → "Chi nhánh"), and Sentence case leaves names alone ("Hà Nội").
 
 use super::find_pattern::{Opts, Piece};
 use super::tools::upper_char;
@@ -57,4 +57,41 @@ pub(crate) fn in_case_of(pieces: &[Piece], found: &str, turkic: bool) -> Vec<Pie
         }
     }
     out
+}
+
+/// Whether the character `i` ends a sentence: `!`, `?`, or a period that isn't a decimal point
+/// between two digits (#3485).
+pub(crate) fn ends_sentence(chars: &[char], i: usize) -> bool {
+    let digit = |j: Option<usize>| j.and_then(|j| chars.get(j)).is_some_and(char::is_ascii_digit);
+    match chars.get(i) {
+        Some('!' | '?') => true,
+        Some('.') => !(digit(i.checked_sub(1)) && digit(i.checked_add(1))),
+        _ => false,
+    }
+}
+
+/// For Sentence case, one flag per character: whether its sentence holds a word all in capitals
+/// (two letters or more). Such a sentence was typed in capitals and goes to small letters; in any
+/// other the capitals inside it are names ("cửa hàng Hà Nội") and stay.
+pub(crate) fn sentences_in_capitals(chars: &[char]) -> Vec<bool> {
+    let mut out = Vec::with_capacity(chars.len());
+    let mut from = 0;
+    for i in 0..chars.len() {
+        if ends_sentence(chars, i) || i + 1 == chars.len() {
+            let shouts = chars.get(from..=i).is_some_and(has_word_in_capitals);
+            out.resize(i + 1, shouts);
+            from = i + 1;
+        }
+    }
+    out
+}
+
+/// A word runs over letters, digits and the combining marks of decomposed letters.
+fn has_word_in_capitals(sentence: &[char]) -> bool {
+    let in_word = |c: &char| c.is_alphanumeric() || matches!(c, '\u{300}'..='\u{36F}');
+    sentence.split(|c| !in_word(c)).any(|w| {
+        let mut letters = w.iter().filter(|c| c.is_alphabetic()).peekable();
+        let first = letters.next();
+        first.is_some_and(|c| c.is_uppercase()) && letters.peek().is_some() && letters.all(|c| c.is_uppercase())
+    })
 }

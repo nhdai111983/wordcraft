@@ -119,7 +119,7 @@ pub fn specs() -> Vec<CommandSpec> {
         .params(r#"{"color": "RRGGBB" | null}"#),
         CommandSpec::new("format.changeCase", "Change Case", "Home › Font", change_case)
             .key("Shift+F3")
-            .params(r#"{"mode"?: "sentence|lower|upper|title|toggle"}"#),
+            .params(r#"{"mode"?: "sentence|lower|upper|title|toggle"} (sentence: names keep their capitals unless the sentence has a word all in capitals)"#),
         CommandSpec::new("format.clear", "Clear All Formatting", "Home › Font", clear),
         // Word's Ctrl+Space; ⌘Space is Spotlight, so Word for Mac uses ⌃Space.
         CommandSpec::new("format.resetChar", "Reset Character Formatting", "Home › Font", reset_char).key(super::mac_or("Ctrl+Space", "Mod+Space")),
@@ -759,18 +759,15 @@ fn convert_sentence_char(
     up: &mut bool,
     chars: &[char],
     upper: impl Fn(char) -> String,
-    lower: impl Fn(usize, char) -> String,
+    rest: impl Fn(usize, char) -> String,
 ) -> String {
     let n = if *up && c.is_alphabetic() {
         *up = false;
         upper(c)
     } else {
-        lower(i, c)
+        rest(i, c)
     };
-    let is_decimal = c == '.'
-        && i.checked_sub(1).and_then(|j| chars.get(j)).is_some_and(char::is_ascii_digit)
-        && chars.get(i + 1).is_some_and(char::is_ascii_digit);
-    if matches!(c, '!' | '?') || (c == '.' && !is_decimal) {
+    if super::nexus_case::ends_sentence(chars, i) {
         *up = true;
     }
     n
@@ -795,6 +792,7 @@ fn convert_chars(src: &str, mode: &str, para_start: bool, turkic: &[bool]) -> Ve
     };
     // Title case capitalises the first word of any selection; sentence case only at a paragraph start.
     let mut up = mode == "title" || para_start;
+    let capitals = if mode == "sentence" { super::nexus_case::sentences_in_capitals(&chars) } else { Vec::new() };
     let mut out = Vec::with_capacity(chars.len());
     for (i, &c) in chars.iter().enumerate() {
         let turkic = turkic.get(i).copied().unwrap_or(false);
@@ -810,7 +808,11 @@ fn convert_chars(src: &str, mode: &str, para_start: bool, turkic: &[bool]) -> Ve
                 }
             }
             "title" => convert_title_char(c, i, &mut up, upper, lower),
-            _ => convert_sentence_char(c, i, &mut up, &chars, upper, lower),
+            _ => {
+                // NexusOffice: only a sentence typed in capitals is lowered; a name keeps its own.
+                let rest = |i: usize, c: char| if capitals.get(i).copied().unwrap_or(true) { lower(i, c) } else { c.to_string() };
+                convert_sentence_char(c, i, &mut up, &chars, upper, rest)
+            }
         };
         out.push(new);
     }
@@ -1031,6 +1033,22 @@ mod tests {
         assert_eq!(convert("straße", "upper", true), "STRASSE");
         assert_eq!(convert("hello world", "title", false), "Hello World");
         assert_eq!(convert("ΣΟΦΟΣ ΟΔΟΣ", "lower", true), "σοφος οδος");
+    }
+
+    /// NexusOffice: names keep their capitals; a sentence with a word all in capitals is lowered.
+    #[test]
+    fn sentence_case_keeps_names() {
+        for (src, want) in [
+            ("cửa hàng Hà Nội. huế Bán chậm.", "Cửa hàng Hà Nội. Huế Bán chậm."),
+            ("HÀ NỘI BÁN TỐT. HUẾ bán Chậm.", "Hà nội bán tốt. Huế bán chậm."),
+            ("phòng A bán Tốt! ở Huế", "Phòng A bán Tốt! Ở Huế"),
+            ("giá 3.5 tr. ở Hà Nội", "Giá 3.5 tr. Ở Hà Nội"),
+            // Decomposed letters: Ấ as A with two marks.
+            ("a\u{302}\u{301}n Đo\u{302}ng. A\u{302}\u{301}N Đông", "A\u{302}\u{301}n Đo\u{302}ng. A\u{302}\u{301}n đông"),
+        ] {
+            assert_eq!(convert(src, "sentence", true), want);
+        }
+        assert_eq!(convert("bán ở Huế. ở đây", "sentence", false), "bán ở Huế. Ở đây", "a selection from mid-sentence");
     }
 
     #[test]
