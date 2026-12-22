@@ -133,7 +133,7 @@ pub fn ref_targets(s: &Session, to: &str) -> Vec<(String, Pos)> {
             for path in s.doc.para_paths(StoryRef::Body) {
                 if let Some(p) = s.doc.para(StoryRef::Body, &path)
                     && is_caption(&s.doc, p)
-                    && p.plain_text().starts_with(label)
+                    && [label, crate::nexus_vi::doc_text(Some("vi"), label)].iter().any(|l| p.plain_text().starts_with(l))
                 {
                     targets.push((p.plain_text(), Pos { story: StoryRef::Body, path: path.clone(), off: 0 }));
                 }

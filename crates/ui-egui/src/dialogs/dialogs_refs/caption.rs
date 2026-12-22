@@ -100,7 +100,9 @@ impl CaptionForm {
 pub(super) fn caption_ui(app: &mut WordApp, ui: &mut Ui, f: &mut CaptionForm) -> Next {
     let caption_label = ui.label(tl!("Caption:"));
     ui.horizontal(|ui| {
-        ui.label(f.preview());
+        // NexusOffice: with the label as it goes into the text ("Hình 1").
+        let lang = wordcraft_engine::cmd::insert::caret_lang(&app.session);
+        ui.label(f.preview().replacen(f.label.as_str(), wordcraft_engine::nexus_vi::doc_text(lang.as_deref(), &f.label), 1));
         ui.add(egui::TextEdit::singleline(&mut f.text).desired_width(220.0).hint_text(tl!("Caption text"))).labelled_by(caption_label.id);
     });
     ui.add_space(6.0);

@@ -179,6 +179,10 @@ fn insert(s: &mut Session, v: &Value) -> CmdResult {
     }
     let kind = kind.unwrap_or_default();
     let mut spec = ChartSpec::sample(kind);
+    let lang = crate::cmd::insert::caret_lang(s);
+    for series in &mut spec.series {
+        series.name = crate::nexus_vi::doc_text(lang.as_deref(), &series.name).to_string();
+    }
     if let Some(d) = v.get("data") {
         spec.categories = d.get("categories").map(categories).transpose()?.unwrap_or_default();
         spec.series = d

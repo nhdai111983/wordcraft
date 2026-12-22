@@ -678,7 +678,13 @@ impl<'e> Breaker<'e> {
         // Toward the start edge: left, or right (and from the letter's right edge) when mirrored.
         let dx = if self.rtl_para { pl.drop_cap_w - dx } else { dx };
         if short {
-            self.top = self.top.max(l0.top + l0.height * dl as f32);
+            // The page stacks lines, so the last one takes the room the letter needs under it: the
+            // next paragraph starts below the letter, not over it.
+            let bottom = self.top.max(l0.top + l0.height * dl as f32);
+            self.top = bottom;
+            if let Some(last) = self.lines.last_mut() {
+                last.height = last.height.max(bottom - last.top);
+            }
         }
         for c in pl.clusters.get(..nc).unwrap_or(&[]).to_vec() {
             for g in pl.glyphs.get_mut(c.g0 as usize..c.g1 as usize).into_iter().flatten() {

@@ -436,9 +436,11 @@ pub(super) fn from_text(s: &mut Session, v: &Value) -> CmdResult {
 
 pub(super) fn quick_table(s: &mut Session, v: &Value) -> CmdResult {
     let kind = p::str(v, "kind").unwrap_or("tabular");
+    let lang = crate::cmd::insert::caret_lang(s);
     let data: Vec<Vec<&str>> = match kind {
         "calendar" => {
-            let mut rows = vec![vec!["M", "T", "W", "T", "F", "S", "S"]];
+            let vi = crate::nexus_vi::is_vi(lang.as_deref());
+            let mut rows = vec![if vi { vec!["T2", "T3", "T4", "T5", "T6", "T7", "CN"] } else { vec!["M", "T", "W", "T", "F", "S", "S"] }];
             let days = [
                 "", "", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22",
                 "23", "24", "25", "26", "27", "28", "29", "30", "31", "", "", "",
@@ -471,6 +473,7 @@ pub(super) fn quick_table(s: &mut Session, v: &Value) -> CmdResult {
     for (r, row) in data.iter().enumerate() {
         for (c, txt) in row.iter().enumerate() {
             if let Some(cl) = t.rows.get_mut(r).and_then(|x| x.cells.get_mut(c)) {
+                let txt = crate::nexus_vi::doc_text(lang.as_deref(), txt);
                 cl.blocks = vec![para_block(Paragraph::with_text(txt, Default::default()))];
             }
         }

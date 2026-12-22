@@ -23,6 +23,36 @@ const VI: &[(&str, &str)] = &[
     ("Contents", "Mục lục"),
     ("Index", "Chỉ mục"),
     ("Your text here", "Nhập chữ của bạn"),
+    ("Table of Authorities", "Danh mục căn cứ"),
+    ("Figure", "Hình"),
+    ("Table", "Bảng"),
+    ("Equation", "Phương trình"),
+    ("Document Title", "Tiêu đề văn bản"),
+    ("Document subtitle", "Phụ đề"),
+    ("DRAFT", "BẢN NHÁP"),
+    ("CONFIDENTIAL", "TÀI LIỆU MẬT"),
+    ("DO NOT COPY", "KHÔNG SAO CHÉP"),
+    ("SAMPLE", "BẢN MẪU"),
+    ("ASAP", "GẤP"),
+    ("URGENT", "KHẨN"),
+    ("Series 1", "Chuỗi 1"),
+    ("Series 2", "Chuỗi 2"),
+    ("Series 3", "Chuỗi 3"),
+    // Insert › Table › Quick Tables.
+    ("Item", "Mặt hàng"),
+    ("Needed", "Cần mua"),
+    ("Books", "Sách"),
+    ("Magazines", "Tạp chí"),
+    ("Notebooks", "Vở"),
+    ("Paper pads", "Tập giấy"),
+    ("Pens", "Bút bi"),
+    ("Pencils", "Bút chì"),
+    ("Column A", "Cột A"),
+    ("Column B", "Cột B"),
+    ("Column C", "Cột C"),
+    ("Row 1", "Hàng 1"),
+    ("Row 2", "Hàng 2"),
+    ("Row 3", "Hàng 3"),
 ];
 
 /// `en` as written into text in `lang`: its Vietnamese for Vietnamese text, else `en` itself.
@@ -47,6 +77,24 @@ mod tests {
         assert_eq!(doc_text(Some("vi-VN"), "Pick a date."), "Chọn ngày.");
         assert_eq!(doc_text(Some("en-US"), "Pick a date."), "Pick a date.");
         assert_eq!(doc_text(Some("vi-VN"), "Something else"), "Something else");
+    }
+
+    /// Captions, cover pages, watermarks, charts and quick tables in a Vietnamese document start
+    /// in Vietnamese, and a cross-reference still finds the captions.
+    #[test]
+    fn inserted_samples_in_a_vietnamese_document() {
+        let mut s = vi_session();
+        s.run("references.caption", &json!({"label": "Figure", "text": "Sơ đồ"})).unwrap();
+        assert!(s.doc.plain_text(StoryRef::Body).contains("Hình "), "{}", s.doc.plain_text(StoryRef::Body));
+        let targets = s.run("insert.crossReference", &json!({"to": "figure", "target": "Hình 1", "show": "text"}));
+        assert!(targets.is_ok(), "{targets:?}");
+        s.run("design.watermark", &json!({})).unwrap();
+        assert_eq!(s.doc.settings.watermark.as_ref().map(|w| w.text.as_str()), Some("BẢN NHÁP"));
+        let mut s = vi_session();
+        s.run("table.quick", &json!({})).unwrap();
+        s.run("insert.coverPage", &json!({})).unwrap();
+        let text = s.doc.plain_text(StoryRef::Body);
+        assert!(text.contains("Tiêu đề văn bản") && text.contains("Mặt hàng") && !text.contains("Needed"), "{text}");
     }
 
     fn vi_session() -> Session {

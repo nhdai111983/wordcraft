@@ -17,6 +17,26 @@ const ROWS: &[(&str, &str)] = &[
     ("No Scaling", "Không co giãn"),
     // Review › Language and the status bar name vi-VN documents (NX-UI.6).
     ("Vietnamese", "Tiếng Việt"),
+    // Strings the picture-by-picture QC of 2026-12-23 found in English.
+    ("No Scaling", "Không co giãn"),
+    ("Check Again", "Kiểm tra lại"),
+    ("Export as One Long Picture", "Xuất thành một ảnh dài"),
+    ("Delete the column and use cell margins instead", "Xóa cột này và dùng lề ô thay thế"),
+    ("Delete the row and use cell margins or spacing instead", "Xóa hàng này và dùng lề ô hoặc khoảng cách thay thế"),
+    (
+        "Describe it in the Alt Text pane (object.altText), or mark it decorative",
+        "Mô tả trong ngăn Văn bản thay thế, hoặc đánh dấu là hình trang trí",
+    ),
+    ("Give it a title or description (table.altText)", "Đặt tiêu đề hoặc mô tả cho bảng"),
+    ("Place it in line with text (Layout › Wrap Text)", "Đặt cùng dòng với văn bản (Bố trí › Ngắt dòng quanh hình)"),
+    ("Repeat the first row as a header row (table.repeatHeader)", "Lặp lại hàng đầu làm hàng tiêu đề"),
+    ("Split the merged cells (Table Layout › Merge)", "Tách các ô đã gộp (Bố trí bảng › Gộp)"),
+    (
+        "Use Space Before/After (Layout › Paragraph) or a page break instead of empty paragraphs",
+        "Dùng khoảng cách trước/sau đoạn (Bố trí › Đoạn) hoặc ngắt trang thay cho các đoạn trống",
+    ),
+    ("Use a darker or lighter text colour, or change the shading behind it", "Dùng màu chữ đậm hơn hoặc nhạt hơn, hoặc đổi màu nền phía sau"),
+    ("Use the next heading level down, so the outline has no gaps", "Dùng cấp tiêu đề kế tiếp để dàn ý không bị nhảy cấp"),
     // Insert › Screenshot as a screen clipping (nexus_screen_clip).
     ("Screenshot", "Ảnh chụp màn hình"),
     ("Screen Clipping", "Cắt màn hình"),

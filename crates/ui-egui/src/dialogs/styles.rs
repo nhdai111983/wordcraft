@@ -34,7 +34,12 @@ pub(super) fn manage_styles(app: &mut WordApp, ui: &mut Ui, alphabetical: &mut b
                     _ => "¶",
                 };
                 let hidden = st.get("hidden").and_then(Value::as_bool).unwrap_or(false);
-                let mut name = egui::RichText::new(format!("{glyph}  {}", str_of(st, "name")));
+                let mut name = str_of(st, "name");
+                // NexusOffice: a built-in style under the name the gallery and the pane show.
+                if st.get("builtIn").and_then(Value::as_bool).unwrap_or(true) {
+                    name = crate::i18n::builtin_style_name(&name);
+                }
+                let mut name = egui::RichText::new(format!("{glyph}  {name}"));
                 if hidden {
                     name = name.weak();
                 }

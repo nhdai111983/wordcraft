@@ -39,7 +39,10 @@ pub(super) fn caption(s: &mut Session, v: &Value) -> CmdResult {
     let mut para = Paragraph::new().styled("Caption");
     let field = |instr: String| InlineObject::Field { instr, result: String::new(), locked: false, dirty: false, code: false, form: String::new() };
     if !p::bool(v, "excludeLabel").unwrap_or(false) {
-        para.insert_text(0, &format!("{label} "), &CharProps::default())?;
+        // NexusOffice: the label in the text's language ("Hình 1"); the sequence keeps its name,
+        // which tables of figures and cross-references go by.
+        let lang = crate::cmd::insert::caret_lang(s);
+        para.insert_text(0, &format!("{} ", crate::nexus_vi::doc_text(lang.as_deref(), &label)), &CharProps::default())?;
     }
     let mut seq = format!("SEQ {ident} \\* {format}");
     if let Some(l) = chapter {
