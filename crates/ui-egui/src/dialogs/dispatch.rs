@@ -766,7 +766,7 @@ fn link_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     if !*place {
         form.row(ui, tl!("Address:"), |ui, width, label| {
             let mut out = egui::TextEdit::singleline(url).id(egui::Id::unique("link_address")).desired_width(width).show(ui);
-            out.response.clone().labelled_by(label.id);
+            egui::Response::clone(&out.response).labelled_by(label.id);
             if std::mem::take(focus) {
                 out.response.request_focus();
                 let all = egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(url.chars().count()));
