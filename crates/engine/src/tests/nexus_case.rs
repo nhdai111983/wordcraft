@@ -120,3 +120,18 @@ fn select_similar_stops_where_the_look_changes() {
     assert!(picked.contains("Một") && picked.contains("Hai") && !picked.contains("Tiêu đề"), "{picked:?}");
     assert_eq!(r["elsewhere"], 1);
 }
+
+/// A caret at the end of the text (just after typing it, or at the end of the document) is in
+/// that stretch too: it is selected, not reported as found only elsewhere.
+#[test]
+fn select_similar_takes_the_stretch_the_caret_ends() {
+    let mut s = doc("Tên sách\nMở đầu");
+    run(&mut s, "caret.docStart", json!({}));
+    run(&mut s, "para.heading1", json!({}));
+    run(&mut s, "caret.end", json!({}));
+    let r = run(&mut s, "select.similar", json!({}));
+    assert_eq!((s.selected_text().trim(), &r["elsewhere"]), ("Tên sách", &json!(0)));
+    run(&mut s, "caret.docEnd", json!({}));
+    let r = run(&mut s, "select.similar", json!({}));
+    assert_eq!((s.selected_text().trim(), &r["elsewhere"]), ("Mở đầu", &json!(0)));
+}

@@ -288,11 +288,10 @@ pub(super) fn select_similar(s: &mut Session, _: &Value) -> CmdResult {
             open = true;
         }
     }
+    // The stretch the caret is in or at either end of: a caret just after the text it typed is
+    // at that text's end. Stretches never touch (different text lies between), so one holds it.
     let holds = |(a, b, _): &(Pos, Pos, usize)| {
-        Selection { anchor: a.clone(), focus: f.clone() }.ordered().0 == *a && {
-            let (first, _) = Selection { anchor: f.clone(), focus: b.clone() }.ordered();
-            first == f && f != *b
-        }
+        Selection { anchor: a.clone(), focus: f.clone() }.ordered().0 == *a && Selection { anchor: f.clone(), focus: b.clone() }.ordered().0 == f
     };
     let Some((a, b, runs)) = stretches.iter().find(|x| holds(x)).cloned() else { return Ok(json!({"runs": 0, "elsewhere": stretches.len()})) };
     s.sel = Selection { anchor: a, focus: b };
