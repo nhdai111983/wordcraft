@@ -32,6 +32,20 @@ pub(crate) fn sync_region(app: &mut WordApp, ui: &str) {
 
 /// A plain number (line spacing 1,15, a pen 0,5 pt) written with the region's decimal separator
 /// (QC-DOC-10).
+/// A large ribbon button's label as the interface language `ui` draws it. In a menu a trailing
+/// "…" says a dialog follows; under a button's picture it reads as a word cut short, so a
+/// Vietnamese ribbon draws the label without it (QC 2026-12-24). The translation keeps its "…",
+/// and so do the button's tooltip and the name a screen reader hears. Other languages draw the
+/// label as it is.
+pub fn ribbon_face<'a>(label: &'a str, ui: &str) -> &'a str {
+    if ui == "vi" { label.strip_suffix('…').map_or(label, str::trim_end) } else { label }
+}
+
+/// [`ribbon_face`] for the interface language in use.
+pub(crate) fn ribbon_label(label: &str) -> &str {
+    ribbon_face(label, crate::i18n::current().code())
+}
+
 /// The papers Vietnam prints on, most used first (QC 2026-12-24).
 const VIETNAM_PAPERS: [&str; 4] = ["A4", "A5", "A3", "B5 (JIS)"];
 

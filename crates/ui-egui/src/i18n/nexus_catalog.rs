@@ -199,8 +199,9 @@ const ROWS: &[(&str, &str)] = &[
     ("Change to:", "Đổi thành:"),
     ("Change…", "Đổi…"),
     ("Check for Updates", "Kiểm tra bản cập nhật"),
-    // QC 2026-12-24. Help's button: no "…" on the ribbon, where it reads as a word cut short.
-    ("Check for\nUpdates…", "Kiểm tra\nbản cập nhật"),
+    // QC 2026-12-24. Help's button (its key has the line break); the ribbon draws it without
+    // the "…" (`nexus_vi::ribbon_face`).
+    ("Check for\nUpdates…", "Kiểm tra\nbản cập nhật…"),
     // The Proofing pane's link once the check is done.
     ("Check Again", "Soát lại"),
     // The Font dialog's sample: Vietnamese letters with their marks, to judge a font by.

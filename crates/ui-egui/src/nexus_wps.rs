@@ -780,6 +780,12 @@ mod tests {
                 drawn.push((tab, lines));
             }
         }
+        // What is drawn loses the "…"; the name a screen reader hears, and the tooltip, keep it.
+        let Some(vi) = crate::i18n::Lang::from_code("vi") else { panic!("the Vietnamese catalog is embedded") };
+        let mut h = harness((1600.0, 900.0), "vi", |a| a.ui.tab = "Help".into());
+        h.run_steps(4);
+        let name = crate::i18n::tr(vi, "Check for\nUpdates…").replace('\n', " ");
+        assert!(name.ends_with('…') && h.query_by_label(&name).is_some(), "the update button is named {name:?}");
         let [(_, english), (_, vietnamese)] = strips;
         let mut wrong = Vec::new();
         for ((tab, en), (_, vi)) in english.iter().zip(&vietnamese) {
