@@ -205,6 +205,11 @@ const ROWS: &[(&str, &str)] = &[
     ("Check Again", "Soát lại"),
     // The Font dialog's sample: Vietnamese letters with their marks, to judge a font by.
     ("AaBbYyZz", "AaBbCc Ăn Ở Đường"),
+    // The app's own file browser, on a system with no file chooser portal to install.
+    (
+        "The system file dialog isn't available, so WordCraft shows its own.",
+        "Hộp thoại tệp của hệ thống không khả dụng, nên Nexus Docs hiển thị hộp thoại riêng.",
+    ),
     ("Clear all", "Xóa tất cả"),
     ("Corporate Author", "Tác giả là tổ chức"),
     ("Couldn't install: {error}", "Không cài được: {error}"),

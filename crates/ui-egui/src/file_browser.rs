@@ -373,15 +373,24 @@ pub(crate) fn show(app: &mut WordApp, ctx: &egui::Context) {
     }
 }
 
+/// Why the browser is ours, in English (the translation key). `install_hint` adds what to
+/// install for the system's own dialog: a file chooser portal, which only Linux and the BSDs
+/// have (QC 2026-12-24: Windows was told to install one).
+fn unavailable_notice(install_hint: bool) -> &'static str {
+    if install_hint {
+        "The system file dialog isn't available, so WordCraft shows its own. To get the system dialog, install a file chooser portal (such as xdg-desktop-portal-gtk) or zenity."
+    } else {
+        "The system file dialog isn't available, so WordCraft shows its own."
+    }
+}
+
+/// Whether this system's file dialog comes from a portal or zenity that can be installed.
+const PORTAL_SYSTEM: bool = cfg!(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android")));
+
 /// The browser's contents; `Some` once it closes (`Some(None)`: cancelled).
 fn body(ui: &mut Ui, b: &mut FileBrowser, t: &Tokens) -> Option<Option<PathBuf>> {
     if b.unavailable {
-        ui.label(
-            egui::RichText::new(tl!(
-                "The system file dialog isn't available, so WordCraft shows its own. To get the system dialog, install a file chooser portal (such as xdg-desktop-portal-gtk) or zenity."
-            ))
-            .color(t.text_dim),
-        );
+        ui.label(egui::RichText::new(tl!(unavailable_notice(PORTAL_SYSTEM))).color(t.text_dim));
         ui.add_space(6.0);
     }
     let mut location_done = false;
@@ -566,6 +575,25 @@ mod tests {
 
     fn exts(e: &[&str]) -> Vec<String> {
         e.iter().map(|x| x.to_string()).collect()
+    }
+
+    /// QC 2026-12-24: on Windows the notice told people to install a Linux file chooser. Only a
+    /// system that has those gets the hint; the others say why the browser is ours and stop.
+    #[test]
+    fn the_install_hint_is_for_systems_that_have_a_portal() {
+        let (plain, hinted) = (unavailable_notice(false), unavailable_notice(true));
+        for tool in ["xdg", "zenity", "portal"] {
+            assert!(!plain.contains(tool), "{plain}");
+        }
+        assert!(hinted.contains("zenity") && hinted.starts_with(plain), "{hinted}");
+        if crate::i18n::catalogs_embedded() {
+            let Some(vi) = crate::i18n::Lang::from_code("vi") else { panic!("the Vietnamese catalog is embedded") };
+            for notice in [plain, hinted] {
+                let shown = crate::i18n::tr(vi, notice);
+                assert!(shown != notice && shown.starts_with("Hộp thoại tệp của hệ thống"), "{shown}");
+            }
+            assert!(!crate::i18n::tr(vi, plain).contains("zenity"));
+        }
     }
 
     /// Folders come first, then the files of the chosen type (any case), each by name; hidden
