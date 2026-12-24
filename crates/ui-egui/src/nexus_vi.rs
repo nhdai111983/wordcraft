@@ -32,6 +32,26 @@ pub(crate) fn sync_region(app: &mut WordApp, ui: &str) {
 
 /// A plain number (line spacing 1,15, a pen 0,5 pt) written with the region's decimal separator
 /// (QC-DOC-10).
+/// The papers Vietnam prints on, most used first (QC 2026-12-24).
+const VIETNAM_PAPERS: [&str; 4] = ["A4", "A5", "A3", "B5 (JIS)"];
+
+/// The standard paper sizes in the order the interface language `ui` lists them: a Vietnamese
+/// interface starts with [`VIETNAM_PAPERS`], then the rest as upstream orders them (Letter,
+/// Legal…); any other language keeps upstream's order.
+pub fn paper_sizes(ui: &str) -> Vec<(&'static str, f32, f32)> {
+    let mut papers = wordcraft_geom::PAPER_SIZES.to_vec();
+    if ui == "vi" {
+        // Stable: the papers not named keep their order.
+        papers.sort_by_key(|(n, _, _)| VIETNAM_PAPERS.iter().position(|v| v == n).unwrap_or(VIETNAM_PAPERS.len()));
+    }
+    papers
+}
+
+/// [`paper_sizes`] for the interface language in use.
+pub(crate) fn papers() -> Vec<(&'static str, f32, f32)> {
+    paper_sizes(crate::i18n::current().code())
+}
+
 pub fn num(v: f32) -> String {
     let sep = crate::options::decimal();
     let s = v.to_string();
@@ -107,6 +127,27 @@ mod tests {
 
     fn near(a: f32, b: f32) -> bool {
         (a - b).abs() < 0.05
+    }
+
+    /// QC 2026-12-24: Layout › Size listed Letter, Legal and Executive before A4. A Vietnamese
+    /// interface lists the papers Vietnam uses first; every paper is still there, and English
+    /// keeps upstream's order.
+    #[test]
+    fn a_vietnamese_interface_lists_a4_first() {
+        let names = |ui: &str| paper_sizes(ui).iter().map(|(n, _, _)| *n).collect::<Vec<_>>();
+        let all: Vec<&str> = wordcraft_geom::PAPER_SIZES.iter().map(|(n, _, _)| *n).collect();
+        assert_eq!(names("en"), all);
+        let vi = names("vi");
+        assert_eq!(vi.get(..4), Some(&["A4", "A5", "A3", "B5 (JIS)"][..]));
+        assert_eq!(vi.get(4), Some(&"Letter"), "then upstream's order");
+        let (mut a, mut b) = (vi.clone(), all.clone());
+        a.sort_unstable();
+        b.sort_unstable();
+        assert_eq!(a, b, "no paper is lost or doubled");
+        // Each keeps its own size.
+        for paper in paper_sizes("vi") {
+            assert_eq!(wordcraft_geom::paper_by_name(paper.0), Some(paper));
+        }
     }
 
     #[test]

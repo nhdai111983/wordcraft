@@ -347,7 +347,7 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
                 // Word: Pages per sheet › Scale to paper size. Only the printout changes.
                 let paper_label = ui.label(egui::RichText::new(tl!("Scale to paper size")).font(medium(13.0)));
                 let papers: Vec<(&str, &str)> =
-                    std::iter::once((NO_SCALING, "No Scaling")).chain(wordcraft_geom::PAPER_SIZES.iter().map(|(n, _, _)| (*n, *n))).collect();
+                    std::iter::once((NO_SCALING, "No Scaling")).chain(crate::nexus_vi::papers().into_iter().map(|(n, _, _)| (n, n))).collect();
                 choice(ui, "print_paper", &mut app.ui.print.paper, &papers, &paper_label);
 
                 match wordcraft_engine::print::plan(&app.ui.print.params(), total, current) {
