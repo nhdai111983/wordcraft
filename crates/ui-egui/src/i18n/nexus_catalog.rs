@@ -201,6 +201,8 @@ const ROWS: &[(&str, &str)] = &[
     ("Check for Updates", "Kiểm tra bản cập nhật"),
     // QC 2026-12-24. Help's button: no "…" on the ribbon, where it reads as a word cut short.
     ("Check for\nUpdates…", "Kiểm tra\nbản cập nhật"),
+    // The Proofing pane's link once the check is done.
+    ("Check Again", "Soát lại"),
     ("Clear all", "Xóa tất cả"),
     ("Corporate Author", "Tác giả là tổ chức"),
     ("Couldn't install: {error}", "Không cài được: {error}"),
