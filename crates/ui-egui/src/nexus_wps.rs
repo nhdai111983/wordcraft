@@ -738,6 +738,59 @@ mod tests {
         h
     }
 
+    /// Every text the last frame drew above `below`, the bottom of the strip.
+    fn strip_texts(h: &H, below: f32) -> Vec<String> {
+        fn texts(shape: &egui::Shape, below: f32, out: &mut Vec<String>) {
+            match shape {
+                egui::Shape::Text(t) if t.pos.y < below => out.push(t.galley.text().to_string()),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| texts(s, below, out)),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        for s in &h.output().shapes {
+            texts(&s.shape, below, &mut out);
+        }
+        out
+    }
+
+    /// What a Vietnamese strip shows as the English one does: a format's name, the sample
+    /// document's heading font, and the letters drawn on the spelling and strikethrough icons.
+    const KEPT_NAMES: [&str; 4] = ["Markdown", "Aptos Display", "abc", "ABC"];
+
+    /// In a Vietnamese interface (QC 2026-12-24) no label on the eleven tabs' strips is left in
+    /// English ("Check for Updates…" on Help), and none ends in "…": in a menu the ellipsis says
+    /// "opens a dialog", on a button it reads as a word cut short.
+    #[test]
+    fn the_vietnamese_strip_has_no_english_and_no_ellipsis() {
+        if !crate::i18n::catalogs_embedded() {
+            return;
+        }
+        let tabs = ["Home", "Insert", "Draw", "Design", "Layout", "References", "Mailings", "Review", "View", "Developer", "Help"];
+        // A word to translate: three letters or more.
+        let worded = |line: &str| line.split(|c: char| !c.is_alphabetic()).any(|w| w.chars().count() >= 3);
+        let mut strips = [("en", Vec::new()), ("vi", Vec::new())];
+        for (lang, drawn) in &mut strips {
+            let mut h = harness((1600.0, 900.0), lang, |_| {});
+            for tab in tabs {
+                h.state_mut().ui.tab = tab.into();
+                h.run_steps(12);
+                let lines: std::collections::BTreeSet<String> =
+                    strip_texts(&h, BAR_H + STRIP_H).iter().flat_map(|t| t.lines()).map(|l| l.trim().to_string()).filter(|l| worded(l)).collect();
+                drawn.push((tab, lines));
+            }
+        }
+        let [(_, english), (_, vietnamese)] = strips;
+        let mut wrong = Vec::new();
+        for ((tab, en), (_, vi)) in english.iter().zip(&vietnamese) {
+            assert!(en.len() > 3 && vi.len() > 3, "{tab} draws its labels: {en:?} {vi:?}");
+            // Left as the English strip has it, and not a name.
+            wrong.extend(vi.intersection(en).filter(|l| !KEPT_NAMES.contains(&l.as_str())).map(|l| format!("{tab}: {l:?} is English")));
+            wrong.extend(vi.iter().filter(|l| l.ends_with('…')).map(|l| format!("{tab}: {l:?} ends in an ellipsis")));
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
     /// NexusOffices#223: a ribbon button for a mode (a Draw pen) is a toggle to a screen reader,
     /// with its state; the pressed look alone told only sighted users. Action buttons are not.
     #[test]
