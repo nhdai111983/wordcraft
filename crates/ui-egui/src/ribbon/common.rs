@@ -136,7 +136,7 @@ pub(crate) fn size_menu(ui: &mut Ui, app: &mut WordApp) {
     // The current paper size is checked.
     let x = wordcraft_engine::cmd::page::sect(&app.session);
     let current = wordcraft_geom::paper_name(x.page_w, x.page_h);
-    for (n, w, h) in wordcraft_geom::PAPER_SIZES {
+    for (n, w, h) in &crate::nexus_vi::papers() {
         // Paper names are the industry's (Letter, A4, B5 (JIS)) and stay as they are; the
         // envelopes say what they are. Sizes in the measurement unit, written the region's
         // way (`21 cm × 29,7 cm`, #838).

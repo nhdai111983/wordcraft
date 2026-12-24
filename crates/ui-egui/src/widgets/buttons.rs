@@ -54,6 +54,8 @@ pub fn big_layout(ui: &Ui) -> BigLayout {
 
 /// A large button's label lines: as written, or on one line in the WPS strip.
 fn big_lines(label: &str, one_line: bool) -> Vec<String> {
+    // NexusOffice: what is drawn; the button's name and tooltip keep the label whole.
+    let label = crate::nexus_vi::ribbon_label(label);
     if one_line { vec![label.split('\n').map(str::trim).collect::<Vec<_>>().join(" ")] } else { label.split('\n').map(str::to_string).collect() }
 }
 

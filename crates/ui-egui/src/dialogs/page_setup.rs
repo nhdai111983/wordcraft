@@ -92,7 +92,7 @@ pub(super) fn page_paper_group(ui: &mut Ui, paper: &mut (f32, f32), landscape: &
         let entry = paper_entry(*paper).filter(|_| !*custom);
         let shown = tl!(entry.unwrap_or(l.custom));
         let combo = craft_ui::ComboBox::from_id_salt("ps_paper_size").width(180.0).height(400.0).selected_text(shown).show_ui(ui, |ui| {
-            for (n, w, h) in wordcraft_geom::PAPER_SIZES {
+            for (n, w, h) in &crate::nexus_vi::papers() {
                 if ui.selectable_label(entry == Some(*n), tl!(n)).clicked() {
                     let (w, h) = (w / ppu, h / ppu);
                     *paper = if *landscape { (w.max(h), w.min(h)) } else { (w.min(h), w.max(h)) };

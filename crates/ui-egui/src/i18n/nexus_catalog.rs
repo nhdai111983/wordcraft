@@ -199,6 +199,18 @@ const ROWS: &[(&str, &str)] = &[
     ("Change to:", "Đổi thành:"),
     ("Change…", "Đổi…"),
     ("Check for Updates", "Kiểm tra bản cập nhật"),
+    // QC 2026-12-24. Help's button (its key has the line break); the ribbon draws it without
+    // the "…" (`nexus_vi::ribbon_face`).
+    ("Check for\nUpdates…", "Kiểm tra\nbản cập nhật…"),
+    // The Proofing pane's link once the check is done.
+    ("Check Again", "Soát lại"),
+    // The Font dialog's sample: Vietnamese letters with their marks, to judge a font by.
+    ("AaBbYyZz", "AaBbCc Ăn Ở Đường"),
+    // The app's own file browser, on a system with no file chooser portal to install.
+    (
+        "The system file dialog isn't available, so WordCraft shows its own.",
+        "Hộp thoại tệp của hệ thống không khả dụng, nên Nexus Docs hiển thị hộp thoại riêng.",
+    ),
     ("Clear all", "Xóa tất cả"),
     ("Corporate Author", "Tác giả là tổ chức"),
     ("Couldn't install: {error}", "Không cài được: {error}"),

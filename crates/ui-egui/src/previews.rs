@@ -481,8 +481,49 @@ fn center_rows_on_ink(img: &egui::ColorImage, rows: usize) -> egui::ColorImage {
     egui::ColorImage::new([w, rows], pixels)
 }
 
+/// How many pixel columns of `img` have something drawn in them, first to last (those that
+/// differ from the top-left background pixel).
+fn ink_width(img: &egui::ColorImage) -> usize {
+    let [w, _] = img.size;
+    let background = img.pixels.first().copied().unwrap_or_default();
+    let inked = |x: usize| img.pixels.iter().skip(x).step_by(w.max(1)).any(|p| *p != background);
+    match ((0..w).find(|x| inked(*x)), (0..w).rev().find(|x| inked(*x))) {
+        (Some(first), Some(last)) => last - first + 1,
+        _ => 0,
+    }
+}
+
+/// What is drawn in `img`, moved to the middle rows of a picture `rows` tall on the same
+/// background (the top-left pixel's). Ink taller than that keeps its middle rows.
+fn ink_in_the_middle_rows(img: &egui::ColorImage, rows: usize) -> egui::ColorImage {
+    let [w, h] = img.size;
+    let background = img.pixels.first().copied().unwrap_or_default();
+    let row = |y: usize| img.pixels.get(y.saturating_mul(w)..y.saturating_add(1).saturating_mul(w)).unwrap_or_default();
+    let inked = |y: usize| row(y).iter().any(|p| *p != background);
+    let (Some(top), Some(bottom)) = ((0..h).find(|y| inked(*y)), (0..h).rev().find(|y| inked(*y))) else {
+        return egui::ColorImage::new([w, rows], vec![background; w.saturating_mul(rows)]);
+    };
+    let ink = bottom - top + 1;
+    // The rows above the ink in the picture, or the ink's rows left out above it.
+    let (above, skipped) = if ink <= rows { ((rows - ink) / 2, 0) } else { (0, (ink - rows) / 2) };
+    let mut pixels = Vec::with_capacity(w.saturating_mul(rows));
+    for y in 0..rows {
+        match y.checked_sub(above).map(|i| top + skipped + i).filter(|from| *from <= bottom) {
+            Some(from) => pixels.extend_from_slice(row(from)),
+            None => pixels.extend(std::iter::repeat_n(background, w)),
+        }
+    }
+    egui::ColorImage::new([w, rows], pixels)
+}
+
+/// Room kept clear on each side of the Font dialog's sample, in points.
+const FONT_SAMPLE_SIDE: f32 = 6.0;
+
 /// The Font dialog's sample: `text` with `props`, then `mark` (a "2" raised or
-/// lowered) when `vert` is set, drawn as the document draws text on `paper`.
+/// lowered) when `vert` is set, drawn as the document draws text on `paper`. It is one line in
+/// the middle of the `w`×`h` box: a sample wider than the box at its size (a wide face, spaced
+/// letters, the longer Vietnamese sample in bold) is drawn smaller instead of wrapping to a
+/// second line the box would cut.
 pub fn font_sample(
     text: &str,
     props: &CharProps,
@@ -491,20 +532,38 @@ pub fn font_sample(
     paper: wordcraft_doc::Rgb,
     dark: bool,
 ) -> Option<egui::ColorImage> {
-    let mut p = Paragraph::with_text(text, props.clone());
-    if let Some(v) = mark {
-        let tail = CharProps { vert_align: Some(v), ..props.clone() };
-        p.text.push('2');
-        p.runs.push(wordcraft_doc::Run { len: 1, props: tail });
-    }
-    p.props.space_before = Some(0.0);
-    p.props.space_after = Some(0.0);
-    p.props.line_spacing = Some(wordcraft_doc::props::LineSpacing::Multiple(1.0));
-    snippet_blocks(
-        &Document::new(),
-        vec![Block::Para(p)],
-        SnippetOptions { width: w, height: h, pixels_per_point: ppp, margin: 2.0, paper: Some(paper), dark },
-    )
+    const MARGIN: f32 = 2.0;
+    let draw = |props: &CharProps, w: f32, h: f32, ppp: f32| {
+        let mut p = Paragraph::with_text(text, props.clone());
+        if let Some(v) = mark {
+            let tail = CharProps { vert_align: Some(v), ..props.clone() };
+            p.text.push('2');
+            p.runs.push(wordcraft_doc::Run { len: 1, props: tail });
+        }
+        p.props.space_before = Some(0.0);
+        p.props.space_after = Some(0.0);
+        p.props.line_spacing = Some(wordcraft_doc::props::LineSpacing::Multiple(1.0));
+        p.props.align = Some(wordcraft_doc::props::Align::Center);
+        snippet_blocks(
+            &Document::new(),
+            vec![Block::Para(p)],
+            SnippetOptions { width: w, height: h, pixels_per_point: ppp, margin: MARGIN, paper: Some(paper), dark },
+        )
+    };
+    // Measured on a strip four boxes wide, a pixel to a point, where it doesn't wrap.
+    let wide = draw(props, 4.0 * w, 2.0 * h, 1.0).map_or(0.0, |strip| ink_width(&strip) as f32);
+    let room = (w - 2.0 * FONT_SAMPLE_SIDE).max(1.0);
+    let fitted;
+    let props = if wide > room {
+        let scale = room / wide;
+        fitted = CharProps { size: props.size.map(|s| s * scale), spacing: props.spacing.map(|s| s * scale), ..props.clone() };
+        &fitted
+    } else {
+        props
+    };
+    // Drawn taller than the box, then set in its middle rows at any size.
+    let img = draw(props, w, 2.0 * h, ppp)?;
+    Some(ink_in_the_middle_rows(&img, ((h + MARGIN) * ppp).round() as usize))
 }
 
 /// Lay out `para` (with `base`'s styles) in a `w`×`h` pt box and rasterise it.
