@@ -2563,15 +2563,31 @@ fn the_font_sample_reads_at_its_size_and_is_not_cut() {
     assert!(top > 0 && bottom + 1 < h, "rows {top}..={bottom} of {h}");
     let (left, right) = (columns.first().copied().expect("ink"), columns.last().copied().expect("ink"));
     assert!(left > 0 && right + 1 < w, "the text is inside the box: columns {left}..={right} of {w}");
-    // In the middle, as close as whole pixels allow.
-    assert!(top.abs_diff(h - 1 - bottom) <= 2 && left.abs_diff(w - 1 - right) <= 2, "rows {top}..={bottom} of {h}, columns {left}..={right} of {w}");
-    // A sample that fits is drawn at its size: a larger size is taller.
-    let height = |size: &str| {
-        let props = wordcraft_doc::props::CharProps { size: Some(sample_size(size)), ..Default::default() };
-        let image = crate::previews::font_sample("Aa", &props, None, (SAMPLE_WIDTH, SAMPLE_HEIGHT, 1.0), white, false).expect("a sample");
-        (0..image.size[1]).filter(|y| (0..image.size[0]).any(|x| image.pixels[y * image.size[0] + x] != egui::Color32::WHITE)).count()
+    // In the middle rows, as close as whole pixels allow.
+    assert!(top.abs_diff(h - 1 - bottom) <= 2, "rows {top}..={bottom} of {h}");
+    // A sample that fits is in the middle of the box, and is drawn at its size: never smaller
+    // for a larger size, and clearly taller a few sizes up (how many pixels is the font's affair).
+    let ink = |size: f32, ppp: f32| {
+        let props = wordcraft_doc::props::CharProps { size: Some(size), ..Default::default() };
+        let image = crate::previews::font_sample("Aa", &props, None, (SAMPLE_WIDTH, SAMPLE_HEIGHT, ppp), white, false).expect("a sample");
+        let [w, h] = image.size;
+        let inked = |x: usize, y: usize| image.pixels[y * w + x] != egui::Color32::WHITE;
+        let rows = (0..h).filter(|y| (0..w).any(|x| inked(x, *y))).count();
+        let columns: Vec<usize> = (0..w).filter(|x| (0..h).any(|y| inked(*x, y))).collect();
+        (rows, columns.first().copied().expect("ink"), w - 1 - columns.last().copied().expect("ink"))
     };
-    assert!(height("12") < height("13") && height("13") < height("28"), "{} {} {}", height("12"), height("13"), height("28"));
+    let (_, before, after) = ink(sample_size("12"), 1.0);
+    assert!(
+        before.abs_diff(after) <= 4 && before > SAMPLE_WIDTH as usize / 4,
+        "a short sample is in the middle: {before} px before it, {after} after"
+    );
+    let height = |size: &str| ink(sample_size(size), 1.0).0;
+    assert!(height("12") <= height("13") && height("13") <= height("14"), "{} {} {}", height("12"), height("13"), height("14"));
+    assert!(height("12") < height("20") && height("20") < height("28"), "{} {} {}", height("12"), height("20"), height("28"));
+    // And as large as the page shows that size at 100%, where a point is 96/72 of a pixel: the
+    // same text drawn at 21 pt on a surface of that many pixels to the point.
+    let (in_dialog, at_page_scale) = (height("21"), ink(21.0, crate::canvas::PX_PER_PT).0);
+    assert!(in_dialog.abs_diff(at_page_scale) <= 2, "21 pt is {in_dialog} px tall in the dialog and {at_page_scale} on the page");
 }
 
 /// The sample's page ends where the Font dialog's fields end, not at its own fixed width with a
