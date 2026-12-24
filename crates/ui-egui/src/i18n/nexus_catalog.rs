@@ -203,6 +203,8 @@ const ROWS: &[(&str, &str)] = &[
     ("Check for\nUpdates…", "Kiểm tra\nbản cập nhật"),
     // The Proofing pane's link once the check is done.
     ("Check Again", "Soát lại"),
+    // The Font dialog's sample: Vietnamese letters with their marks, to judge a font by.
+    ("AaBbYyZz", "AaBbCc Ăn Ở Đường"),
     ("Clear all", "Xóa tất cả"),
     ("Corporate Author", "Tác giả là tổ chức"),
     ("Couldn't install: {error}", "Không cài được: {error}"),

@@ -2535,3 +2535,58 @@ fn font_dialog_opens_at_its_final_size() {
     }
     assert!(widths[2..].windows(2).all(|w| w[0] == w[1]), "the dialog keeps growing: {widths:?}");
 }
+
+/// QC 2026-12-24: the Font dialog's sample was drawn a point to a pixel, so 13 pt looked like 8.
+/// It is drawn as the page shows the size at 100%, within what reads in the box (12 to 28 pt),
+/// and the box holds the tallest sample whole: stacked Vietnamese marks and descenders.
+#[test]
+fn the_font_sample_reads_at_its_size_and_is_not_cut() {
+    use super::font::{SAMPLE_HEIGHT, SAMPLE_WIDTH, sample_size};
+    let on_page = |pt: f32| pt * crate::canvas::PX_PER_PT;
+    for (typed, shown) in [("13", 13.0), ("13,5", 13.5), ("8", 12.0), ("12", 12.0), ("28", 28.0), ("72", 28.0), ("", 12.0), ("NaN", 12.0)] {
+        assert!((sample_size(typed) - on_page(shown)).abs() < 0.01, "{typed:?}: {} for {shown} pt", sample_size(typed));
+    }
+    // The widest, tallest sample: a Vietnamese interface's, with its marked letters (the
+    // English one where the catalogs aren't built in), bold, at the largest size.
+    let vietnamese = crate::i18n::Lang::from_code("vi").filter(|_| crate::i18n::catalogs_embedded()).map(|vi| crate::i18n::tr(vi, "AaBbYyZz"));
+    assert!(vietnamese.is_none_or(|sample| sample.chars().any(|c| c.is_alphabetic() && !c.is_ascii())), "{vietnamese:?} shows Vietnamese letters");
+    let text = vietnamese.unwrap_or("AaBbYyZz");
+    let white = wordcraft_doc::Rgb(255, 255, 255);
+    let props = wordcraft_doc::props::CharProps { size: Some(sample_size("72")), bold: Some(true), ..Default::default() };
+    let image = crate::previews::font_sample(text, &props, None, (SAMPLE_WIDTH, SAMPLE_HEIGHT, 1.0), white, false).expect("a sample");
+    let [w, h] = image.size;
+    let inked = |x: usize, y: usize| image.pixels[y * w + x] != egui::Color32::WHITE;
+    let rows: Vec<usize> = (0..h).filter(|y| (0..w).any(|x| inked(x, *y))).collect();
+    let columns: Vec<usize> = (0..w).filter(|x| (0..h).any(|y| inked(*x, y))).collect();
+    let (top, bottom) = (rows.first().copied().expect("ink"), rows.last().copied().expect("ink"));
+    // Whole, top and bottom: the marks, the descenders, and no second line (two don't fit).
+    assert!(top > 0 && bottom + 1 < h, "rows {top}..={bottom} of {h}");
+    let (left, right) = (columns.first().copied().expect("ink"), columns.last().copied().expect("ink"));
+    assert!(left > 0 && right + 1 < w, "the text is inside the box: columns {left}..={right} of {w}");
+    // In the middle, as close as whole pixels allow.
+    assert!(top.abs_diff(h - 1 - bottom) <= 2 && left.abs_diff(w - 1 - right) <= 2, "rows {top}..={bottom} of {h}, columns {left}..={right} of {w}");
+    // A sample that fits is drawn at its size: a larger size is taller.
+    let height = |size: &str| {
+        let props = wordcraft_doc::props::CharProps { size: Some(sample_size(size)), ..Default::default() };
+        let image = crate::previews::font_sample("Aa", &props, None, (SAMPLE_WIDTH, SAMPLE_HEIGHT, 1.0), white, false).expect("a sample");
+        (0..image.size[1]).filter(|y| (0..image.size[0]).any(|x| image.pixels[y * image.size[0] + x] != egui::Color32::WHITE)).count()
+    };
+    assert!(height("12") < height("13") && height("13") < height("28"), "{} {} {}", height("12"), height("13"), height("28"));
+}
+
+/// The sample's page ends where the Font dialog's fields end, not at its own fixed width with a
+/// gap beside it; and it never makes the dialog wider than its fields do.
+#[test]
+fn the_font_sample_page_spans_its_section() {
+    use super::font::sample_frame;
+    let taken = egui::Rect::from_min_size(egui::pos2(20.0, 400.0), egui::vec2(304.0, 66.0));
+    let section = egui::Rect::from_min_max(egui::pos2(20.0, 380.0), egui::pos2(430.0, 480.0));
+    let frame = sample_frame(taken, section);
+    assert!(frame.left() == taken.left() && frame.right() == section.right() && frame.y_range() == taken.y_range(), "{frame:?}");
+    // A section narrower than the sample, or one with no edge yet (the frame that measures the
+    // dialog), leaves the page as it is.
+    for edge in [200.0, f32::INFINITY, 5000.0] {
+        let open = egui::Rect::from_min_max(section.min, egui::pos2(edge, section.bottom()));
+        assert_eq!(sample_frame(taken, open), taken, "{edge}");
+    }
+}
