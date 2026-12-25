@@ -91,7 +91,7 @@ mod tests {
         assert_eq!(spellings("đ"), ["đ"]);
         assert_eq!(spellings(""), [""]);
         let long = format!("a{}", "\u{301}".repeat(40));
-        assert_eq!(spellings(&long), [long.clone()], "a hostile run is taken as it is");
+        assert_eq!(spellings(&long), std::slice::from_ref(&long), "a hostile run is taken as it is");
     }
 
     #[test]
