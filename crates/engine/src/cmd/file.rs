@@ -402,7 +402,7 @@ fn encrypt(s: &mut Session, v: &Value) -> CmdResult {
 pub fn check_keeps_password(s: &Session, name: &str) -> Result<(), String> {
     if s.password.is_some() && !crate::io::can_encrypt(name) {
         return Err(format!(
-            "{name} can't keep the document's password: only Word documents (.docx, .docm, .dotx, .dotm) and OpenDocument text files (.odt, .ott) can be saved with one. Remove the password (Encrypt with Password) or export a copy"
+            "`{name}` can't keep the document's password: only Word documents (.docx, .docm, .dotx, .dotm) and OpenDocument text files (.odt, .ott) can be saved with one. Remove the password (Encrypt with Password) or export a copy"
         ));
     }
     Ok(())
