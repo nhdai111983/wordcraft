@@ -218,7 +218,7 @@ pub(super) fn outlining(app: &mut WordApp, ui: &mut Ui) {
                 }
             });
             ui.add_space(3.0);
-            crate::widgets::row(ui, |ui| {
+            crate::widgets::check_row(ui, |ui| {
                 let mut f = !o.hide_formatting;
                 if ui.checkbox(&mut f, tl!("Show Text Formatting")).changed() {
                     let _ = app.run("outline.showFormatting", json!({ "value": f }));

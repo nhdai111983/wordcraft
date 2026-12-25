@@ -2684,3 +2684,60 @@ fn find_options_do_not_break_over_lines() {
         assert!(box_of(name).height() <= line + 1.0, "{name}: {:?}, a line is {line}", box_of(name));
     }
 }
+
+/// Check boxes side by side in a dialog are 16 pt or more apart: closer, one's name runs into the
+/// next one's box. In Find and Replace they also stand in two columns that all its rows share.
+#[test]
+fn check_boxes_side_by_side_keep_apart() {
+    use egui_kittest::kittest::Queryable;
+    for lang in ["vi", "en"] {
+        if lang == "vi" && !crate::i18n::catalogs_embedded() {
+            continue;
+        }
+        for (name, pairs) in [("replace", 4), ("modifyStyle", 1), ("markEntry", 1), ("defineList", 1)] {
+            let mut app = app_with("ban");
+            app.ui.language = lang.into();
+            app.dialog = match name {
+                "modifyStyle" => Dialog::modify_style(&app, "Normal"),
+                _ => Dialog::open(name, &mut app),
+            };
+            assert!(app.dialog.is_some(), "{name} opens");
+            if let Some(Dialog::Find { extra, .. }) = &mut app.dialog {
+                extra.more = true;
+            }
+            let mut h = egui_kittest::Harness::builder()
+                .with_size(egui::vec2(1440.0, 900.0))
+                // Define New Multilevel List has fields without names; not what is looked at here.
+                .with_accessibility_check(name != "defineList")
+                .build_ui_state(
+                    |ui, app: &mut WordApp| {
+                        let ctx = ui.ctx().clone();
+                        app.logic(&ctx);
+                        app.ui(ui);
+                    },
+                    app,
+                );
+            h.run_steps(8);
+            let boxes: Vec<egui::Rect> = h.query_all_by_role(egui::accesskit::Role::CheckBox).map(|n| n.rect()).collect();
+            let mut side_by_side = Vec::new();
+            for a in &boxes {
+                let next = boxes
+                    .iter()
+                    .filter(|b| (b.center().y - a.center().y).abs() < 2.0 && b.min.x > a.min.x)
+                    .min_by(|x, y| x.min.x.total_cmp(&y.min.x));
+                if let Some(b) = next {
+                    side_by_side.push((*a, *b));
+                }
+            }
+            let at = format!("{name} in {lang}: {boxes:?}");
+            assert_eq!(side_by_side.len(), pairs, "{at}");
+            for (a, b) in &side_by_side {
+                assert!(b.min.x - a.max.x >= 16.0 - 0.1, "{} pt apart, {at}", b.min.x - a.max.x);
+            }
+            if name == "replace" {
+                let (a, b) = side_by_side[0];
+                assert!(side_by_side.iter().all(|(x, y)| (x.min.x - a.min.x).abs() < 0.6 && (y.min.x - b.min.x).abs() < 0.6), "two columns: {at}");
+            }
+        }
+    }
+}

@@ -194,7 +194,7 @@ pub(super) fn mark_ui(app: &mut WordApp, ui: &mut Ui, f: &mut MarkForm) -> Next 
         });
     });
     crate::widgets::section(ui, tl!("Page number style"), |ui| {
-        ui.horizontal(|ui| {
+        crate::widgets::check_row(ui, |ui| {
             ui.checkbox(&mut f.bold, tl!("Bold"));
             ui.checkbox(&mut f.italic, tl!("Italic"));
         });
