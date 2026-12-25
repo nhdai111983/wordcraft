@@ -19,6 +19,7 @@ mod font_sizes;
 mod fonts;
 mod ime_noop;
 mod nexus_case;
+mod nexus_find_marks;
 mod page_number_formats_in_lists;
 mod para_tools;
 mod revision_checks;

@@ -404,7 +404,9 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     const FIND_TABS: [(FindTab, &str); 3] = [(FindTab::Find, "Find"), (FindTab::Replace, "Replace"), (FindTab::GoTo, "Go To")];
     let names = FIND_TABS.map(|(_, l)| tl!(l).to_string());
     let current = FIND_TABS.iter().position(|(t, _)| t == tab).unwrap_or(0);
+    let mut refind = false;
     if let Some((t, _)) = crate::widgets::dialog_tabs(ui, &names, current).and_then(|k| FIND_TABS.get(k)) {
+        refind = *t != *tab && *t != FindTab::GoTo;
         *tab = *t;
         message.clear();
     }
@@ -435,24 +437,53 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     }
     // Word greys out Match case and the word options with wildcards (they always match case).
     let plain = !extra.wildcards;
-    ui.horizontal_wrapped(|ui| {
-        ui.add_enabled_ui(plain, |ui| ui.checkbox(match_case, tl!("Match case")));
-        ui.add_enabled_ui(plain, |ui| ui.checkbox(whole_word, tl!("Whole words")));
-        ui.checkbox(&mut extra.wildcards, tl!("Use wildcards"));
-    });
+    // NexusOffice: two columns, which the search options below share.
+    let columns = crate::widgets::CheckColumns::new(
+        ui,
+        &[tl!("Match case"), tl!("Match diacritics"), tl!("Match prefix"), tl!("Ignore punctuation characters")],
+    );
+    columns.row(
+        ui,
+        |ui| {
+            ui.add_enabled_ui(plain, |ui| ui.checkbox(match_case, tl!("Match case")));
+        },
+        |ui| {
+            ui.add_enabled_ui(plain, |ui| ui.checkbox(whole_word, tl!("Whole words")));
+        },
+    );
+    // Off, text without diacritics also finds letters with them. Wildcards and regular expressions
+    // always match them. Find and Replace each keep their own choice.
+    let marks = if replace_mode { &mut extra.replace_match_diacritics } else { &mut extra.match_diacritics };
+    columns.row(
+        ui,
+        |ui| refind |= ui.add_enabled_ui(plain && !*regex, |ui| ui.checkbox(marks, tl!("Match diacritics"))).inner.changed(),
+        |ui| {
+            ui.checkbox(&mut extra.wildcards, tl!("Use wildcards"));
+        },
+    );
     let arrow = if extra.more { "▾" } else { "▸" };
     if ui.selectable_label(extra.more, format!("{arrow} {}", tl!("Search Options"))).clicked() {
         extra.more = !extra.more;
     }
     if extra.more {
-        ui.horizontal(|ui| {
-            ui.add_enabled_ui(plain, |ui| ui.checkbox(&mut extra.prefix, tl!("Match prefix")));
-            ui.add_enabled_ui(plain, |ui| ui.checkbox(&mut extra.suffix, tl!("Match suffix")));
-        });
-        ui.horizontal(|ui| {
-            ui.add_enabled_ui(plain, |ui| ui.checkbox(&mut extra.ignore_punct, tl!("Ignore punctuation characters")));
-            ui.add_enabled_ui(plain, |ui| ui.checkbox(&mut extra.ignore_space, tl!("Ignore white-space characters")));
-        });
+        columns.row(
+            ui,
+            |ui| {
+                ui.add_enabled_ui(plain, |ui| ui.checkbox(&mut extra.prefix, tl!("Match prefix")));
+            },
+            |ui| {
+                ui.add_enabled_ui(plain, |ui| ui.checkbox(&mut extra.suffix, tl!("Match suffix")));
+            },
+        );
+        columns.row(
+            ui,
+            |ui| {
+                ui.add_enabled_ui(plain, |ui| ui.checkbox(&mut extra.ignore_punct, tl!("Ignore punctuation characters")));
+            },
+            |ui| {
+                ui.add_enabled_ui(plain, |ui| ui.checkbox(&mut extra.ignore_space, tl!("Ignore white-space characters")));
+            },
+        );
         ui.horizontal(|ui| {
             ui.checkbox(regex, tl!("Regular expressions"));
             if let Some(code) = special_menu(ui, extra) {
@@ -471,7 +502,19 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         "matchSuffix": extra.suffix,
         "ignorePunct": extra.ignore_punct,
         "ignoreSpace": extra.ignore_space,
+        "matchDiacritics": if replace_mode { extra.replace_match_diacritics } else { extra.match_diacritics },
+        "forReplace": replace_mode,
     });
+    // The matches on screen are the other tab's, or the other choice's: look again, so that they
+    // are the ones Find Next goes through and Replace All changes.
+    if refind && !query.is_empty() && (app.session.find.highlight || !app.session.find.results.is_empty()) {
+        let mut v = opts.clone();
+        v["in"] = json!("story");
+        match app.run("edit.advancedFind", v) {
+            Ok(r) => *message = crate::i18n::fmt(tl!("{count} matches"), &[("count", &r["count"].to_string())]),
+            Err(e) => *message = crate::i18n::shown_error(&e),
+        }
+    }
     if !replace_mode {
         ui.horizontal(|ui| {
             let lit = app.session.find.highlight;
@@ -1056,7 +1099,7 @@ fn modify_style_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
             });
         });
     });
-    ui.horizontal(|ui| {
+    crate::widgets::check_row(ui, |ui| {
         ui.checkbox(bold, tl!("Bold"));
         ui.checkbox(italic, tl!("Italic"));
     });

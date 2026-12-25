@@ -1,7 +1,20 @@
 #[cfg(test)]
 use super::TALL_GROUPS;
-use super::buttons::{BIG_ICON_Y, BIG_LABEL_Y, CONTENT_H, DROPDOWN, LABEL_H, bg, content_h, label_line};
+use super::buttons::{CONTENT_H, DROPDOWN, LABEL_H, bg, big_layout, content_h, label_line};
 use super::{Align2, Color32, Rect, Response, Sense, Stroke, Tokens, Ui, WordApp, icons, pos2, regular, vec2};
+
+/// The space before a group's divider, and after it.
+const GROUP_GAP: (f32, f32) = (5.0, 6.0);
+
+/// The width a group folded into one button takes in the ribbon, its divider included.
+pub(crate) fn collapsed_width(ui: &Ui, title: &str) -> f32 {
+    collapsed_button_width(ui, title) + GROUP_GAP.0 + GROUP_GAP.1
+}
+
+fn collapsed_button_width(ui: &Ui, title: &str) -> f32 {
+    let text_w = ui.ctx().fonts_mut(|f| f.layout_no_wrap(title.to_string(), regular(11.5), Color32::PLACEHOLDER).size().x);
+    (text_w + DROPDOWN + 14.0).max(48.0)
+}
 
 /// A ribbon group: content, a centred label below and a divider on the right.
 pub fn group(ui: &mut Ui, title: &str, launcher: Option<&str>, app: &mut WordApp, add: impl FnOnce(&mut Ui, &mut WordApp)) {
@@ -13,7 +26,7 @@ pub fn group(ui: &mut Ui, title: &str, launcher: Option<&str>, app: &mut WordApp
 pub fn group_titled(ui: &mut Ui, id_title: &str, title: &str, launcher: Option<&str>, app: &mut WordApp, add: impl FnOnce(&mut Ui, &mut WordApp)) {
     // NexusOffice WPS layout: a group may be left for the "…" menu (or be drawn only there), and
     // its dialog launcher moves to the group's right-click menu.
-    let Some(slot) = crate::nexus_wps::group_begin(ui) else { return };
+    let Some(slot) = crate::nexus_wps::group_begin(ui, title) else { return };
     let (launcher, launcher_menu) = if slot.is_wps() { (None, launcher) } else { (launcher, None) };
     let group_menu = launcher_menu.map(|cmd| (crate::nexus_wps::group_menu_area(ui, id_title), cmd));
     let t = Tokens::get(ui.ctx());
@@ -25,8 +38,12 @@ pub fn group_titled(ui: &mut Ui, id_title: &str, title: &str, launcher: Option<&
     let start_cursor = ui.cursor();
     let start = start_cursor.min;
     // #662: the window may be too narrow for the tab; the plan says how this group fits.
-    let position = crate::ribbon_fit::position(ui.ctx());
-    let level = crate::ribbon_fit::level(ui.ctx(), id_title);
+    let (position, level) = match slot.folded() {
+        // NexusOffice: the strip plans its own groups.
+        Some((n, true)) => (n, crate::ribbon_fit::COLLAPSED),
+        Some((n, false)) => (n, crate::ribbon_fit::FULL),
+        None => (crate::ribbon_fit::position(ui.ctx()), crate::ribbon_fit::level(ui.ctx(), id_title)),
+    };
     if level == crate::ribbon_fit::COLLAPSED {
         collapsed_group(ui, id_title, position, title, launcher, app, add);
     } else {
@@ -78,10 +95,10 @@ pub fn group_titled(ui: &mut Ui, id_title: &str, title: &str, launcher: Option<&
             launcher_button(ui, Rect::from_center_size(pos2(col.center().x, col.max.y - 7.0), vec2(11.0, 11.0)), id_title, title, cmd, app);
         }
     }
-    ui.add_space(5.0);
+    ui.add_space(GROUP_GAP.0);
     let x = if rtl { ui.cursor().max.x } else { ui.cursor().min.x };
     ui.painter().line_segment([pos2(x, start.y + 4.0), pos2(x, start.y + h + LABEL_H - 4.0)], Stroke::new(1.0, t.border));
-    ui.add_space(6.0);
+    ui.add_space(GROUP_GAP.1);
     let width = group_width(rtl, start_cursor, ui.cursor());
     if let Some((area, cmd)) = group_menu {
         let r = if rtl {
@@ -172,20 +189,24 @@ fn collapsed_group(
     add: impl FnOnce(&mut Ui, &mut WordApp),
 ) {
     let t = Tokens::get(ui.ctx());
-    let text_w = ui.ctx().fonts_mut(|f| f.layout_no_wrap(title.to_string(), regular(11.5), t.text).size().x);
-    let (r, resp) = ui.allocate_exact_size(vec2((text_w + DROPDOWN + 14.0).max(48.0), CONTENT_H + LABEL_H), Sense::click());
+    // As tall as the ribbon being drawn (the NexusOffice strip is shorter), laid out as its large
+    // buttons are.
+    let strip = crate::nexus_wps::compact(ui);
+    let h = content_h(ui);
+    let look = big_layout(ui);
+    let (r, resp) = ui.allocate_exact_size(vec2(collapsed_button_width(ui, title), h + LABEL_H), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
     let open_id = collapsed_open_id(ui, id_title, position);
     let was_open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
     bg(ui, r, &resp, was_open, &t);
     icons::paint(
         ui.painter(),
-        Rect::from_center_size(pos2(r.center().x, r.min.y + BIG_ICON_Y), vec2(32.0, 32.0)),
+        Rect::from_center_size(pos2(r.center().x, r.min.y + look.icon_y), vec2(look.icon, look.icon)),
         group_icon(id_title),
         t.icon,
         t.accent,
     );
-    label_line(ui, r.center().x, r.min.y + BIG_LABEL_Y, title, regular(11.5), t.text, true);
+    label_line(ui, r.center().x, r.min.y + look.label_y, title, regular(11.5), t.text, true);
     let resp = resp.on_hover_text(title);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
     let mut open = was_open;
@@ -210,12 +231,14 @@ fn collapsed_group(
         crate::rtl::menu(&resp).open_bool(&mut shown).close_behavior(egui::PopupCloseBehavior::IgnoreClicks).show(|ui| {
             crate::rtl::vertical(ui, |ui| {
                 crate::rtl::horizontal_top(ui, |ui| {
-                    ui.set_min_height(CONTENT_H);
+                    ui.set_min_height(h);
                     ui.spacing_mut().item_spacing = vec2(1.0, 1.0);
                     add(ui, app);
                 });
-                let (row, _) = ui.allocate_exact_size(vec2(ui.min_rect().width(), LABEL_H), Sense::hover());
-                title_row(ui, row, id_title, title, launcher, app);
+                if !strip {
+                    let (row, _) = ui.allocate_exact_size(vec2(ui.min_rect().width(), LABEL_H), Sense::hover());
+                    title_row(ui, row, id_title, title, launcher, app);
+                }
             });
         });
         if !shown && child_open && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -236,6 +259,67 @@ fn group_icon(title: &str) -> &'static str {
         "Voice" => "dictate",
         "Tables" => "table",
         "Links" => "link",
+        // NexusOffice: the strip folds any group, and beside its "…" a button needs its own icon.
+        // Where a group has one main command, that command's.
+        "Accessibility" => "accessibility",
+        "Adjust" => "colors",
+        "Alignment" => "cellAlign",
+        "Arrange" => "position",
+        "Bibliography" | "Citations" | "Citations & Bibliography" => "citation",
+        "Borders" => "borders",
+        "Captions" => "caption",
+        "Cell Size" | "Size" => "autofit",
+        "Changes" | "Finish" => "finish",
+        "Chart Layouts" | "Layouts" => "chartTitle",
+        "Comments" => "comment",
+        "Compare" => "compare",
+        "Controls" => "ccCheckBox",
+        "Convert" => "inkToShape",
+        "Create" => "envelope",
+        "Dark Mode" => "darkMode",
+        "Data" => "chartData",
+        "Document Formatting" | "Themes" => "themes",
+        "Drawing Tools" | "Draw" => "pen",
+        "Drawing Canvas" => "canvas",
+        "Editor" => "editor",
+        "Footnotes" => "footnote",
+        "Header & Footer" => "header",
+        "Illustrations" => "picture",
+        "Immersive" => "focus",
+        "Index" => "markEntry",
+        "Ink" => "hideInk",
+        "Insert" => "shapes",
+        "Language" => "language",
+        "Macros" => "macros",
+        "Merge" => "merge",
+        "Outline Tools" => "outline",
+        "Page Background" => "watermark",
+        "Page Movement" => "vertical",
+        "Page Setup" => "margins",
+        "Pages" => "coverPage",
+        "Paragraph Tools" => "pilcrow",
+        "Picture Styles" | "Shape Styles" | "Diagram Styles" => "shapeEffects",
+        "Preview Results" => "preview",
+        "Proofing" => "spelling",
+        "Protect" => "protect",
+        "Replay" => "replay",
+        "Research" => "researcher",
+        "Rows & Columns" => "insertBelow",
+        "Show" => "ruler",
+        "Speech" => "readAloud",
+        "Start Mail Merge" => "mailMerge",
+        "Symbols" => "symbol",
+        "Table" | "Table Styles" | "Table Style Options" => "table",
+        "Table of Authorities" => "tableOfAuthorities",
+        "Table of Contents" => "toc",
+        "Templates" | "Document" => "documentTemplate",
+        "Text" => "textBox",
+        "Tracking" => "trackChanges",
+        "Type" => "changeChartType",
+        "Views" => "printLayout",
+        "Window" => "newWindow",
+        "Write & Insert Fields" => "mergeField",
+        "Zoom" => "zoom",
         _ => "more",
     }
 }

@@ -2535,3 +2535,209 @@ fn font_dialog_opens_at_its_final_size() {
     }
     assert!(widths[2..].windows(2).all(|w| w[0] == w[1]), "the dialog keeps growing: {widths:?}");
 }
+
+/// QC 2026-12-24: the Font dialog's sample was drawn a point to a pixel, so 13 pt looked like 8.
+/// It is drawn as the page shows the size at 100%, within what reads in the box (12 to 28 pt),
+/// and the box holds the tallest sample whole: stacked Vietnamese marks and descenders.
+#[test]
+fn the_font_sample_reads_at_its_size_and_is_not_cut() {
+    use super::font::{SAMPLE_HEIGHT, SAMPLE_WIDTH, sample_size};
+    let on_page = |pt: f32| pt * crate::canvas::PX_PER_PT;
+    for (typed, shown) in [("13", 13.0), ("13,5", 13.5), ("8", 12.0), ("12", 12.0), ("28", 28.0), ("72", 28.0), ("", 12.0), ("NaN", 12.0)] {
+        assert!((sample_size(typed) - on_page(shown)).abs() < 0.01, "{typed:?}: {} for {shown} pt", sample_size(typed));
+    }
+    // The widest, tallest sample: a Vietnamese interface's, with its marked letters (the
+    // English one where the catalogs aren't built in), bold, at the largest size.
+    let vietnamese = crate::i18n::Lang::from_code("vi").filter(|_| crate::i18n::catalogs_embedded()).map(|vi| crate::i18n::tr(vi, "AaBbYyZz"));
+    assert!(vietnamese.is_none_or(|sample| sample.chars().any(|c| c.is_alphabetic() && !c.is_ascii())), "{vietnamese:?} shows Vietnamese letters");
+    let text = vietnamese.unwrap_or("AaBbYyZz");
+    let white = wordcraft_doc::Rgb(255, 255, 255);
+    let props = wordcraft_doc::props::CharProps { size: Some(sample_size("72")), bold: Some(true), ..Default::default() };
+    let image = crate::previews::font_sample(text, &props, None, (SAMPLE_WIDTH, SAMPLE_HEIGHT, 1.0), white, false).expect("a sample");
+    let [w, h] = image.size;
+    let inked = |x: usize, y: usize| image.pixels[y * w + x] != egui::Color32::WHITE;
+    let rows: Vec<usize> = (0..h).filter(|y| (0..w).any(|x| inked(x, *y))).collect();
+    let columns: Vec<usize> = (0..w).filter(|x| (0..h).any(|y| inked(*x, y))).collect();
+    let (top, bottom) = (rows.first().copied().expect("ink"), rows.last().copied().expect("ink"));
+    // Whole, top and bottom: the marks, the descenders, and no second line (two don't fit).
+    assert!(top > 0 && bottom + 1 < h, "rows {top}..={bottom} of {h}");
+    let (left, right) = (columns.first().copied().expect("ink"), columns.last().copied().expect("ink"));
+    assert!(left > 0 && right + 1 < w, "the text is inside the box: columns {left}..={right} of {w}");
+    // In the middle rows, as close as whole pixels allow.
+    assert!(top.abs_diff(h - 1 - bottom) <= 2, "rows {top}..={bottom} of {h}");
+    // A sample that fits is in the middle of the box, and is drawn at its size: never smaller
+    // for a larger size, and clearly taller a few sizes up (how many pixels is the font's affair).
+    let ink = |size: f32, ppp: f32| {
+        let props = wordcraft_doc::props::CharProps { size: Some(size), ..Default::default() };
+        let image = crate::previews::font_sample("Aa", &props, None, (SAMPLE_WIDTH, SAMPLE_HEIGHT, ppp), white, false).expect("a sample");
+        let [w, h] = image.size;
+        let inked = |x: usize, y: usize| image.pixels[y * w + x] != egui::Color32::WHITE;
+        let rows = (0..h).filter(|y| (0..w).any(|x| inked(x, *y))).count();
+        let columns: Vec<usize> = (0..w).filter(|x| (0..h).any(|y| inked(*x, y))).collect();
+        (rows, columns.first().copied().expect("ink"), w - 1 - columns.last().copied().expect("ink"))
+    };
+    let (_, before, after) = ink(sample_size("12"), 1.0);
+    assert!(
+        before.abs_diff(after) <= 4 && before > SAMPLE_WIDTH as usize / 4,
+        "a short sample is in the middle: {before} px before it, {after} after"
+    );
+    let height = |size: &str| ink(sample_size(size), 1.0).0;
+    assert!(height("12") <= height("13") && height("13") <= height("14"), "{} {} {}", height("12"), height("13"), height("14"));
+    assert!(height("12") < height("20") && height("20") < height("28"), "{} {} {}", height("12"), height("20"), height("28"));
+    // And as large as the page shows that size at 100%, where a point is 96/72 of a pixel: the
+    // same text drawn at 21 pt on a surface of that many pixels to the point.
+    let (in_dialog, at_page_scale) = (height("21"), ink(21.0, crate::canvas::PX_PER_PT).0);
+    assert!(in_dialog.abs_diff(at_page_scale) <= 2, "21 pt is {in_dialog} px tall in the dialog and {at_page_scale} on the page");
+}
+
+/// The sample's page ends where the Font dialog's fields end, not at its own fixed width with a
+/// gap beside it; and it never makes the dialog wider than its fields do.
+#[test]
+fn the_font_sample_page_spans_its_section() {
+    use super::font::sample_frame;
+    let taken = egui::Rect::from_min_size(egui::pos2(20.0, 400.0), egui::vec2(304.0, 66.0));
+    let section = egui::Rect::from_min_max(egui::pos2(20.0, 380.0), egui::pos2(430.0, 480.0));
+    let frame = sample_frame(taken, section);
+    assert!(frame.left() == taken.left() && frame.right() == section.right() && frame.y_range() == taken.y_range(), "{frame:?}");
+    // A section narrower than the sample, or one with no edge yet (the frame that measures the
+    // dialog), leaves the page as it is.
+    for edge in [200.0, f32::INFINITY, 5000.0] {
+        let open = egui::Rect::from_min_max(section.min, egui::pos2(edge, section.bottom()));
+        assert_eq!(sample_frame(taken, open), taken, "{edge}");
+    }
+}
+
+/// Find and Replace's "Match diacritics": off on the Find tab, on on the Replace tab, each kept on
+/// its own; and the matches shown are the ones the tab's own search has.
+#[test]
+fn find_and_replace_match_diacritics_each_their_own_way() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let mut app = app_with("ban bàn bán bạn");
+    app.session.find.query = "ban".into();
+    app.session.find.replace = "x".into();
+    app.dialog = Dialog::open("find", &mut app);
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        app,
+    );
+    type H = egui_kittest::Harness<'static, WordApp>;
+    let press = |h: &mut H, label: &str| {
+        // The dialog's own control: drawn last, over the ribbon's of the same name.
+        h.get_all_by_label(label).last().expect(label).click();
+        h.run_steps(4);
+    };
+    let body = |h: &H| h.state().session.doc.plain_text(wordcraft_doc::StoryRef::Body);
+    let found = |h: &H| h.state().session.find.results.len();
+    let on = |h: &H| h.get_by_label("Match diacritics").accesskit_node().toggled() == Some(egui::accesskit::Toggled::True);
+    h.run_steps(4);
+    assert!(!on(&h), "Find ignores them at first");
+    press(&mut h, "Find Next");
+    assert_eq!(found(&h), 4);
+    press(&mut h, "Replace");
+    assert!(on(&h), "Replace compares them at first");
+    assert_eq!(found(&h), 1, "the matches shown are Replace's");
+    press(&mut h, "Replace All");
+    assert_eq!(body(&h), "x bàn bán bạn");
+    h.state_mut().run("edit.undo", json!({})).unwrap();
+    press(&mut h, "Match diacritics");
+    press(&mut h, "Replace All");
+    assert_eq!(body(&h), "x x x x", "every spelling when it is off");
+    assert!(h.query_all_by_label_contains("We made 4 replacements").next().is_some(), "the dialog says how many");
+    h.state_mut().run("edit.undo", json!({})).unwrap();
+    assert_eq!(body(&h), "ban bàn bán bạn", "one undo step");
+    // Each tab keeps its own: Find on, Replace off.
+    press(&mut h, "Find");
+    assert!(!on(&h));
+    press(&mut h, "Match diacritics");
+    press(&mut h, "Find Next");
+    assert_eq!(found(&h), 1);
+    press(&mut h, "Replace");
+    assert!(!on(&h), "Replace's choice is still its own");
+    assert_eq!(found(&h), 4);
+}
+
+/// The options of Find and Replace each stand on one line, in Vietnamese too, where the first
+/// row's names leave no room for a fourth.
+#[test]
+fn find_options_do_not_break_over_lines() {
+    use egui_kittest::kittest::Queryable;
+    let Some(vi) = crate::i18n::Lang::from_code("vi").filter(|_| crate::i18n::catalogs_embedded()) else { return };
+    let mut app = app_with("ban");
+    app.ui.language = "vi".into();
+    app.dialog = Dialog::open("replace", &mut app);
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        app,
+    );
+    h.run_steps(6);
+    let box_of = |name: &str| h.get_by_role_and_label(egui::accesskit::Role::CheckBox, crate::i18n::tr(vi, name)).rect();
+    let line = box_of("Match case").height();
+    for name in ["Whole words", "Use wildcards", "Match diacritics"] {
+        assert!(box_of(name).height() <= line + 1.0, "{name}: {:?}, a line is {line}", box_of(name));
+    }
+}
+
+/// Check boxes side by side in a dialog are 16 pt or more apart: closer, one's name runs into the
+/// next one's box. In Find and Replace they also stand in two columns that all its rows share.
+#[test]
+fn check_boxes_side_by_side_keep_apart() {
+    use egui_kittest::kittest::Queryable;
+    for lang in ["vi", "en"] {
+        if lang == "vi" && !crate::i18n::catalogs_embedded() {
+            continue;
+        }
+        for (name, pairs) in [("replace", 4), ("modifyStyle", 1), ("markEntry", 1), ("defineList", 1)] {
+            let mut app = app_with("ban");
+            app.ui.language = lang.into();
+            app.dialog = match name {
+                "modifyStyle" => Dialog::modify_style(&app, "Normal"),
+                _ => Dialog::open(name, &mut app),
+            };
+            assert!(app.dialog.is_some(), "{name} opens");
+            if let Some(Dialog::Find { extra, .. }) = &mut app.dialog {
+                extra.more = true;
+            }
+            let mut h = egui_kittest::Harness::builder()
+                .with_size(egui::vec2(1440.0, 900.0))
+                // Define New Multilevel List has fields without names; not what is looked at here.
+                .with_accessibility_check(name != "defineList")
+                .build_ui_state(
+                    |ui, app: &mut WordApp| {
+                        let ctx = ui.ctx().clone();
+                        app.logic(&ctx);
+                        app.ui(ui);
+                    },
+                    app,
+                );
+            h.run_steps(8);
+            let boxes: Vec<egui::Rect> = h.query_all_by_role(egui::accesskit::Role::CheckBox).map(|n| n.rect()).collect();
+            let mut side_by_side = Vec::new();
+            for a in &boxes {
+                let next = boxes
+                    .iter()
+                    .filter(|b| (b.center().y - a.center().y).abs() < 2.0 && b.min.x > a.min.x)
+                    .min_by(|x, y| x.min.x.total_cmp(&y.min.x));
+                if let Some(b) = next {
+                    side_by_side.push((*a, *b));
+                }
+            }
+            let at = format!("{name} in {lang}: {boxes:?}");
+            assert_eq!(side_by_side.len(), pairs, "{at}");
+            for (a, b) in &side_by_side {
+                assert!(b.min.x - a.max.x >= 16.0 - 0.1, "{} pt apart, {at}", b.min.x - a.max.x);
+            }
+            if name == "replace" {
+                let (a, b) = side_by_side[0];
+                assert!(side_by_side.iter().all(|(x, y)| (x.min.x - a.min.x).abs() < 0.6 && (y.min.x - b.min.x).abs() < 0.6), "two columns: {at}");
+            }
+        }
+    }
+}

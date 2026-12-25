@@ -11,7 +11,32 @@ pub(super) fn sample_paper(app: &WordApp) -> wordcraft_doc::Rgb {
     app.session.doc.settings.page_color.unwrap_or(wordcraft_doc::Rgb(255, 255, 255))
 }
 
-const SAMPLE_WIDTH: f32 = 300.0;
+pub(super) const SAMPLE_WIDTH: f32 = 300.0;
+/// Tall enough for the largest sample with its stacked Vietnamese marks and its descenders.
+pub(super) const SAMPLE_HEIGHT: f32 = 64.0;
+/// The sizes the sample is drawn at, in points: smaller doesn't read in the box, larger
+/// doesn't fit it.
+const SAMPLE_POINTS: std::ops::RangeInclusive<f32> = 12.0..=28.0;
+
+/// The sample's size on screen: the Size box's points (written with either decimal separator)
+/// within [`SAMPLE_POINTS`], as large as the page shows them at 100%. Drawn a point to a pixel,
+/// 13 pt looked like 10 beside the page (QC 2026-12-24).
+pub(super) fn sample_size(size: &str) -> f32 {
+    preview_size(&size.replace(',', ".")).clamp(*SAMPLE_POINTS.start(), *SAMPLE_POINTS.end()) * crate::canvas::PX_PER_PT
+}
+
+/// The sample's page: from the space the sample takes (`taken`, of the fixed width) to the right
+/// edge of its section (`section`), so it ends where the fields above it end and the sample
+/// sits in its middle. While the dialog is still being measured the section has no edge yet,
+/// and the page is the space taken.
+pub(super) fn sample_frame(taken: egui::Rect, section: egui::Rect) -> egui::Rect {
+    let right = section.right();
+    if right.is_finite() && right > taken.right() && right - taken.left() <= 3.0 * taken.width() {
+        egui::Rect::from_min_max(taken.min, egui::pos2(right, taken.bottom()))
+    } else {
+        taken
+    }
+}
 
 /// The sample's character properties: the dialog's fields as the document reads them.
 #[allow(clippy::too_many_arguments)]
@@ -40,7 +65,7 @@ pub(super) fn font_sample_props(
     };
     CharProps {
         font: Some(app.previews.font_stored(font)),
-        size: Some(preview_size(size).min(40.0)),
+        size: Some(sample_size(size)),
         bold: Some(bold),
         italic: Some(italic),
         underline: Some(line),
@@ -77,7 +102,7 @@ pub(super) fn font_sample_box(
         None
     };
     // A fixed width: sizing it from the dialog's width would grow the dialog frame by frame.
-    let (w, h) = (SAMPLE_WIDTH, 56.0);
+    let (w, h) = (SAMPLE_WIDTH, SAMPLE_HEIGHT);
     let ppp = ui.ctx().pixels_per_point();
     let text = tl!("AaBbYyZz");
     let key = format!("fontsample:{text}:{props:?}:{mark:?}:{paper:?}:{display_paper:?}:{dark}:{w}:{ppp}");
@@ -85,11 +110,14 @@ pub(super) fn font_sample_box(
     let (r, _) = ui.allocate_exact_size(vec2(w + 4.0, h + 2.0), egui::Sense::hover());
     let t = crate::theme::Tokens::get(ui.ctx());
     let page = crate::theme::c32(display_paper);
-    ui.painter().rect(r, 6.0, page, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
+    let frame = sample_frame(r, ui.max_rect());
+    ui.painter().rect_filled(frame, 6.0, page);
     if let Some(tex) = tex {
         let full = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-        ui.painter().image(tex.id(), egui::Rect::from_min_size(r.min, tex.size_vec2() / ppp), full, egui::Color32::WHITE);
+        ui.painter().image(tex.id(), egui::Rect::from_center_size(frame.center(), tex.size_vec2() / ppp), full, egui::Color32::WHITE);
     }
+    // The border last: the sample's picture is as tall as the page and would cover it.
+    ui.painter().rect_stroke(frame, 6.0, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
     if hidden {
         ui.label(egui::RichText::new(tl!("Hidden text is not shown unless you display it.")).small().weak());
     }

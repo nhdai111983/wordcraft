@@ -481,8 +481,49 @@ fn center_rows_on_ink(img: &egui::ColorImage, rows: usize) -> egui::ColorImage {
     egui::ColorImage::new([w, rows], pixels)
 }
 
+/// How many pixel columns of `img` have something drawn in them, first to last (those that
+/// differ from the top-left background pixel).
+fn ink_width(img: &egui::ColorImage) -> usize {
+    let [w, _] = img.size;
+    let background = img.pixels.first().copied().unwrap_or_default();
+    let inked = |x: usize| img.pixels.iter().skip(x).step_by(w.max(1)).any(|p| *p != background);
+    match ((0..w).find(|x| inked(*x)), (0..w).rev().find(|x| inked(*x))) {
+        (Some(first), Some(last)) => last - first + 1,
+        _ => 0,
+    }
+}
+
+/// What is drawn in `img`, moved to the middle rows of a picture `rows` tall on the same
+/// background (the top-left pixel's). Ink taller than that keeps its middle rows.
+fn ink_in_the_middle_rows(img: &egui::ColorImage, rows: usize) -> egui::ColorImage {
+    let [w, h] = img.size;
+    let background = img.pixels.first().copied().unwrap_or_default();
+    let row = |y: usize| img.pixels.get(y.saturating_mul(w)..y.saturating_add(1).saturating_mul(w)).unwrap_or_default();
+    let inked = |y: usize| row(y).iter().any(|p| *p != background);
+    let (Some(top), Some(bottom)) = ((0..h).find(|y| inked(*y)), (0..h).rev().find(|y| inked(*y))) else {
+        return egui::ColorImage::new([w, rows], vec![background; w.saturating_mul(rows)]);
+    };
+    let ink = bottom - top + 1;
+    // The rows above the ink in the picture, or the ink's rows left out above it.
+    let (above, skipped) = if ink <= rows { ((rows - ink) / 2, 0) } else { (0, (ink - rows) / 2) };
+    let mut pixels = Vec::with_capacity(w.saturating_mul(rows));
+    for y in 0..rows {
+        match y.checked_sub(above).map(|i| top + skipped + i).filter(|from| *from <= bottom) {
+            Some(from) => pixels.extend_from_slice(row(from)),
+            None => pixels.extend(std::iter::repeat_n(background, w)),
+        }
+    }
+    egui::ColorImage::new([w, rows], pixels)
+}
+
+/// Room kept clear on each side of the Font dialog's sample, in points.
+const FONT_SAMPLE_SIDE: f32 = 6.0;
+
 /// The Font dialog's sample: `text` with `props`, then `mark` (a "2" raised or
-/// lowered) when `vert` is set, drawn as the document draws text on `paper`.
+/// lowered) when `vert` is set, drawn as the document draws text on `paper`. It is one line in
+/// the middle of the `w`×`h` box: a sample wider than the box at its size (a wide face, spaced
+/// letters, the longer Vietnamese sample in bold) is drawn smaller instead of wrapping to a
+/// second line the box would cut.
 pub fn font_sample(
     text: &str,
     props: &CharProps,
@@ -491,20 +532,38 @@ pub fn font_sample(
     paper: wordcraft_doc::Rgb,
     dark: bool,
 ) -> Option<egui::ColorImage> {
-    let mut p = Paragraph::with_text(text, props.clone());
-    if let Some(v) = mark {
-        let tail = CharProps { vert_align: Some(v), ..props.clone() };
-        p.text.push('2');
-        p.runs.push(wordcraft_doc::Run { len: 1, props: tail });
-    }
-    p.props.space_before = Some(0.0);
-    p.props.space_after = Some(0.0);
-    p.props.line_spacing = Some(wordcraft_doc::props::LineSpacing::Multiple(1.0));
-    snippet_blocks(
-        &Document::new(),
-        vec![Block::Para(p)],
-        SnippetOptions { width: w, height: h, pixels_per_point: ppp, margin: 2.0, paper: Some(paper), dark },
-    )
+    const MARGIN: f32 = 2.0;
+    let draw = |props: &CharProps, w: f32, h: f32, ppp: f32| {
+        let mut p = Paragraph::with_text(text, props.clone());
+        if let Some(v) = mark {
+            let tail = CharProps { vert_align: Some(v), ..props.clone() };
+            p.text.push('2');
+            p.runs.push(wordcraft_doc::Run { len: 1, props: tail });
+        }
+        p.props.space_before = Some(0.0);
+        p.props.space_after = Some(0.0);
+        p.props.line_spacing = Some(wordcraft_doc::props::LineSpacing::Multiple(1.0));
+        p.props.align = Some(wordcraft_doc::props::Align::Center);
+        snippet_blocks(
+            &Document::new(),
+            vec![Block::Para(p)],
+            SnippetOptions { width: w, height: h, pixels_per_point: ppp, margin: MARGIN, paper: Some(paper), dark },
+        )
+    };
+    // Measured on a strip four boxes wide, a pixel to a point, where it doesn't wrap.
+    let wide = draw(props, 4.0 * w, 2.0 * h, 1.0).map_or(0.0, |strip| ink_width(&strip) as f32);
+    let room = (w - 2.0 * FONT_SAMPLE_SIDE).max(1.0);
+    let fitted;
+    let props = if wide > room {
+        let scale = room / wide;
+        fitted = CharProps { size: props.size.map(|s| s * scale), spacing: props.spacing.map(|s| s * scale), ..props.clone() };
+        &fitted
+    } else {
+        props
+    };
+    // Drawn taller than the box, then set in its middle rows at any size.
+    let img = draw(props, w, 2.0 * h, ppp)?;
+    Some(ink_in_the_middle_rows(&img, ((h + MARGIN) * ppp).round() as usize))
 }
 
 /// Lay out `para` (with `base`'s styles) in a `w`×`h` pt box and rasterise it.
@@ -635,6 +694,38 @@ pub fn style_preview(app: &mut WordApp, ui: &mut Ui, id: &str, ty: &str, size: e
 const STYLE_TILES: usize = 6;
 const STYLE_TILES_COMPACT: usize = 3;
 
+/// Width of a gallery tile, points, and the widest one a long style name gets in the WPS strip.
+const STYLE_TILE: f32 = 74.0;
+const STYLE_TILE_MAX: f32 = 120.0;
+/// Room for tiles in the WPS strip: five, one of them wide. A sixth would push Find and Replace
+/// off the strip of a 1600-point window.
+const STRIP_GALLERY_W: f32 = 404.0;
+
+/// The width of the tile of a style whose name is `name_w` points wide.
+fn style_tile_width(name_w: f32) -> f32 {
+    (name_w.ceil() + 8.0).clamp(STYLE_TILE, STYLE_TILE_MAX)
+}
+
+/// How many tiles of `widths` (2 points apart), from `start` on, fit in `room`: at least one.
+fn tiles_from(widths: &[f32], start: usize, room: f32) -> usize {
+    let mut x = 0.0;
+    let fit = widths.iter().skip(start).take_while(|w| {
+        x += *w + 2.0;
+        x <= room + 0.5
+    });
+    fit.count().max(1)
+}
+
+/// The first tile of the page that ends just before tile `end`.
+fn tiles_start(widths: &[f32], end: usize, room: f32) -> usize {
+    let mut x = 0.0;
+    let fit = widths.iter().take(end).rev().take_while(|w| {
+        x += *w + 2.0;
+        x <= room + 0.5
+    });
+    end.saturating_sub(fit.count().max(1))
+}
+
 /// The Home tab's Styles gallery.
 pub fn style_gallery(app: &mut WordApp, ui: &mut Ui, state: &Value) {
     let t = Tokens::get(ui.ctx());
@@ -644,19 +735,42 @@ pub fn style_gallery(app: &mut WordApp, ui: &mut Ui, state: &Value) {
     let skey = app.previews.styles_key(&app.session.doc, rev);
     let ppp = ui.ctx().pixels_per_point();
     let start_id = app.window_id("gallery_start");
-    let start = ui.data(|d| d.get_temp::<usize>(start_id)).unwrap_or(0).min(styles.len().saturating_sub(1));
+    let mut start = ui.data(|d| d.get_temp::<usize>(start_id)).unwrap_or(0).min(styles.len().saturating_sub(1));
     // A compact ribbon group (#662, #1285) trims the gallery to fewer tiles before it folds.
     let visible = if crate::ribbon_fit::compact(ui.ctx()) { STYLE_TILES_COMPACT } else { STYLE_TILES };
     crate::ribbon_fit::add_saving(ui.ctx(), (STYLE_TILES - STYLE_TILES_COMPACT) as f32 * 76.0);
+    // NexusOffice, in the WPS strip: a tile is as wide as its style's name needs, within reason, and
+    // the gallery turns to the page with the caret's style when that changes.
+    let strip = crate::nexus_wps::compact(ui);
+    let widths: Vec<f32> = styles
+        .iter()
+        .map(|(_, name)| if strip { style_tile_width(ui.painter().layout_no_wrap(name.clone(), regular(10.5), t.text).size().x) } else { STYLE_TILE })
+        .collect();
+    let room = if strip { STRIP_GALLERY_W } else { visible as f32 * (STYLE_TILE + 2.0) };
+    if strip {
+        let seen_id = start_id.with("current");
+        if ui.data(|d| d.get_temp::<String>(seen_id)).as_ref() != Some(&current) {
+            ui.data_mut(|d| d.insert_temp(seen_id, current.clone()));
+            if let Some(at) = styles.iter().position(|(id, _)| *id == current)
+                && !(start..start + tiles_from(&widths, start, room)).contains(&at)
+            {
+                start = if at < tiles_from(&widths, 0, room) { 0 } else { tiles_start(&widths, at + 1, room) };
+                ui.data_mut(|d| d.insert_temp(start_id, start));
+            }
+        }
+    }
+    let shown = tiles_from(&widths, start, room);
     // A mirrored interface (#5566) starts the tiles at the right and puts the arrows at the left.
     let rtl = crate::rtl::flows(ui);
-    let (area, _) = ui.allocate_exact_size(vec2(visible as f32 * 76.0 + 18.0, crate::widgets::content_h(ui)), Sense::hover());
+    let (area, _) = ui.allocate_exact_size(vec2(room + 18.0, crate::widgets::content_h(ui)), Sense::hover());
     // NexusOffice: the WPS strip is shorter: a smaller sample over the name.
     let sample_h = if crate::nexus_wps::compact(ui) { 22.0 } else { 32.0 };
     ui.painter().rect(area.shrink(1.0), 4.0, t.input, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
-    for (k, (id, name)) in styles.iter().skip(start).take(visible).enumerate() {
-        let x = crate::rtl::lead_left(rtl, area, 3.0 + k as f32 * 76.0, 74.0);
-        let r = Rect::from_min_size(pos2(x, area.min.y + 3.0), vec2(74.0, area.height() - 6.0));
+    let mut lead = 3.0;
+    for ((id, name), w) in styles.iter().zip(&widths).skip(start).take(shown) {
+        let x = crate::rtl::lead_left(rtl, area, lead, *w);
+        lead += w + 2.0;
+        let r = Rect::from_min_size(pos2(x, area.min.y + 3.0), vec2(*w, area.height() - 6.0));
         let resp = ui.interact(r, ui.scope_id().with(("style_tile", id)), Sense::click());
         let active = *id == current;
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, name));
@@ -731,7 +845,7 @@ pub fn style_gallery(app: &mut WordApp, ui: &mut Ui, state: &Value) {
             if *delta == 0 {
                 let _ = app.run("view.stylesPane", json!({"value": true}));
             } else {
-                let n = if *delta < 0 { start.saturating_sub(visible) } else { (start + visible).min(styles.len().saturating_sub(1)) };
+                let n = if *delta < 0 { tiles_start(&widths, start, room) } else { (start + shown).min(styles.len().saturating_sub(1)) };
                 ui.data_mut(|d| d.insert_temp(start_id, n));
             }
         }

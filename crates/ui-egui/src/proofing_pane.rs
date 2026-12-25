@@ -312,6 +312,25 @@ mod tests {
         assert_eq!(h.state().session.sel, first, "Ignore Once never adds a word to the dictionary");
     }
 
+    /// QC 2026-12-24: with the check done, a Vietnamese pane's link to run it again was English.
+    #[test]
+    fn a_vietnamese_pane_checks_again_under_a_vietnamese_name() {
+        let Some(vi) = crate::i18n::Lang::from_code("vi").filter(|_| crate::i18n::catalogs_embedded()) else { return };
+        let mut a = app("The brwn fox.");
+        a.ui.language = "vi".into();
+        a.run("review.spelling", json!({})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(frame, a);
+        h.run_steps(6);
+        let first = h.state().session.sel.clone();
+        h.get_by_label(crate::i18n::tr(vi, "Ignore Once")).click();
+        h.run_steps(3);
+        assert!(form(h.state()).done());
+        assert!(h.query_by_label("Check Again").is_none(), "the link is not left in English");
+        h.get_by_label(crate::i18n::tr(vi, "Check Again")).click();
+        h.run_steps(3);
+        assert!(!form(h.state()).done() && h.state().session.sel == first, "and it starts the check over");
+    }
+
     #[test]
     fn spelling_review_dialog_ignore_all_and_add_to_dictionary_advance() {
         for (word, button) in [("zqproofingdialogignore", "Ignore All"), ("zqproofingdialogcustom", "Add to Dictionary")] {

@@ -26,6 +26,27 @@ pub(super) fn view(app: &mut WordApp, ui: &mut Ui) {
         big(ui, app, "sideToSide", "Side\nto Side", "view.sideToSide", json!({}), false);
     });
     group(ui, "Show", None, app, |ui, app| {
+        // NexusOffice WPS strip: two rows of two, in columns.
+        if crate::nexus_wps::compact(ui) {
+            let rows = [
+                [("Ruler", "view.ruler", v.ruler), ("Gridlines", "view.gridlines", v.gridlines)],
+                [("Navigation Pane", "view.navigationPane", v.nav_pane), ("Hide White Space", "view.hideWhiteSpace", v.hide_white_space)],
+            ];
+            crate::rtl::Table::new("view_show").columns(2).spacing(vec2(14.0, 2.0)).show(ui, |t| {
+                for row in rows {
+                    t.row(|r| {
+                        for (label, cmd, mut on) in row {
+                            r.cell(|ui| {
+                                if ui.checkbox(&mut on, tl!(label)).changed() {
+                                    let _ = app.run(cmd, json!({"value": on}));
+                                }
+                            });
+                        }
+                    });
+                }
+            });
+            return;
+        }
         // Three rows fill the group's height; a fourth check box would run into its label.
         stack(ui, |ui| {
             let mut r = v.ruler;
@@ -197,7 +218,7 @@ pub(super) fn outlining(app: &mut WordApp, ui: &mut Ui) {
                 }
             });
             ui.add_space(3.0);
-            crate::widgets::row(ui, |ui| {
+            crate::widgets::check_row(ui, |ui| {
                 let mut f = !o.hide_formatting;
                 if ui.checkbox(&mut f, tl!("Show Text Formatting")).changed() {
                     let _ = app.run("outline.showFormatting", json!({ "value": f }));

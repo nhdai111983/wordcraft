@@ -262,7 +262,7 @@ pub fn define_list(app: &mut WordApp, ui: &mut Ui, f: &mut ListForm) -> bool {
         t.row(|r| {
             r.cell(|ui| ui.label(tl!("Font:")));
             r.cell(|ui| {
-                ui.horizontal(|ui| {
+                crate::widgets::check_row(ui, |ui| {
                     ui.add(egui::TextEdit::singleline(&mut l.font).desired_width(110.0));
                     ui.checkbox(&mut l.bold, tl!("Bold"));
                     ui.checkbox(&mut l.italic, tl!("Italic"));

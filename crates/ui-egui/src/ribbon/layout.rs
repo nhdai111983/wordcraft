@@ -54,6 +54,9 @@ pub(super) fn columns_items(ui: &mut Ui, app: &mut WordApp) {
     mi(ui, app, "More Columns…", "ui.dialog", json!({"name": "columns"}));
 }
 
+/// The gap between the two rows of indent and spacing fields in the WPS strip.
+const ROW_GAP: f32 = 2.0;
+
 /// Renders the Layout ribbon tab (Page Setup, Paragraph, Arrange).
 pub(super) fn layout(app: &mut WordApp, ui: &mut Ui) {
     group(ui, "Page Setup", Some("layout.pageSetup"), app, |ui, app| {
@@ -138,6 +141,14 @@ pub(super) fn layout(app: &mut WordApp, ui: &mut Ui) {
         // every field the same width.
         const FIELD: egui::Vec2 = egui::Vec2::new(64.0, 20.0);
         ui.spacing_mut().interact_size.y = FIELD.y;
+        // NexusOffice WPS strip: a field is its line of text and the padding, whatever the height
+        // asked for; a taller interface font (Windows) pushed the second row out of the strip. The
+        // padding gives way, so two rows and the gap between them always fit.
+        if crate::nexus_wps::compact(ui) {
+            let line = ui.text_style_height(&egui::TextStyle::Button);
+            let row = (crate::widgets::COMPACT_H - ROW_GAP) / 2.0 - 1.0;
+            ui.spacing_mut().button_padding.y = ((row - line) / 2.0).clamp(0.0, 3.0);
+        }
         // The gap before the Spacing column sits inside its cells: `add_space` in a grid moves the
         // next cell in release builds but trips a debug assertion.
         let spaced = |ui: &mut Ui, text: egui::RichText| {
@@ -164,56 +175,68 @@ pub(super) fn layout(app: &mut WordApp, ui: &mut Ui) {
                 ui.label(egui::RichText::new(tl!(text)).small());
             }
         };
-        crate::rtl::Table::new("layout_para").columns(0).spacing(vec2(4.0, 1.5)).min_row_height(FIELD.y).show(ui, |t| {
-            if !compact {
+        crate::rtl::Table::new("layout_para").columns(0).spacing(vec2(4.0, if compact { ROW_GAP } else { 1.5 })).min_row_height(FIELD.y).show(
+            ui,
+            |t| {
+                if !compact {
+                    t.row(|r| {
+                        r.cell(|ui| ui.label(egui::RichText::new(tl!("Indent")).small().strong()));
+                        r.cell(|ui| ui.label(""));
+                        r.cell(|ui| spaced(ui, egui::RichText::new(tl!("Spacing")).small().strong()));
+                    });
+                }
+                // Indents in the File › Options unit.
+                let u = crate::options::unit();
+                let k = u.pt_per_unit();
+                let mut l = rp.indent_left / k;
+                let mut b = rp.space_before;
                 t.row(|r| {
-                    r.cell(|ui| ui.label(egui::RichText::new(tl!("Indent")).small().strong()));
-                    r.cell(|ui| ui.label(""));
-                    r.cell(|ui| spaced(ui, egui::RichText::new(tl!("Spacing")).small().strong()));
+                    r.cell(|ui| field_label(ui, "Left:", "indentLeft", "Indent Left", 0.0));
+                    r.cell(|ui| {
+                        if ui
+                            .add_sized(FIELD, egui::DragValue::new(&mut l).speed(3.6 / k).range(-792.0 / k..=1584.0 / k).measure(u).max_decimals(2))
+                            .changed()
+                        {
+                            let _ = app.run("para.indents", json!({"left": l * k}));
+                        }
+                    });
+                    r.cell(|ui| field_label(ui, "Before:", "spaceBefore", "Spacing Before", 8.0));
+                    r.cell(|ui| {
+                        if ui
+                            .add_sized(FIELD, egui::DragValue::new(&mut b).speed(1.0).range(0.0..=1584.0).suffix(format!(" {}", tl!("pt"))))
+                            .changed()
+                        {
+                            let _ = app.run("para.spacing", json!({"before": b}));
+                        }
+                    });
                 });
-            }
-            // Indents in the File › Options unit.
-            let u = crate::options::unit();
-            let k = u.pt_per_unit();
-            let mut l = rp.indent_left / k;
-            let mut b = rp.space_before;
-            t.row(|r| {
-                r.cell(|ui| field_label(ui, "Left:", "indentLeft", "Indent Left", 0.0));
-                r.cell(|ui| {
-                    if ui
-                        .add_sized(FIELD, egui::DragValue::new(&mut l).speed(3.6 / k).range(-792.0 / k..=1584.0 / k).measure(u).max_decimals(2))
-                        .changed()
-                    {
-                        let _ = app.run("para.indents", json!({"left": l * k}));
-                    }
+                let mut right = rp.indent_right / k;
+                let mut a = rp.space_after;
+                t.row(|r| {
+                    r.cell(|ui| field_label(ui, "Right:", "indentRight", "Indent Right", 0.0));
+                    r.cell(|ui| {
+                        if ui
+                            .add_sized(
+                                FIELD,
+                                egui::DragValue::new(&mut right).speed(3.6 / k).range(-792.0 / k..=1584.0 / k).measure(u).max_decimals(2),
+                            )
+                            .changed()
+                        {
+                            let _ = app.run("para.indents", json!({"right": right * k}));
+                        }
+                    });
+                    r.cell(|ui| field_label(ui, "After:", "spaceAfter", "Spacing After", 8.0));
+                    r.cell(|ui| {
+                        if ui
+                            .add_sized(FIELD, egui::DragValue::new(&mut a).speed(1.0).range(0.0..=1584.0).suffix(format!(" {}", tl!("pt"))))
+                            .changed()
+                        {
+                            let _ = app.run("para.spacing", json!({"after": a}));
+                        }
+                    });
                 });
-                r.cell(|ui| field_label(ui, "Before:", "spaceBefore", "Spacing Before", 8.0));
-                r.cell(|ui| {
-                    if ui.add_sized(FIELD, egui::DragValue::new(&mut b).speed(1.0).range(0.0..=1584.0).suffix(format!(" {}", tl!("pt")))).changed() {
-                        let _ = app.run("para.spacing", json!({"before": b}));
-                    }
-                });
-            });
-            let mut right = rp.indent_right / k;
-            let mut a = rp.space_after;
-            t.row(|r| {
-                r.cell(|ui| field_label(ui, "Right:", "indentRight", "Indent Right", 0.0));
-                r.cell(|ui| {
-                    if ui
-                        .add_sized(FIELD, egui::DragValue::new(&mut right).speed(3.6 / k).range(-792.0 / k..=1584.0 / k).measure(u).max_decimals(2))
-                        .changed()
-                    {
-                        let _ = app.run("para.indents", json!({"right": right * k}));
-                    }
-                });
-                r.cell(|ui| field_label(ui, "After:", "spaceAfter", "Spacing After", 8.0));
-                r.cell(|ui| {
-                    if ui.add_sized(FIELD, egui::DragValue::new(&mut a).speed(1.0).range(0.0..=1584.0).suffix(format!(" {}", tl!("pt")))).changed() {
-                        let _ = app.run("para.spacing", json!({"after": a}));
-                    }
-                });
-            });
-        });
+            },
+        );
     });
     group(ui, "Arrange", None, app, |ui, app| {
         big(ui, app, "position", "Position", "arrange.position", json!({}), false);
