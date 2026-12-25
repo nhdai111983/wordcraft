@@ -74,7 +74,6 @@ const ROWS: &[(&str, &str)] = &[
     ("Soft Edge", "Viền mềm"),
     ("Picture border", "Viền ảnh"),
     ("Thin", "Mảnh"),
-    ("Check for\nUpdates…", "Kiểm tra\ncập nhật…"),
     (
         "Nexus Docs can't change the default apps here; use your system's settings",
         "Nexus Docs không đổi được ứng dụng mặc định ở đây; hãy dùng cài đặt của hệ thống",
@@ -124,7 +123,6 @@ const ROWS: &[(&str, &str)] = &[
     // Review › Language and the status bar name vi-VN documents (NX-UI.6).
     ("Vietnamese", "Tiếng Việt"),
     // Strings the picture-by-picture QC of 2026-12-23 found in English.
-    ("Check Again", "Kiểm tra lại"),
     ("Export as One Long Picture", "Xuất thành một ảnh dài"),
     ("Delete the column and use cell margins instead", "Xóa cột này và dùng lề ô thay thế"),
     ("Delete the row and use cell margins or spacing instead", "Xóa hàng này và dùng lề ô hoặc khoảng cách thay thế"),
