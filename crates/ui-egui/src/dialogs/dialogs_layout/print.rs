@@ -17,7 +17,10 @@ impl EnvelopeForm {
     /// The delivery address starts as the selected text (an address in the letter).
     pub fn read(app: &WordApp) -> EnvelopeForm {
         let sel = if app.session.sel.is_collapsed() { String::new() } else { app.session.selected_text() };
-        EnvelopeForm { delivery: sel.trim().replace("\r\n", "\n").replace('\r', "\n"), ret: String::new(), omit_return: false, size: 0 }
+        // NexusOffice: a DL envelope takes a folded A4 letter, #10 a folded US Letter.
+        let usual = if app.session.region().uses_letter() { "Envelope #10" } else { "Envelope DL" };
+        let size = ENVELOPE_SIZES.iter().position(|(name, ..)| *name == usual).unwrap_or(0);
+        EnvelopeForm { delivery: sel.trim().replace("\r\n", "\n").replace('\r', "\n"), ret: String::new(), omit_return: false, size }
     }
 
     /// `mailings.envelopes` parameters; `add` puts the envelope at the start of this document.

@@ -456,8 +456,10 @@ pub(super) fn field(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 pub(super) fn cover_page(s: &mut Session, v: &Value) -> CmdResult {
-    let title = p::str(v, "title").unwrap_or("Document Title").to_string();
-    let subtitle = p::str(v, "subtitle").unwrap_or("Document subtitle").to_string();
+    let lang = caret_lang(s);
+    let words = |en| crate::nexus_vi::doc_text(lang.as_deref(), en);
+    let title = p::str(v, "title").unwrap_or(words("Document Title")).to_string();
+    let subtitle = p::str(v, "subtitle").unwrap_or(words("Document subtitle")).to_string();
     let author = p::str(v, "author").unwrap_or(&s.author).to_string();
     let accent = Rgb(0x15, 0x60, 0x82);
     let mut blocks = Vec::new();

@@ -1,5 +1,5 @@
 use super::{Arc, CmdError, CmdResult, Document, Pos, Selection, Session, StoryRef, Value, delete_selection, json, p, sel_result};
-use wordcraft_doc::CharProps;
+use wordcraft_doc::{CharProps, Paragraph};
 
 /// Options › Language › Set as default: only the saved default proofing language (what future
 /// blank documents are written in), as Word's Set as Preferred. A setting, like `file.options`: the
@@ -256,28 +256,46 @@ pub(super) fn hf_nav(s: &mut Session, dir: i32) -> CmdResult {
     sel_result(s)
 }
 
+/// Home › Select › Select Text with Similar Formatting: the text around the selection's start that
+/// looks like it (the same direct formatting in paragraphs of the same style). A selection is one
+/// stretch of text, so it stops where the formatting changes; what looks the same further on is
+/// counted in `elsewhere`, never selected together with the different text in between.
 pub(super) fn select_similar(s: &mut Session, _: &Value) -> CmdResult {
     let f = s.sel.ordered().0;
-    let target = s.doc.para_at(&f).map(|p| p.props_of_char(f.off).clone()).unwrap_or_default();
-    let mut first: Option<Pos> = None;
-    let mut last: Option<Pos> = None;
-    let mut count = 0;
+    let look = |p: &Paragraph, c: &CharProps| (p.props.style.clone(), c.clone());
+    let target = s.doc.para_at(&f).map(|p| look(p, p.props_of_char(f.off))).unwrap_or_default();
+    // The stretches of matching text, in document order.
+    let mut stretches: Vec<(Pos, Pos, usize)> = Vec::new();
+    let mut open = false;
     for path in s.doc.para_paths(f.story) {
         let Some(p) = s.doc.para(f.story, &path) else { continue };
         for (r, c) in p.run_ranges() {
-            if *c == target {
-                count += 1;
-                if first.is_none() {
-                    first = Some(Pos { story: f.story, path: path.clone(), off: r.start });
-                }
-                last = Some(Pos { story: f.story, path: path.clone(), off: r.end });
+            if r.is_empty() {
+                continue;
             }
+            if look(p, c) != target {
+                open = false;
+                continue;
+            }
+            let at = |off: usize| Pos { story: f.story, path: path.clone(), off };
+            match stretches.last_mut() {
+                Some(last) if open => {
+                    last.1 = at(r.end);
+                    last.2 += 1;
+                }
+                _ => stretches.push((at(r.start), at(r.end), 1)),
+            }
+            open = true;
         }
     }
-    if let (Some(a), Some(b)) = (first, last) {
-        s.sel = Selection { anchor: a, focus: b };
-    }
-    Ok(json!({"runs": count}))
+    // The stretch the caret is in or at either end of: a caret just after the text it typed is
+    // at that text's end. Stretches never touch (different text lies between), so one holds it.
+    let holds = |(a, b, _): &(Pos, Pos, usize)| {
+        Selection { anchor: a.clone(), focus: f.clone() }.ordered().0 == *a && Selection { anchor: f.clone(), focus: b.clone() }.ordered().0 == f
+    };
+    let Some((a, b, runs)) = stretches.iter().find(|x| holds(x)).cloned() else { return Ok(json!({"runs": 0, "elsewhere": stretches.len()})) };
+    s.sel = Selection { anchor: a, focus: b };
+    Ok(json!({"runs": runs, "elsewhere": stretches.len().saturating_sub(1)}))
 }
 
 /// Tools › Customize Keyboard: read and change the custom keyboard shortcuts ([`crate::KeyMap`]).

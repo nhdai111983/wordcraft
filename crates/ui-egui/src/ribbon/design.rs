@@ -96,8 +96,9 @@ pub(super) fn design(app: &mut WordApp, ui: &mut Ui) {
             app,
             crate::widgets::MenuButtonOptions::new("watermark", Some("Watermark"), "Watermark", true, "design.watermark"),
             |ui, app| {
+                let lang = wordcraft_engine::cmd::insert::caret_lang(&app.session);
                 for w in ["DRAFT", "CONFIDENTIAL", "DO NOT COPY", "SAMPLE", "ASAP", "URGENT"] {
-                    mi(ui, app, w, "design.watermark", json!({"text": w}));
+                    mi(ui, app, w, "design.watermark", json!({"text": wordcraft_engine::nexus_vi::doc_text(lang.as_deref(), w)}));
                 }
                 ui.separator();
                 mi(ui, app, "Custom Watermark…", "ui.dialog", json!({"name": "watermark"}));

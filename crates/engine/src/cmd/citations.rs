@@ -77,7 +77,8 @@ pub fn specs() -> Vec<CommandSpec> {
         .params(r#"{"entry"?: string}"#)
         .key(super::non_mac("Alt+Shift+I")),
         CommandSpec::new("references.tableOfAuthorities", "Insert Table of Authorities", "References › Table of Authorities", |s, _| {
-            generated_list(s, "TOA", "Table of Authorities")?;
+            let lang = crate::cmd::insert::caret_lang(s);
+            generated_list(s, "TOA", crate::nexus_vi::doc_text(lang.as_deref(), "Table of Authorities"))?;
             sel_result(s)
         }),
         CommandSpec::new("references.updateAuthorities", "Update Table", "References › Table of Authorities", |s, _| {

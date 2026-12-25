@@ -1172,7 +1172,14 @@ pub(crate) fn search_results(app: &mut WordApp, ui: &mut Ui, query: &str, enter:
         ui.label(egui::RichText::new(tl!("Suggested")).font(semibold(12.5)));
         SEARCH_SUGGESTIONS.iter().filter_map(|id| reg.get(id)).collect()
     } else {
-        reg.all().iter().filter(|c| !NOT_IN_SEARCH.contains(&c.id) && command_matches(c, query)).collect()
+        // NexusOffice: by the name shown, with or without its marks, closest first; then by the
+        // command's place (`command_matches`).
+        let rank = |c: &wordcraft_engine::CommandSpec| {
+            crate::nexus_search::rank(query, tl!(c.label), &[c.label, c.id]).or_else(|| command_matches(c, query).then_some(u8::MAX))
+        };
+        let mut found: Vec<_> = reg.all().iter().filter(|c| !NOT_IN_SEARCH.contains(&c.id)).filter_map(|c| Some((rank(c)?, c))).collect();
+        found.sort_by_key(|(rank, _)| *rank);
+        found.into_iter().map(|(_, c)| c).collect()
     };
     hits.truncate(14);
     let mut run: Option<&str> = enter.then(|| hits.first().map(|c| c.id)).flatten();

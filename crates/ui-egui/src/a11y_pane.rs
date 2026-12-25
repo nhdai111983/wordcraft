@@ -31,6 +31,8 @@ pub fn accessibility(app: &mut WordApp, ui: &mut Ui) {
                             let text = tl!(i["issue"].as_str().unwrap_or(""));
                             let r = ui.add(egui::Button::new(egui::RichText::new(text).font(regular(12.5))).frame(false).wrap());
                             if let Some(fix) = i["fix"].as_str() {
+                                // NexusOffice: translated, without the command id kept for scripts.
+                                let fix = crate::nexus::without_command_id(tl!(fix));
                                 ui.label(egui::RichText::new(fix).small().weak());
                             }
                             if r.clicked() {
