@@ -27,8 +27,8 @@ pub(crate) use combo::{current_pick, note_hover, set_current_pick, swatch, take_
 pub(crate) use groups::collapsed_width;
 pub use groups::{command_icon, command_menu, customize_menu_items, group, group_titled, row};
 pub use icon_buttons::{
-    Form, compact_rows, dialog_button, dialog_tabs, icon_button, icon_menu_item, icon_only_button, icon_text_button, icon_text_button_width,
-    icon_text_menu_button, primary_button, section,
+    CheckColumns, Form, check_row, compact_rows, dialog_button, dialog_tabs, icon_button, icon_menu_item, icon_only_button, icon_text_button,
+    icon_text_button_width, icon_text_menu_button, primary_button, section,
 };
 #[cfg(test)]
 use tooltip::show_hint;

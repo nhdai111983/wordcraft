@@ -17,7 +17,7 @@ pub(super) fn table_design(app: &mut WordApp, ui: &mut Ui) {
         } else {
             options.iter().map(|r| r.to_vec()).collect()
         };
-        let spacing = if crate::nexus_wps::compact(ui) { vec2(10.0, 4.0) } else { ui.spacing().item_spacing };
+        let spacing = if crate::nexus_wps::compact(ui) { vec2(16.0, 4.0) } else { ui.spacing().item_spacing };
         crate::rtl::grid(ui, egui::Grid::new("look").spacing(spacing), |ui| {
             for items in &rows {
                 for (label, key, val) in items {

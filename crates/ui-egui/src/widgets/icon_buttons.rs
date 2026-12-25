@@ -66,6 +66,47 @@ impl Form {
     }
 }
 
+/// Space between a check box's name and the next check box beside it. Less, and it is not clear
+/// which name goes with which box.
+const CHECK_GAP: f32 = 16.0;
+
+/// Check boxes (or fields and check boxes) side by side, [`CHECK_GAP`] apart.
+pub fn check_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = CHECK_GAP;
+        add(ui)
+    })
+    .inner
+}
+
+/// Check boxes in two columns that all the rows drawn with it share.
+#[derive(Clone, Copy, Debug)]
+pub struct CheckColumns {
+    first_w: f32,
+}
+
+impl CheckColumns {
+    /// Columns for rows whose first box has one of the names `first` (already translated).
+    pub fn new(ui: &Ui, first: &[&str]) -> Self {
+        let font = egui::TextStyle::Button.resolve(ui.style());
+        let width = |l: &&str| ui.painter().layout_no_wrap((*l).to_string(), font.clone(), Color32::PLACEHOLDER).size().x;
+        let s = ui.spacing();
+        Self { first_w: (first.iter().map(width).fold(0.0, f32::max) + s.icon_width + s.icon_spacing).ceil() }
+    }
+
+    pub fn row(&self, ui: &mut Ui, first: impl FnOnce(&mut Ui), second: impl FnOnce(&mut Ui)) {
+        check_row(ui, |ui| {
+            let size = vec2(self.first_w, ui.spacing().interact_size.y);
+            let lead = crate::rtl::row_layout(ui, egui::Align::Center);
+            ui.allocate_ui_with_layout(size, lead, |ui| {
+                ui.set_min_size(size);
+                first(ui);
+            });
+            second(ui);
+        });
+    }
+}
+
 /// A frameless 22 px icon button (pane close buttons): ribbon-style hover and press feedback.
 pub fn icon_button(ui: &mut Ui, icon: &str, tip: &str) -> Response {
     let t = Tokens::get(ui.ctx());
