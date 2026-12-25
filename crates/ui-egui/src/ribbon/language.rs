@@ -98,6 +98,9 @@ pub(crate) fn short_languages() -> Vec<(String, String)> {
     }
     more.sort_by_cached_key(|(t, n)| sort_key(&display_of(t, n)));
     out.extend(more);
+    // NexusOffice: Vietnamese first; it needs no dictionary to be a document's language.
+    out.retain(|(t, _)| t != "vi-VN");
+    out.insert(0, ("vi-VN".into(), "Vietnamese".into()));
     out
 }
 
@@ -333,7 +336,7 @@ fn region_name(code: &str) -> String {
 
 /// The language at the caret (resolved through the styles), translated, for the status bar.
 pub(crate) fn caret_language(app: &WordApp) -> String {
-    display_name(caret_lang_tag(app).as_deref())
+    display_name(wordcraft_engine::nexus_vi::text_lang(&app.session.doc, caret_lang_tag(app)).as_deref())
 }
 
 /// The formatting at the caret, resolved through the styles and the document default.

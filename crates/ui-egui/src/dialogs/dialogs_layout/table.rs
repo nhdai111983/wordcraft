@@ -140,7 +140,11 @@ pub(super) fn sort_ui(app: &mut WordApp, ui: &mut Ui, f: &mut SortForm) -> bool 
     });
     let (ok, cancel) = buttons(ui, "OK", true);
     if ok {
-        return run(app, "table.sort", f.params());
+        let mut params = f.params();
+        if let Some(lang) = wordcraft_engine::nexus_vi::sort_lang(&app.session.doc) {
+            params["lang"] = json!(lang);
+        }
+        return run(app, "table.sort", params);
     }
     cancel
 }

@@ -659,7 +659,8 @@ fn lines(ui: &mut Ui, id: &str, l: &mut LineForm, theme: &[Rgb], fill: Option<Rg
                 l.toggle(side);
             }
             ui.horizontal_wrapped(|ui| {
-                ui.set_max_width(180.0);
+                ui.set_max_width(if between { 180.0 } else { 220.0 });
+                ui.spacing_mut().item_spacing.x = 2.0;
                 let mut sides = vec![(TOP, "Top"), (BOTTOM, "Bottom"), (LEFT, "Left"), (RIGHT, "Right")];
                 if between {
                     sides.push((BETWEEN, "Between"));

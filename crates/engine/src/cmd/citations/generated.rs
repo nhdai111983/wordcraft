@@ -4,7 +4,7 @@ use super::sources::bib_order;
 use super::styles::style;
 use super::{
     Block, CharProps, CmdError, CmdResult, Document, FieldCode, InlineObject, Paragraph, Path, Pos, Session, SortKey, StoryRef, TabAlign, TabLeader,
-    TabStop, Value, delete_selection, heading_letter, p, sel_result, sort_key,
+    TabStop, Value, heading_letter, p, sel_result, sort_key,
 };
 use crate::cmd::references::{page_at, page_formats, page_text};
 use std::sync::Arc;
@@ -47,7 +47,8 @@ pub(crate) fn generated_list(s: &mut Session, instr: &str, title: &str) -> Resul
 /// in a table of contents) and an update keeps the first entry's, so a placeholder entry carries
 /// it through the rebuild, however the lists above it change.
 fn generated_list_with(s: &mut Session, instr: &str, title: &str, leader: Option<TabLeader>) -> Result<(), CmdError> {
-    let at = delete_selection(s)?;
+    // NexusOffice: after the selected text, which it used to delete.
+    let at = crate::cmd::nexus_objects::after_selection(s)?;
     if at.story != StoryRef::Body || at.path.depth() > 0 {
         return Err(CmdError::Failed("lists go in the main text".into()));
     }

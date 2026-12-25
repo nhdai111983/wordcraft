@@ -35,8 +35,8 @@ pub(super) fn margins_items(ui: &mut Ui, app: &mut WordApp) {
 
 pub(super) fn orientation_items(ui: &mut Ui, app: &mut WordApp) {
     let land = wordcraft_engine::cmd::page::sect(&app.session).landscape;
-    mi_check(ui, app, "Portrait", !land, "layout.orientation", json!({"value": "portrait"}));
-    mi_check(ui, app, "Landscape", land, "layout.orientation", json!({"value": "landscape"}));
+    mi_check(ui, app, "Portrait page", !land, "layout.orientation", json!({"value": "portrait"}));
+    mi_check(ui, app, "Landscape page", land, "layout.orientation", json!({"value": "landscape"}));
 }
 
 pub(super) fn columns_items(ui: &mut Ui, app: &mut WordApp) {

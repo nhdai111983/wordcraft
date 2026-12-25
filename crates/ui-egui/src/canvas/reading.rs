@@ -44,8 +44,8 @@ pub(super) fn web_layout_width(avail_px: f32, scale: f32) -> f32 {
     if w.is_finite() { w.clamp(144.0, 20_000.0) } else { 800.0 }
 }
 
-/// Reading columns use readable text at the user's chosen zoom. The window holds roughly 3–5
-/// narrow, full-height columns, and a resize reflows the text, not just the paper scale.
+/// Reading columns use readable text at the user's chosen zoom. The window holds one to four
+/// full-height columns, and a resize reflows the text, not just the paper scale.
 pub(super) fn reading_size(avail: egui::Vec2, scale: f32, requested: Option<f32>) -> (f32, f32) {
     let width = if avail.x.is_finite() { avail.x.max(0.0) } else { 0.0 };
     let height = if avail.y.is_finite() { avail.y.max(0.0) } else { 0.0 };
@@ -53,7 +53,9 @@ pub(super) fn reading_size(avail: egui::Vec2, scale: f32, requested: Option<f32>
         // Keep a selected full-page column usable on a narrow window, not clipped offscreen.
         (pt.clamp(144.0, 612.0) * scale).min((width - 2.0 * GAP).max(144.0))
     } else {
-        let count = (width / 295.0).round().clamp(1.0, 5.0);
+        // NexusOffice: a column holds a table or a line of 60–70 letters; five narrow ones broke
+        // "18.000.000" over two lines.
+        let count = (width / 480.0).round().clamp(1.0, 4.0);
         ((width - (count + 1.0) * GAP) / count).max(192.0)
     };
     // The columns end above the page-turn bar, which used to cover their last lines (#1772).

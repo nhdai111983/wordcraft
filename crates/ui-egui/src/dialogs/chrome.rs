@@ -92,7 +92,15 @@ const DIALOG_CENTRED_FRAMES: u8 = 2;
 /// the bottom edge and the tab strip stays under the mouse (#507). It is no longer anchored after
 /// that, so dragging the title bar moves it (#732). egui keeps it on screen if it grows past the
 /// bottom.
+///
+/// NexusOffice: Search opens under its box in the top row, where the eye is, not in the middle.
 fn place_dialog<'a>(ctx: &egui::Context, id: egui::Id, w: egui::Window<'a>) -> egui::Window<'a> {
+    let search = egui::Id::unique(("dialog", "Search Commands"));
+    if id == search
+        && let Some(at) = ctx.read_response(crate::nexus_wps::search_id()).map(|r| r.rect)
+    {
+        return w.pivot(egui::Align2::RIGHT_TOP).fixed_pos(at.right_bottom() + vec2(0.0, 4.0));
+    }
     let w = w.pivot(egui::Align2::CENTER_TOP);
     match ctx.data(|d| d.get_temp::<(egui::Id, u8)>(dialog_top_key())) {
         Some((open, frames)) if open == id && frames >= DIALOG_CENTRED_FRAMES => w,

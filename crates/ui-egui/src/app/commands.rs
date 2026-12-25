@@ -692,6 +692,12 @@ impl WordApp {
                 self.colors = None;
                 json!({})
             }
+            // NexusOffice: Insert › Object asks which file's text to put here; the button only said
+            // that "path" was missing.
+            "ui.insertFile" => {
+                let _ = self.ask_file(file_dialogs::FileDialogRequest::Open { purpose: "document".into() }, file_dialogs::AfterPick::InsertFile);
+                json!({"pending": true})
+            }
             "ui.changePicture" => {
                 let Some(media) = self.selected_picture_media() else {
                     return Some(Err("select a picture first".into()));
@@ -1169,6 +1175,9 @@ fn input_dialog_table(id: &str, params: &Value) -> Option<&'static str> {
         "table.split" if no_settings(params) => Some("splitCells"),
         "table.fromText" if no_settings(params) => Some("textToTable"),
         "table.toText" if no_settings(params) => Some("tableToText"),
+        "para.sort" if no_settings(params) => Some("paraSort"),
+        "arrange.selectionPane" if no_settings(params) => Some("selectionPane"),
+        "review.changes" if no_settings(params) => Some("reviewingPane"),
         "para.tabs" if no_settings(params) => Some("tabs"),
         "para.borders" if no_settings(params) => Some("borders"),
         "design.pageBorders" if no_settings(params) => Some("pageBorders"),

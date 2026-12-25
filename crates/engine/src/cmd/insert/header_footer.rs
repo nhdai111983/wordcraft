@@ -55,6 +55,8 @@ fn three_column_hf(s: &Session, style: &str) -> wordcraft_doc::Blocks {
 }
 
 pub(super) fn header_footer(s: &mut Session, v: &Value, header: bool) -> CmdResult {
+    let lang = super::items::caret_lang(s);
+    let words = |en| crate::nexus_vi::doc_text(lang.as_deref(), en);
     let id = hf_part(s, header);
     let style = if header { "Header" } else { "Footer" };
     if let Some(text) = p::str(v, "text") {
@@ -67,7 +69,7 @@ pub(super) fn header_footer(s: &mut Session, v: &Value, header: bool) -> CmdResu
         let mut para = Paragraph::new().styled(style);
         match preset {
             "title" => {
-                para.insert_text(0, if s.doc.core.title.is_empty() { "[Document title]" } else { &s.doc.core.title }, &CharProps::default())?;
+                para.insert_text(0, if s.doc.core.title.is_empty() { words("[Document title]") } else { &s.doc.core.title }, &CharProps::default())?;
                 para.props.align = Some(Align::Center);
             }
             "pageNumber" => {
@@ -79,7 +81,7 @@ pub(super) fn header_footer(s: &mut Session, v: &Value, header: bool) -> CmdResu
                 )?;
             }
             _ => {
-                para.insert_text(0, "[Type here]", &CharProps::default())?;
+                para.insert_text(0, words("[Type here]"), &CharProps::default())?;
             }
         }
         s.doc.set_story(StoryRef::Part(id), vec![para_block(para)])?;

@@ -235,7 +235,7 @@ fn reading_viewport_shows_whole_columns() {
         let scale = PX_PER_PT * zoom;
         for w in (300..=4000).step_by(7) {
             let full = Rect::from_min_size(pos2(0.0, 0.0), vec2(w as f32, 700.0));
-            let count = (full.width() / 295.0).round().clamp(1.0, 5.0);
+            let count = (full.width() / 480.0).round().clamp(1.0, 4.0);
             let px = (full.width() - (count + 1.0) * GAP) / count;
             if px < 192.0 {
                 continue; // the minimum width overflows; whole columns then shrink the view
@@ -261,12 +261,12 @@ fn reading_viewport_keeps_columns_when_the_window_shrinks_a_little() {
         let scale = PX_PER_PT * zoom;
         for w in (300..=4000).step_by(7) {
             let before = vec2(w as f32, 700.0);
-            let count = (before.x / 295.0).round().clamp(1.0, 5.0);
+            let count = (before.x / 480.0).round().clamp(1.0, 4.0);
             if (before.x - (count + 1.0) * GAP) / count < 192.0 {
                 continue;
             }
             let after = before - vec2(shrink, 0.0);
-            if (after.x / 295.0).round() != count {
+            if (after.x / 480.0).round() != count {
                 continue; // a different column count reflows anyway
             }
             let (kept, _) = reading_size(before, scale, None);

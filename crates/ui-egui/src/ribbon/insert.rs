@@ -3,7 +3,7 @@ use super::language::mi_check;
 use super::{Ui, WordApp, big, group, json, menu_button, small};
 
 /// The basic shapes of Insert › Shapes: tooltip and `insert.shape` kind.
-pub(super) const SHAPE_TILES: [(&str, &str); 9] = [
+pub(super) const SHAPE_TILES: [(&str, &str); 15] = [
     ("Rectangle", "rectangle"),
     ("Rounded Rectangle", "roundedRectangle"),
     ("Oval", "ellipse"),
@@ -13,6 +13,12 @@ pub(super) const SHAPE_TILES: [(&str, &str); 9] = [
     ("Arrow", "arrow"),
     ("Star", "star"),
     ("Heart", "heart"),
+    ("Right Triangle", "rightTriangle"),
+    ("Left Arrow", "arrowLeft"),
+    ("Up Arrow", "arrowUp"),
+    ("Down Arrow", "arrowDown"),
+    ("Picture Frame", "frame"),
+    ("Circle with a Cross", "flowchartOr"),
 ];
 
 /// Shapes per row of the Insert › Shapes grid.
@@ -35,7 +41,7 @@ pub(super) fn shape_gallery(ui: &mut Ui, app: &mut WordApp) {
                     crate::widgets::bg(ui, r, &resp, false, &t);
                     icons::paint(ui.painter(), Rect::from_center_size(r.center(), vec2(24.0, 24.0)), &format!("shape.{kind}"), t.icon, t.accent);
                     if resp.on_hover_text(name).clicked() {
-                        crate::widgets::run_from_ribbon(app, "insert.shape", json!({"kind": kind}));
+                        crate::widgets::run_from_ribbon(app, "insert.shape", json!({"kind": kind, "wrap": "inFrontOfText"}));
                         ui.close();
                     }
                 }
@@ -211,7 +217,7 @@ pub(super) fn insert(app: &mut WordApp, ui: &mut Ui) {
             small(ui, app, "signature", None, "Signature Line", crate::widgets::ButtonAction::new("insert.signatureLine", json!({}), false));
             // NexusOffice (QC-DOC-03): today's date in the text's language, one format per item.
             menu_button(ui, app, crate::widgets::MenuButtonOptions::new("dateTime", None, "Date & Time", false, "insert.dateTime"), date_time_items);
-            small(ui, app, "object", None, "Object", crate::widgets::ButtonAction::new("insert.object", json!({}), false));
+            small(ui, app, "object", None, "Object", crate::widgets::ButtonAction::new("ui.insertFile", json!({}), false));
         });
     });
     group(ui, "Symbols", None, app, |ui, app| {

@@ -31,6 +31,7 @@ pub(crate) mod nexus_case;
 pub mod nexus_decree30;
 pub mod nexus_long_image;
 pub mod nexus_merge;
+pub(crate) mod nexus_objects;
 pub mod nexus_split;
 pub mod nexus_templates;
 pub mod nexus_vn_encoding;
@@ -665,7 +666,7 @@ pub fn para_lang(doc: &wordcraft_doc::Document, p: &wordcraft_doc::Paragraph) ->
 
 /// The document's default text language (`w:docDefaults`, the Normal style).
 pub fn doc_lang(doc: &wordcraft_doc::Document) -> Option<String> {
-    doc.styles.resolve_char(None, &wordcraft_doc::CharProps::default()).lang
+    crate::nexus_vi::text_lang(doc, doc.styles.resolve_char(None, &wordcraft_doc::CharProps::default()).lang)
 }
 
 /// The language of text that names none: the document's default, else the editing language (a

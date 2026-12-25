@@ -144,7 +144,7 @@ pub(super) fn product_label(i: usize) -> String {
     let (columns, rows) = (p.cols.to_string(), p.rows.to_string());
     crate::i18n::fmt(
         tl!("{kind}, {columns} × {rows}, {size} ({paper})"),
-        &[("kind", kind), ("columns", &columns), ("rows", &rows), ("size", &size), ("paper", tl!(p.paper))],
+        &[("kind", kind), ("columns", &columns), ("rows", &rows), ("size", &size), ("paper", p.paper)],
     )
 }
 

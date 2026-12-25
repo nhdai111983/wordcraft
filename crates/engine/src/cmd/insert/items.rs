@@ -188,7 +188,7 @@ pub(super) fn date_time(s: &mut Session, v: &Value) -> CmdResult {
 /// The language text typed at the caret is in: its own, else the document's (see
 /// [`crate::cmd::default_lang`]).
 pub fn caret_lang(s: &Session) -> Option<String> {
-    s.typing_props().lang.or_else(|| crate::cmd::default_lang(s))
+    crate::nexus_vi::text_lang(&s.doc, s.typing_props().lang).or_else(|| crate::cmd::default_lang(s))
 }
 
 fn is_vi(lang: Option<&str>) -> bool {
@@ -462,24 +462,24 @@ pub(super) fn cover_page(s: &mut Session, v: &Value) -> CmdResult {
     let subtitle = p::str(v, "subtitle").unwrap_or(words("Document subtitle")).to_string();
     let author = p::str(v, "author").unwrap_or(&s.author).to_string();
     let accent = Rgb(0x15, 0x60, 0x82);
-    let mut blocks = Vec::new();
-    for _ in 0..8 {
-        blocks.push(Block::Para(Paragraph::new()));
-    }
+    // NexusOffice: the title and the author stand at their height on the page by the space above
+    // them. Empty lines, taller in some documents' styles, pushed the date onto a second page.
+    let room = s.doc.section_mut(0).text_height();
+    let mut blocks = vec![Block::Para(Paragraph::new())];
     let mut t =
         Paragraph::with_text(&title, CharProps { size: Some(44.0), color: Some(TextColor::Rgb(accent)), ..Default::default() }).styled("Title");
     t.props.borders = Some(wordcraft_doc::props::Borders {
         bottom: Some(wordcraft_doc::props::Border { style: wordcraft_doc::props::BorderStyle::Single, width: 2.0, color: Some(accent), space: 6.0 }),
         ..Default::default()
     });
+    t.props.space_before = Some((room * 0.24).round());
     blocks.push(Block::Para(t));
     blocks.push(Block::Para(Paragraph::with_text(&subtitle, CharProps::default()).styled("Subtitle")));
-    for _ in 0..14 {
-        blocks.push(Block::Para(Paragraph::new()));
-    }
-    blocks
-        .push(Block::Para(Paragraph::with_text(&author, CharProps { bold: Some(true), color: Some(TextColor::Rgb(accent)), ..Default::default() })));
-    let mut date = Paragraph::with_text(&format_date("MMMM d, yyyy"), CharProps::default());
+    let mut by = Paragraph::with_text(&author, CharProps { bold: Some(true), color: Some(TextColor::Rgb(accent)), ..Default::default() });
+    by.props.space_before = Some((room * 0.38).round());
+    blocks.push(Block::Para(by));
+    let picture = if is_vi(lang.as_deref()) { "'Ngày' d 'tháng' M 'năm' yyyy" } else { "MMMM d, yyyy" };
+    let mut date = Paragraph::with_text(&format_date_in(picture, lang.as_deref()), CharProps::default());
     date.insert_text(date.len(), "\u{000C}", &CharProps::default())?;
     blocks.push(Block::Para(date));
     let frag = wordcraft_doc::edit::Fragment { blocks, ..Default::default() };

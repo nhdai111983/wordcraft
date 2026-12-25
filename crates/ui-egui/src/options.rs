@@ -1035,6 +1035,16 @@ fn default_app_button(app: &mut WordApp, ui: &mut Ui) {
     }
 }
 
+/// NexusOffice: "Arabic" and "Hindi" are digits here, not the languages the catalog calls so.
+fn numeral_name(mode: wordcraft_layout::NumeralMode) -> &'static str {
+    use wordcraft_layout::NumeralMode;
+    match mode {
+        NumeralMode::Arabic => tl!("0 1 2 3 (Arabic)"),
+        NumeralMode::Hindi => tl!("٠ ١ ٢ ٣ (Hindi)"),
+        _ => tl!(mode.label()),
+    }
+}
+
 /// File ▸ Options ▸ Numerals: how digits look on screen (display only, like Word's
 /// File › Options › Advanced › Numeral).
 fn numeral_picker(app: &mut WordApp, ui: &mut Ui) {
@@ -1042,9 +1052,9 @@ fn numeral_picker(app: &mut WordApp, ui: &mut Ui) {
     ui.horizontal(|ui| {
         let label = ui.label(tl!("Numerals:"));
         let mut sel = app.session.view.numeral;
-        let combo = craft_ui::ComboBox::from_id_salt("numerals").selected_text(tl!(sel.label())).width(220.0).show_ui(ui, |ui| {
+        let combo = craft_ui::ComboBox::from_id_salt("numerals").selected_text(numeral_name(sel)).width(220.0).show_ui(ui, |ui| {
             for m in [NumeralMode::Arabic, NumeralMode::Hindi, NumeralMode::Context, NumeralMode::System] {
-                ui.selectable_value(&mut sel, m, tl!(m.label()));
+                ui.selectable_value(&mut sel, m, numeral_name(m));
             }
         });
         combo.response.labelled_by(label.id);

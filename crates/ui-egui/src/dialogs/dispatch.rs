@@ -1248,6 +1248,10 @@ fn paste_special_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool 
         };
         ui.label(egui::RichText::new(tl!(hint)).weak());
     }
+    // Nothing to paste: only a way out.
+    if formats.is_empty() {
+        return super::chrome::close_button(ui);
+    }
     let (ok, cancel) = buttons(ui, tl!("OK"));
     if ok && let Some(f) = formats.get(*choice) {
         let mut params = payload.clone();

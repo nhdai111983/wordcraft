@@ -173,8 +173,8 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
                     ui.menu_button(tl!("Text Outline"), |ui| crate::wordart_menus::outline_menu(ui, app, &theme, outline));
                     crate::wordart_menus::effects_menu(ui, app, &theme, false);
                     ui.separator();
-                    mi(ui, app, "Outline", "format.outline", json!({}));
-                    mi(ui, app, "Shadow", "format.shadow", json!({}));
+                    mi(ui, app, "Hollow letters", "format.outline", json!({}));
+                    mi(ui, app, "Simple shadow", "format.shadow", json!({}));
                     mi(ui, app, "Small Caps", "format.smallCaps", json!({}));
                     mi(ui, app, "All Caps", "format.allCaps", json!({}));
                     mi(ui, app, "Double Strikethrough", "format.doubleStrikethrough", json!({}));
