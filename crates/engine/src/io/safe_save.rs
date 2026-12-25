@@ -308,7 +308,7 @@ impl Temporary {
             Err(_) => Err(io::Error::new(
                 refused.kind(),
                 Guided(format!(
-                    "{refused}. The network share removed the old file and did not take the new one. A complete copy of the document was kept at {}",
+                    "{refused}. The network share removed the old file and did not take the new one. A complete copy of the document was kept at `{}`",
                     self.path.display()
                 )),
             )),
