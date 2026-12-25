@@ -326,6 +326,13 @@ fn reading_wheel_snaps_one_column_per_tick_and_respects_touchpads() {
     let (rects, size) = place_read_pages(&[(240.0, 500.0); 10], 1.0, vec2(1100.0, 600.0));
     let last_left = rects.last().unwrap().left();
     assert!((size.x - 1100.0 - (last_left - GAP)).abs() < 1.0, "last column aligns against the pane");
+    // Pages that all fit are in the middle and leave nothing to scroll.
+    for n in 1..=3 {
+        let (rects, size) = place_read_pages(&vec![(240.0, 500.0); n], 1.0, vec2(1100.0, 600.0));
+        let (first, last) = (rects.first().unwrap(), rects.last().unwrap());
+        assert!((first.left() - (1100.0 - last.right())).abs() <= 1.0, "{n} pages: {} before, {} after", first.left(), 1100.0 - last.right());
+        assert_eq!(size.x, 1100.0);
+    }
     assert!(reading_size(vec2(1440.0, 750.0), PX_PER_PT, Some(612.0)).0 <= 612.0);
 }
 

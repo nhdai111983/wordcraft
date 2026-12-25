@@ -90,6 +90,15 @@ pub(super) fn place_read_pages(sizes: &[(f32, f32)], scale: f32, avail: egui::Ve
         rects.push(Rect::from_min_size(pos2(x, GAP), vec2(w, h)));
         x += w + GAP;
     }
+    // NexusOffice: pages that all fit stand in the middle, with nothing to scroll: a short document
+    // sat at the left edge of an empty window.
+    if x <= avail.x {
+        let side = ((avail.x - x) / 2.0).floor();
+        for r in &mut rects {
+            *r = r.translate(vec2(side, 0.0));
+        }
+        return (rects, vec2(avail.x, avail.y.max(0.0)));
+    }
     // Extra trailing canvas allows even the last column to sit directly beside the nav pane.
     let end = rects.last().map_or(avail.x, |p| p.left() + avail.x - GAP);
     (rects, vec2(x.max(end).max(avail.x), avail.y.max(0.0)))
