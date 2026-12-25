@@ -9,8 +9,10 @@ pub struct FindExtra {
     pub suffix: bool,
     pub ignore_punct: bool,
     pub ignore_space: bool,
-    /// Compare diacritics also when Find what has none.
+    /// Compare diacritics also when Find what has none: the Find tab's choice (off at first), and
+    /// the Replace tab's own (on at first: "ban" must not rewrite "bàn").
     pub match_diacritics: bool,
+    pub replace_match_diacritics: bool,
     /// The search options are shown.
     pub more: bool,
     /// Special ▾ inserts into Replace with (it last had the focus), not Find what.

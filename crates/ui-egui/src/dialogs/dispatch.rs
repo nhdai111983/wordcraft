@@ -404,7 +404,9 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     const FIND_TABS: [(FindTab, &str); 3] = [(FindTab::Find, "Find"), (FindTab::Replace, "Replace"), (FindTab::GoTo, "Go To")];
     let names = FIND_TABS.map(|(_, l)| tl!(l).to_string());
     let current = FIND_TABS.iter().position(|(t, _)| t == tab).unwrap_or(0);
+    let mut refind = false;
     if let Some((t, _)) = crate::widgets::dialog_tabs(ui, &names, current).and_then(|k| FIND_TABS.get(k)) {
+        refind = *t != *tab && *t != FindTab::GoTo;
         *tab = *t;
         message.clear();
     }
@@ -441,7 +443,9 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         ui.checkbox(&mut extra.wildcards, tl!("Use wildcards"));
         // NexusOffice: off, text without diacritics also finds letters with them. Wildcards and
         // regular expressions always match them.
-        ui.add_enabled_ui(plain && !*regex, |ui| ui.checkbox(&mut extra.match_diacritics, tl!("Match diacritics")));
+        // Find and Replace each keep their own choice.
+        let marks = if replace_mode { &mut extra.replace_match_diacritics } else { &mut extra.match_diacritics };
+        refind |= ui.add_enabled_ui(plain && !*regex, |ui| ui.checkbox(marks, tl!("Match diacritics"))).inner.changed();
     });
     let arrow = if extra.more { "▾" } else { "▸" };
     if ui.selectable_label(extra.more, format!("{arrow} {}", tl!("Search Options"))).clicked() {
@@ -474,8 +478,19 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         "matchSuffix": extra.suffix,
         "ignorePunct": extra.ignore_punct,
         "ignoreSpace": extra.ignore_space,
-        "matchDiacritics": extra.match_diacritics,
+        "matchDiacritics": if replace_mode { extra.replace_match_diacritics } else { extra.match_diacritics },
+        "forReplace": replace_mode,
     });
+    // The matches on screen are the other tab's, or the other choice's: look again, so that they
+    // are the ones Find Next goes through and Replace All changes.
+    if refind && !query.is_empty() && (app.session.find.highlight || !app.session.find.results.is_empty()) {
+        let mut v = opts.clone();
+        v["in"] = json!("story");
+        match app.run("edit.advancedFind", v) {
+            Ok(r) => *message = crate::i18n::fmt(tl!("{count} matches"), &[("count", &r["count"].to_string())]),
+            Err(e) => *message = crate::i18n::shown_error(&e),
+        }
+    }
     if !replace_mode {
         ui.horizontal(|ui| {
             let lit = app.session.find.highlight;

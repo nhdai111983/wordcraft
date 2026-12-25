@@ -111,6 +111,13 @@ pub struct FindState {
     /// Compare diacritics always: without it a query that has none ("nguyen") also finds letters
     /// that do ("Nguyễn").
     pub match_diacritics: bool,
+    /// The last Replace, or search on its behalf, ignored diacritics. Only what the dialog's
+    /// Replace tab opens with: Replace itself compares them unless each call says otherwise.
+    pub replace_ignores_diacritics: bool,
+    /// The search is Replace's ([`Self::replace_ignores_diacritics`] applies, not
+    /// [`Self::match_diacritics`]), so what is found and marked is what Replace would change.
+    #[serde(skip)]
+    pub for_replace: bool,
     /// Matches from the last search: (start, end).
     #[serde(skip)]
     pub results: Vec<(Pos, Pos)>,
@@ -120,6 +127,13 @@ pub struct FindState {
     /// Highlighted matches, for the document revision they were found in.
     #[serde(skip)]
     pub highlights: Option<(u64, Vec<(Pos, Pos)>)>,
+}
+
+impl FindState {
+    /// Whether the search compares diacritics even when the query has none.
+    pub fn compares_diacritics(&self) -> bool {
+        if self.for_replace { !self.replace_ignores_diacritics } else { self.match_diacritics }
+    }
 }
 
 #[derive(Clone)]

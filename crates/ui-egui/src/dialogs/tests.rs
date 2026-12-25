@@ -2607,15 +2607,15 @@ fn the_font_sample_page_spans_its_section() {
     }
 }
 
-/// Find and Replace's "Match diacritics": off, text without diacritics finds and replaces letters
-/// with them; on, it doesn't.
+/// Find and Replace's "Match diacritics": off on the Find tab, on on the Replace tab, each kept on
+/// its own; and the matches shown are the ones the tab's own search has.
 #[test]
-fn find_and_replace_can_match_diacritics() {
-    use egui_kittest::kittest::Queryable;
-    let mut app = app_with("Uớc uoc \u{1AF}\u{1EDB}c");
-    app.session.find.query = "uoc".into();
+fn find_and_replace_match_diacritics_each_their_own_way() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let mut app = app_with("ban bàn bán bạn");
+    app.session.find.query = "ban".into();
     app.session.find.replace = "x".into();
-    app.dialog = Dialog::open("replace", &mut app);
+    app.dialog = Dialog::open("find", &mut app);
     let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
         |ui, app: &mut WordApp| {
             let ctx = ui.ctx().clone();
@@ -2624,23 +2624,38 @@ fn find_and_replace_can_match_diacritics() {
         },
         app,
     );
+    type H = egui_kittest::Harness<'static, WordApp>;
+    let press = |h: &mut H, label: &str| {
+        // The dialog's own control: drawn last, over the ribbon's of the same name.
+        h.get_all_by_label(label).last().expect(label).click();
+        h.run_steps(4);
+    };
+    let body = |h: &H| h.state().session.doc.plain_text(wordcraft_doc::StoryRef::Body);
+    let found = |h: &H| h.state().session.find.results.len();
+    let on = |h: &H| h.get_by_label("Match diacritics").accesskit_node().toggled() == Some(egui::accesskit::Toggled::True);
     h.run_steps(4);
-    let body = |h: &egui_kittest::Harness<'static, WordApp>| h.state().session.doc.plain_text(wordcraft_doc::StoryRef::Body);
-    let before = body(&h);
-    h.get_by_label("Match diacritics").click();
-    h.run_steps(2);
-    h.get_by_label("Replace All").click();
-    h.run_steps(2);
-    assert!(body(&h).matches('x').count() + body(&h).matches('X').count() == 1, "only the plain word: {}", body(&h));
+    assert!(!on(&h), "Find ignores them at first");
+    press(&mut h, "Find Next");
+    assert_eq!(found(&h), 4);
+    press(&mut h, "Replace");
+    assert!(on(&h), "Replace compares them at first");
+    assert_eq!(found(&h), 1, "the matches shown are Replace's");
+    press(&mut h, "Replace All");
+    assert_eq!(body(&h), "x bàn bán bạn");
     h.state_mut().run("edit.undo", json!({})).unwrap();
-    assert_eq!(body(&h), before);
-    h.get_by_label("Match diacritics").click();
-    h.run_steps(2);
-    h.get_by_label("Replace All").click();
-    h.run_steps(2);
-    let after = body(&h).to_lowercase();
-    assert_eq!(after.matches('x').count(), 3, "every spelling: {after}");
-    assert!(h.query_all_by_label_contains("We made 3 replacements").next().is_some(), "the dialog says how many");
+    press(&mut h, "Match diacritics");
+    press(&mut h, "Replace All");
+    assert_eq!(body(&h), "x x x x", "every spelling when it is off");
+    assert!(h.query_all_by_label_contains("We made 4 replacements").next().is_some(), "the dialog says how many");
     h.state_mut().run("edit.undo", json!({})).unwrap();
-    assert_eq!(body(&h), before, "one undo step");
+    assert_eq!(body(&h), "ban bàn bán bạn", "one undo step");
+    // Each tab keeps its own: Find on, Replace off.
+    press(&mut h, "Find");
+    assert!(!on(&h));
+    press(&mut h, "Match diacritics");
+    press(&mut h, "Find Next");
+    assert_eq!(found(&h), 1);
+    press(&mut h, "Replace");
+    assert!(!on(&h), "Replace's choice is still its own");
+    assert_eq!(found(&h), 4);
 }
