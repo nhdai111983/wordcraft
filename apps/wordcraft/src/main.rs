@@ -556,7 +556,11 @@ fn open_non_unicode(app: &mut WordApp, path: &std::path::Path) {
         .and_then(|bytes| app.open_from_platform(&name, Some(&wordcraft_engine::cmd::insert::base64_encode(&bytes))));
     match opened {
         // Not when it waits for a password: that open names the document itself.
-        Ok(r) if r.get("pending").is_none() && !wordcraft_ui_egui::documents::is_word_template(&name) => app.session.path = Some(path.into()),
+        // Nor for a damaged file: what could be read of it is a new document, and Save must not write
+        // it over the file.
+        Ok(r) if r.get("pending").is_none() && r["repaired"] != true && !wordcraft_ui_egui::documents::is_word_template(&name) => {
+            app.session.path = Some(path.into());
+        }
         Ok(_) => {}
         Err(e) => {
             app.report_open_failure(&name, &e);
@@ -812,6 +816,15 @@ mod tests {
         // A file that can't be read is a warning, as one that fails to open by name is.
         open_non_unicode(&mut app, &dir.join(std::ffi::OsString::from_vec(b"gon\xe9.txt".to_vec())));
         assert_eq!(app.session.path.as_deref(), Some(path.as_path()));
+
+        // A damaged one opens as a new document: Save has no file to write it over.
+        let mut damaged = wordcraft_engine::io::save_bytes("a.docx", &wordcraft_doc::Document::from_text("Kept text")).unwrap();
+        let directory = damaged.windows(4).position(|w| w == b"PK\x01\x02").unwrap();
+        damaged.truncate(directory);
+        let bad = dir.join(std::ffi::OsString::from_vec(b"bad\xe9.docx".to_vec()));
+        std::fs::write(&bad, damaged).unwrap();
+        open_non_unicode(&mut app, &bad);
+        assert_eq!((app.session.path.as_ref(), app.session.doc.plain_text(wordcraft_doc::StoryRef::Body).trim()), (None, "Kept text"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

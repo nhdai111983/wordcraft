@@ -87,7 +87,7 @@ pub(crate) fn body(ui: &mut egui::Ui, name: &str, lost: &[(&'static str, usize)]
 
 #[cfg(test)]
 mod tests {
-    use egui_kittest::kittest::Queryable;
+    use egui_kittest::kittest::{NodeT, Queryable};
     use serde_json::json;
     use wordcraft_engine::Session;
 
