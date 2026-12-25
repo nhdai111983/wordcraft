@@ -342,6 +342,12 @@ pub enum Dialog {
         name: String,
         lost: Vec<(&'static str, usize)>,
     },
+    /// NexusOffice: Save found that another program changed the file `name` (`nexus_file_changed`).
+    FileChanged {
+        name: String,
+        #[serde(skip)]
+        waiting: crate::nexus_file_changed::Waiting,
+    },
     /// "Do you want to save changes?" before a user's New, Open, Close, Envelopes, Labels or
     /// Finish & Merge replaces the document (see [`WordApp::run`]); `then` runs once it is
     /// answered (`ui.saveChanges`), and only while the document it asked about
@@ -566,6 +572,7 @@ impl Dialog {
             Dialog::SaveChanges { .. } => "saveChanges",
             Dialog::DiscardRecovery { .. } => "discardRecovery",
             Dialog::Repaired { .. } => "repaired",
+            Dialog::FileChanged { .. } => "fileChanged",
             Dialog::RecipientList { .. } => "recipientList",
             Dialog::SelectTable { .. } => "selectTable",
             Dialog::InsertMergeField { .. } => "insertMergeField",

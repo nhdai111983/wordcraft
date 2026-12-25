@@ -389,6 +389,15 @@ impl WordApp {
                 file_dialogs::Asked::Busy => Ok(json!({"saved": false})),
             };
         }
+        // NexusOffice: a Save over a file another program changed asks first.
+        if id == "file.save"
+            && params.get("path").is_none_or(Value::is_null)
+            && self.session.path.is_some()
+            && self.has_document()
+            && self.services.download.is_none()
+        {
+            return self.save_or_ask(params, None);
+        }
         // Opening a file, or a new document from a template, reads a file that may be protected.
         let retry = matches!(id, "file.open" | "file.newFromTemplate").then(|| params.clone());
         let retry_path = retry.clone();
@@ -884,6 +893,7 @@ impl WordApp {
                 };
                 return Some(self.answer_save_changes(choice));
             }
+            "ui.fileChanged" => return Some(self.answer_file_changed(s("answer").unwrap_or(""))),
             "ui.openFileDialog" => {
                 self.open_dialog();
                 json!({})
@@ -1268,6 +1278,7 @@ pub(crate) fn works_without_document(id: &str) -> bool {
             | "ui.animations"
             | "ui.language"
             | "ui.saveChanges"
+            | "ui.fileChanged"
             | "ui.openFileDialog"
             | "ui.printCancel"
             | "ui.fileBrowser"

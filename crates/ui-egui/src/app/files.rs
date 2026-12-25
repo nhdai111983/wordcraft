@@ -35,9 +35,10 @@ impl WordApp {
                     file_dialogs::Asked::Busy => Ok(json!({"done": false})),
                 };
             }
-            SaveChoice::Save => match self.save_for_prompt() {
+            SaveChoice::Save => match self.save_for_prompt(&then, &params) {
                 Ok(PromptSave::Saved) => true,
                 Ok(PromptSave::NotSaved) => false,
+                Ok(PromptSave::Asked) => return Ok(json!({"pending": "fileChanged"})),
                 // The browser's picker finishes later: the command waits for it (#1315).
                 Ok(PromptSave::Later(ticket)) => {
                     let rev = self.session.rev();
@@ -62,8 +63,11 @@ impl WordApp {
     /// file locked by another app, a missing folder) is the save's error ([`Self::save_failed`]
     /// tells the user).
     /// In the browser the save picker may write the file later ([`PromptSave::Later`], #1315).
-    fn save_for_prompt(&mut self) -> Result<PromptSave, String> {
-        let v = self.execute("file.save", json!({}))?;
+    fn save_for_prompt(&mut self, then: &str, params: &Value) -> Result<PromptSave, String> {
+        let v = self.save_or_ask(json!({}), Some((then.to_string(), params.clone())))?;
+        if v.get("pending").is_some() {
+            return Ok(PromptSave::Asked);
+        }
         let saved = v.get("saved").and_then(Value::as_bool) == Some(true) || v.get("downloaded").is_some();
         if !self.safely_saved(saved) {
             return Ok(PromptSave::NotSaved);

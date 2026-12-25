@@ -99,7 +99,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .pure(),
         CommandSpec::new("file.save", "Save", "File", save)
             .key("Mod+S / Shift+F12 / Alt+Shift+F2")
-            .params(r#"{"path"?: string, "password"?: string (encrypt this and later saves with it, as file.encrypt does), "markup"?: bool (Print Markup for a PDF, PNG, HTML, Markdown or text copy: comments shown; default file.printMarkup), "format"?: "wordml2003" (an .xml file as a Word 2003 XML Document) | "flatopc" (as a Word XML Document, the default; saving over a Word 2003 XML file keeps that format), "strict"?: bool (a .pdf or .png only: refuse, writing nothing, if a character can't be drawn or a picture is missing; see file.strictReport), "ifUnchanged"?: bool (AutoSave: refuse, writing nothing, if the document's own file was changed or removed by another program since it was opened or saved here)}"#)
+            .params(r#"{"path"?: string, "password"?: string (encrypt this and later saves with it, as file.encrypt does), "markup"?: bool (Print Markup for a PDF, PNG, HTML, Markdown or text copy: comments shown; default file.printMarkup), "format"?: "wordml2003" (an .xml file as a Word 2003 XML Document) | "flatopc" (as a Word XML Document, the default; saving over a Word 2003 XML file keeps that format), "strict"?: bool (a .pdf or .png only: refuse, writing nothing, if a character can't be drawn or a picture is missing; see file.strictReport), "ifUnchanged"?: bool (AutoSave: refuse, writing nothing, if the document's own file was changed or removed by another program since it was opened or saved here), "whenChanged"?: "refuse" (write nothing and return {"saved": false, "changedOnDisk": true} if another program changed the document's own file; a removed file is written again)} → {"saved", "path", "encrypted", "rewritten", "changedOnDisk": bool (another program had changed the document's own file since it was opened or saved here, and this save wrote over it)}"#)
             .pure(),
         CommandSpec::new("file.saveAs", "Save As", "File", save_as).key(super::mac_or("F12 / Mod+Shift+S", "F12 / Alt+F2")).params(r#"{"path": string, "password"?: string, "markup"?: bool, "format"?: string (as file.save), "strict"?: bool (as file.save)}"#).pure(),
         // Pure: the password must not land in Repeat or a recorded macro, and it isn't an edit
@@ -271,7 +271,7 @@ fn open(s: &mut Session, v: &Value) -> CmdResult {
     // replaces while it is being read then no longer matches, and AutoSave leaves it (#7069).
     let disk_stamp = if p::str(v, "data").is_none() { crate::io::file_stamp(std::path::Path::new(path)) } else { None };
     // An empty file opens as a new blank document that saves back to it (#1384).
-    let crate::io::Opened { doc, encrypted, repaired, lost } = read_document(s, path, v)?;
+    let crate::io::Opened { doc, encrypted, repaired, lost, content } = read_document(s, path, v)?;
     match s.used_because() {
         None => s.set_document(doc),
         Some(why) => {
@@ -290,7 +290,7 @@ fn open(s: &mut Session, v: &Value) -> CmdResult {
         s.dirty = true;
     } else {
         s.path = Some(path.into());
-        s.disk_stamp = disk_stamp;
+        s.disk_stamp = disk_stamp.map(|stamp| stamp.with_content(content));
     }
     // A Markdown file's own text, for the view to show and Save to write back as it is.
     if super::md_source::is_markdown_file(std::path::Path::new(path)) {
@@ -334,7 +334,7 @@ fn markdown_file_text(path: &str, v: &Value) -> super::md_source::FileText {
 /// in the editing language.
 fn read_document(s: &Session, path: &str, v: &Value) -> Result<crate::io::Opened, CmdError> {
     let password = p::str(v, "password");
-    let blank = |doc| crate::io::Opened { doc, encrypted: false, repaired: false, lost: Vec::new() };
+    let blank = |doc| crate::io::Opened { doc, encrypted: false, repaired: false, lost: Vec::new(), content: Some(crate::io::content_hash(&[])) };
     let mut opened = if let Some(data) = p::str(v, "data") {
         let bytes = super::insert::base64_decode(data).ok_or_else(|| CmdError::Params("bad base64".into()))?;
         if bytes.is_empty() {
@@ -362,7 +362,13 @@ use crate::io::open_path_repairing as open_file;
 /// On the web a file only arrives as `data`: this is the error of a bare path.
 #[cfg(target_arch = "wasm32")]
 fn open_file(path: &std::path::Path, password: Option<&str>, region: &wordcraft_geom::Region) -> Result<crate::io::Opened, String> {
-    crate::io::open_path_in(path, password, region).map(|(doc, encrypted)| crate::io::Opened { doc, encrypted, repaired: false, lost: Vec::new() })
+    crate::io::open_path_in(path, password, region).map(|(doc, encrypted)| crate::io::Opened {
+        doc,
+        encrypted,
+        repaired: false,
+        lost: Vec::new(),
+        content: None,
+    })
 }
 
 /// What a damaged file lost, as `file.open` and `file.checkDamage` report it.
@@ -468,16 +474,31 @@ fn save(s: &mut Session, v: &Value) -> CmdResult {
     // would be lost without a word (#7069). Checked again just before the new bytes replace the
     // file (`unchanged`); first here, so a changed file costs no serializing. A save the user asks
     // for writes as before.
-    let own_conditional = p::bool(v, "ifUnchanged") == Some(true) && s.path.as_deref() == Some(path.as_path());
-    let unchanged = if own_conditional { s.disk_stamp } else { None };
+    let own_file = s.path.as_deref() == Some(path.as_path());
+    let own_conditional = p::bool(v, "ifUnchanged") == Some(true) && own_file;
+    // NexusOffice: the window's Save (`whenChanged`) writes nothing either, and asks the user; any
+    // other caller is told that it wrote over another program's changes.
+    let refuse = match p::str(v, "whenChanged") {
+        None => false,
+        Some("refuse") => own_file,
+        Some(_) => return Err(CmdError::Params("`whenChanged` can only be \"refuse\"".into())),
+    };
+    let changed = |s: &Session| own_file && s.disk_stamp.is_some_and(|stamp| crate::io::changed_on_disk(&path, &stamp));
+    let refused = || Ok(json!({"saved": false, "changedOnDisk": true, "path": path.to_string_lossy()}));
+    let changed_on_disk = changed(s);
+    if refuse && changed_on_disk {
+        return refused();
+    }
+    let unchanged = if own_conditional || refuse { s.disk_stamp } else { None };
     let name = || path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy()).to_string();
     // Without a record of how the file looked (it was missing a moment when it was read, say),
     // nothing says another program left it alone: no conditional write over it.
     if own_conditional && unchanged.is_none() {
         return Err(CmdError::Failed(format!("{} could not be checked against the file as it was opened or saved here", name())));
     }
-    if let Some(stamp) = unchanged
-        && crate::io::file_stamp(&path) != Some(stamp)
+    if own_conditional
+        && let Some(stamp) = unchanged
+        && !crate::io::same_on_disk(&path, &stamp)
     {
         return Err(CmdError::Failed(format!("`{}` was changed or removed by another program after it was opened or saved here", name())));
     }
@@ -517,6 +538,7 @@ fn save(s: &mut Session, v: &Value) -> CmdResult {
     let copy = super::insert::saved_copy(s);
     // A Markdown file's own text goes back as it is while it still says what the document holds;
     // once it doesn't (an edit in the formatted view), the document is written out again.
+    let unchanged = unchanged.map(|stamp| crate::io::Expected { stamp, or_gone: !own_conditional });
     let exact = super::md_source::text_to_save(s, &path, opts.markup);
     let rewritten = exact.is_none() && !s.md_file.is_empty() && super::md_source::is_markdown_file(&path);
     let written = match &exact {
@@ -527,6 +549,10 @@ fn save(s: &mut Session, v: &Value) -> CmdResult {
         Ok(stamp) => stamp,
         Err(e) => {
             (s.doc.settings.zoom, s.doc.core.last_modified_by, s.doc.core.created, s.doc.core.modified, s.doc.core.revision) = before_stamp;
+            // Changed between the look above and the write.
+            if refuse && changed(s) {
+                return refused();
+            }
             return Err(CmdError::Failed(e));
         }
     };
@@ -534,7 +560,6 @@ fn save(s: &mut Session, v: &Value) -> CmdResult {
     // A save in a format that doesn't keep everything (plain text, Markdown, a page image) is a
     // copy, except over the document's own file: a note.txt opened and saved is saved (#2376).
     // A Markdown file saved as another one loses nothing its own save wouldn't: it moves there.
-    let own_file = s.path.as_deref() == Some(path.as_path());
     let markdown_to_markdown = super::md_source::is_markdown_file(&path) && s.path.as_deref().is_some_and(super::md_source::is_markdown_file);
     if own_file || markdown_to_markdown || ["docx", "docm", "dotx", "dotm", "odt", "ott", "fodt", "rtf", "json", "xml"].contains(&ext.as_str()) {
         s.path = Some(path.clone());
@@ -545,7 +570,7 @@ fn save(s: &mut Session, v: &Value) -> CmdResult {
         // What the file holds now.
         s.md_file = super::md_source::FileText::saved(exact.filter(|_| super::md_source::is_markdown_file(&path)));
     }
-    Ok(json!({"saved": true, "path": path.to_string_lossy(), "encrypted": encrypted, "rewritten": rewritten}))
+    Ok(json!({"saved": true, "path": path.to_string_lossy(), "encrypted": encrypted, "rewritten": rewritten, "changedOnDisk": changed_on_disk}))
 }
 
 /// Does `path` hold a Word 2003 XML Document already (so a plain save keeps that format)?

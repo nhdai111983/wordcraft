@@ -21,6 +21,8 @@ mod ime_noop;
 mod nexus_case;
 #[cfg(not(target_arch = "wasm32"))]
 mod nexus_damaged;
+#[cfg(not(target_arch = "wasm32"))]
+mod nexus_file_changed;
 mod nexus_find_marks;
 mod page_number_formats_in_lists;
 mod para_tools;
