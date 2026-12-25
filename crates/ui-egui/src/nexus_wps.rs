@@ -1031,6 +1031,28 @@ mod tests {
         }
     }
 
+    /// View › Show: the check boxes stand in columns, 8 pt or more apart, every row on one line.
+    #[test]
+    fn view_check_boxes_stand_in_columns() {
+        for lang in ["vi", "en"] {
+            if lang == "vi" && !crate::i18n::catalogs_embedded() {
+                continue;
+            }
+            let mut h = harness((1600.0, 900.0), lang, |a| a.ui.tab = "View".into());
+            h.run_steps(30);
+            let l = crate::i18n::Lang::from_code(lang).expect("embedded");
+            let rect = |name: &str| h.get_by_role_and_label(egui::accesskit::Role::CheckBox, crate::i18n::tr(l, name)).rect();
+            let (ruler, grid, nav, white) = (rect("Ruler"), rect("Gridlines"), rect("Navigation Pane"), rect("Hide White Space"));
+            assert!(
+                (ruler.min.x - nav.min.x).abs() < 0.6 && (grid.min.x - white.min.x).abs() < 0.6,
+                "{lang}: columns {ruler:?} {nav:?} {grid:?} {white:?}"
+            );
+            assert!((ruler.center().y - grid.center().y).abs() < 0.6 && (nav.center().y - white.center().y).abs() < 0.6, "{lang}: rows");
+            assert!(grid.min.x - ruler.max.x.max(nav.max.x) >= 8.0, "{lang}: {} pt between the columns", grid.min.x - ruler.max.x.max(nav.max.x));
+            assert!(nav.min.y >= ruler.max.y && strip_rows(&h).contains(&white.max.y), "{lang}: two whole rows");
+        }
+    }
+
     #[test]
     fn groups_fit_from_the_first_and_unknown_widths_are_drawn() {
         assert_eq!(fit_groups(&[], 100.0), usize::MAX);
