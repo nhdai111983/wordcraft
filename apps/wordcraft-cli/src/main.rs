@@ -17,7 +17,7 @@ const USAGE: &str = "\
 nexus-docs-cli — Nexus Docs from the command line
 
 USAGE:
-  nexus-docs-cli convert <in> <out> [--markup] [--update-fields] [--strict] [--format wordml2003|flatopc]
+  nexus-docs-cli convert <in> <out> [--markup] [--update-fields] [--strict] [--repair] [--format wordml2003|flatopc]
                                               convert between formats (docx, doc [read], pdf, odt, rtf, html, md, tex, txt, json, png,
                                               xml); --update-fields refreshes unlocked fields before saving
                                               (if protection blocks updates, they are skipped with a warning);
@@ -27,7 +27,9 @@ USAGE:
                                               tracked changes in pdf/png, a comment list in html/md/txt;
                                               --strict (pdf or png output only) writes nothing and exits 3
                                               if a character can't be drawn or a picture is missing or
-                                              undecodable; the report is on stderr, with one JSON line
+                                              undecodable; the report is on stderr, with one JSON line;
+                                              --repair converts what can be read of a damaged Word file and
+                                              lists the parts lost on stderr (without it such a file is an error)
   nexus-docs-cli info <file>                   pages, words, paragraphs, properties (JSON)
   nexus-docs-cli text <file>                   plain text
   nexus-docs-cli inspect <file>                document structure (JSON)
@@ -112,6 +114,20 @@ fn open(path: &Path, password: Option<&str>) -> Result<Session, Failure> {
         s.password = password.map(wordcraft_engine::io::Password::new);
     }
     Ok(s)
+}
+
+/// `convert --repair`: [`open`], but a damaged Word file opens with what can be read of it, and
+/// the parts lost are listed on stderr.
+fn open_repairing(path: &Path, password: Option<&str>) -> Result<Session, Failure> {
+    let opened = wordcraft_engine::io::open_path_repairing(path, password, &system_region()).map_err(engine_error)?;
+    if !opened.repaired {
+        return open(path, password);
+    }
+    eprintln!("{} is damaged: only what could be read of it is converted", escape_text(&path.to_string_lossy(), false));
+    for l in &opened.lost {
+        eprintln!("  {}: {}", l.kind.code(), escape_text(&l.part, false));
+    }
+    Ok(session(opened.doc))
 }
 
 /// The commands that open a file, and which positional argument it is, excluding option values.
@@ -326,6 +342,7 @@ const CONVERT_OPTIONS: &[OptionSpec] = &[
     OptionSpec { name: "--markup", takes_value: false },
     OptionSpec { name: "--format", takes_value: true },
     OptionSpec { name: "--update-fields", takes_value: false },
+    OptionSpec { name: "--repair", takes_value: false },
     OptionSpec { name: "--strict", takes_value: false },
     OptionSpec { name: "--password", takes_value: true },
     OptionSpec { name: "--password-file", takes_value: true },
@@ -497,7 +514,14 @@ fn run_convert(rest: &[String], open: impl Fn(&str, Option<&str>) -> Result<Sess
         return Err("convert: --strict needs a .pdf or .png output".into());
     }
     let password = password_from(rest)?;
-    let mut s = open(&i, password.as_deref())?;
+    let mut s = if rest.iter().any(|a| a == "--repair") {
+        if std::fs::canonicalize(&o).is_ok_and(|out| std::fs::canonicalize(&i).is_ok_and(|input| input == out)) {
+            return Err("convert: --repair never writes over the damaged file; name another output".into());
+        }
+        open_repairing(Path::new(&i), password.as_deref())?
+    } else {
+        open(&i, password.as_deref())?
+    };
     if rest.iter().any(|a| a == "--update-fields") {
         update_fields(&mut s)?;
     }

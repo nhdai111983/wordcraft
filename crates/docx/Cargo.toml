@@ -17,6 +17,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 # NexusOffice: renames the application in the packages craft-docx and craft-odf write (src/nexus.rs).
 craft-zip = { workspace = true }
+# NexusOffice: reads what is left of a damaged deflate stream (src/repair/scan.rs).
+miniz_oxide = { workspace = true }
 
 [dev-dependencies]
 wordcraft-doc = { workspace = true, features = ["test-support"] }

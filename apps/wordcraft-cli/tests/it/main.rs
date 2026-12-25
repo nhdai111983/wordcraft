@@ -6,5 +6,6 @@ mod help;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod non_utf8_args;
 mod picture_then_typing;
+mod repair;
 mod strict;
 mod text_tracked;

@@ -35,7 +35,7 @@ use bookmarks::bookmark_at_caret;
 use bookmarks::bookmark_names;
 pub use chrome::show;
 pub(crate) use chrome::{
-    block_behind, buttons, cancel_key_pressed, color_menu, drag_by_title_bar, forget_nudge, ok_cancel_responses, release_keyboard,
+    block_behind, button_row, buttons, cancel_key_pressed, color_menu, drag_by_title_bar, forget_nudge, ok_cancel_responses, release_keyboard,
 };
 pub(crate) use dispatch::search_results;
 pub(crate) use find::swallow_shortcut_text;
@@ -336,6 +336,12 @@ pub enum Dialog {
         id: String,
         name: String,
     },
+    /// NexusOffice: the file `name` was damaged and what could be read of it is open; `lost` is
+    /// what is missing, a line each (`nexus_repaired`).
+    Repaired {
+        name: String,
+        lost: Vec<String>,
+    },
     /// "Do you want to save changes?" before a user's New, Open, Close, Envelopes, Labels or
     /// Finish & Merge replaces the document (see [`WordApp::run`]); `then` runs once it is
     /// answered (`ui.saveChanges`), and only while the document it asked about
@@ -559,6 +565,7 @@ impl Dialog {
             Dialog::FontDownload { .. } => "fontDownload",
             Dialog::SaveChanges { .. } => "saveChanges",
             Dialog::DiscardRecovery { .. } => "discardRecovery",
+            Dialog::Repaired { .. } => "repaired",
             Dialog::RecipientList { .. } => "recipientList",
             Dialog::SelectTable { .. } => "selectTable",
             Dialog::InsertMergeField { .. } => "insertMergeField",

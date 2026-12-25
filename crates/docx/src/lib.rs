@@ -7,6 +7,7 @@
 mod fit;
 mod model_bridge;
 pub mod nexus;
+pub mod repair;
 
 pub use craft_docx::{
     DEFAULT_SPIN_COUNT, DocxError, EmbeddedFont, Flavor, MAX_PASSWORD_CHARS, MAX_SOURCES, MAX_XML_FILE, PASSWORD_REQUIRED, PasswordCheck,
@@ -54,6 +55,10 @@ pub fn read_with_password(bytes: &[u8], password: Option<&str>) -> Result<wordcr
 
 /// Read a package with options.
 pub fn read_with(bytes: &[u8], opts: &ReadOptions) -> Result<wordcraft_doc::Document, DocxError> {
+    from_shared_model(read_shared(bytes, opts)?)
+}
+
+fn read_shared(bytes: &[u8], opts: &ReadOptions) -> Result<craft_wordmodel::Document, DocxError> {
     let bridge_importer = |shared_chunk: &craft_docx::AltChunk| -> Option<craft_wordmodel::Document> {
         let importer = opts.chunks?;
         let chunk = AltChunk { content_type: shared_chunk.content_type, part: shared_chunk.part, bytes: shared_chunk.bytes };
@@ -64,8 +69,7 @@ pub fn read_with(bytes: &[u8], opts: &ReadOptions) -> Result<wordcraft_doc::Docu
     let shared_opts =
         craft_docx::ReadOptions { password: opts.password, chunks: opts.chunks.as_ref().map(|_| &bridge_importer as craft_docx::ChunkImporter) };
 
-    let shared = craft_docx::read_with(bytes, &shared_opts)?;
-    from_shared_model(shared)
+    craft_docx::read_with(bytes, &shared_opts)
 }
 
 /// Read a Word XML file (`.xml`).

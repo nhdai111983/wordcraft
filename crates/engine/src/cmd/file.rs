@@ -92,7 +92,10 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("file.new", "New", "File", new).key("Mod+N").params(r#"{"template"?: "blank|sample|letter|resume|report"}"#).pure(),
         CommandSpec::new("file.open", "Open", "File", open)
             .key("Mod+O / Mod+F12 / Mod+Alt+F2")
-            .params(r#"{"path": string, "data"?: base64 (the file's bytes; `path` then only names it), "password"?: string (for a password-protected Word or OpenDocument text file)}"#)
+            .params(r#"{"path": string, "data"?: base64 (the file's bytes; `path` then only names it), "password"?: string (for a password-protected Word or OpenDocument text file)} → {"path", "paragraphs", "words", "encrypted", "alreadyOpen", "id", "repaired": bool (the Word file is damaged: what could be read is open as a new document without a file, and the file is untouched), "lost": [{"part", "state": "missing" | "unreadable" | "partial" (what could be read was kept)}]}"#)
+            .pure(),
+        CommandSpec::new("file.checkDamage", "Check File for Damage", "Agents", check_damage)
+            .params(r#"{"path": string, "data"?: base64, "password"?: string} (as file.open, which this doesn't do) → {"path", "damaged": bool, "lost": [{"part", "state"}] (as file.open; empty when only the zip directory was damaged), "words": n (words that can be read)}; an error when no text can be read"#)
             .pure(),
         CommandSpec::new("file.save", "Save", "File", save)
             .key("Mod+S / Shift+F12 / Alt+Shift+F2")
@@ -268,7 +271,7 @@ fn open(s: &mut Session, v: &Value) -> CmdResult {
     // replaces while it is being read then no longer matches, and AutoSave leaves it (#7069).
     let disk_stamp = if p::str(v, "data").is_none() { crate::io::file_stamp(std::path::Path::new(path)) } else { None };
     // An empty file opens as a new blank document that saves back to it (#1384).
-    let (doc, encrypted) = read_document(s, path, v)?;
+    let crate::io::Opened { doc, encrypted, repaired, lost } = read_document(s, path, v)?;
     match s.used_because() {
         None => s.set_document(doc),
         Some(why) => {
@@ -279,8 +282,16 @@ fn open(s: &mut Session, v: &Value) -> CmdResult {
     if let Some(z) = s.doc.settings.zoom {
         super::view::restore_zoom(s, z);
     }
-    s.path = Some(path.into());
-    s.disk_stamp = disk_stamp;
+    if repaired {
+        // A copy without a file: Save asks where to write, so it can't put what is left of the
+        // document over the damaged file.
+        let stem = std::path::Path::new(path).file_stem().map_or_else(|| path.into(), |n| n.to_string_lossy());
+        s.file_name = Some(format!("{stem} (Repaired)"));
+        s.dirty = true;
+    } else {
+        s.path = Some(path.into());
+        s.disk_stamp = disk_stamp;
+    }
     // A Markdown file's own text, for the view to show and Save to write back as it is.
     if super::md_source::is_markdown_file(std::path::Path::new(path)) {
         s.md_file = markdown_file_text(path, v);
@@ -290,7 +301,7 @@ fn open(s: &mut Session, v: &Value) -> CmdResult {
         s.password = password.map(crate::io::Password::new);
     }
     Ok(
-        json!({"path": path, "paragraphs": s.doc.paragraph_count(), "words": s.doc.word_count(), "encrypted": encrypted, "alreadyOpen": false, "id": s.document_id()}),
+        json!({"path": path, "paragraphs": s.doc.paragraph_count(), "words": s.doc.word_count(), "encrypted": encrypted, "alreadyOpen": false, "id": s.document_id(), "repaired": repaired, "lost": lost_parts(&lost)}),
     )
 }
 
@@ -321,27 +332,49 @@ fn markdown_file_text(path: &str, v: &Value) -> super::md_source::FileText {
 /// `file.newFromTemplate` read. An empty file (File Explorer's New › Microsoft Word Document makes
 /// one) is a new blank document (#1384). Plain text and Markdown carry no language, so they are
 /// in the editing language.
-fn read_document(s: &Session, path: &str, v: &Value) -> Result<(Document, bool), CmdError> {
+fn read_document(s: &Session, path: &str, v: &Value) -> Result<crate::io::Opened, CmdError> {
     let password = p::str(v, "password");
-    let (mut doc, encrypted) = if let Some(data) = p::str(v, "data") {
+    let blank = |doc| crate::io::Opened { doc, encrypted: false, repaired: false, lost: Vec::new() };
+    let mut opened = if let Some(data) = p::str(v, "data") {
         let bytes = super::insert::base64_decode(data).ok_or_else(|| CmdError::Params("bad base64".into()))?;
         if bytes.is_empty() {
-            (normal_document(s), false)
+            blank(normal_document(s))
         } else {
-            crate::io::open_bytes_in(path, &bytes, password, &s.region()).map_err(CmdError::Failed)?
+            crate::io::open_bytes_repairing(path, &bytes, password, &s.region()).map_err(CmdError::Failed)?
         }
     } else if crate::io::is_empty_file(std::path::Path::new(path)) {
-        (normal_document(s), false)
+        blank(normal_document(s))
     } else {
-        crate::io::open_path_in(std::path::Path::new(path), password, &s.region()).map_err(CmdError::Failed)?
+        open_file(std::path::Path::new(path), password, &s.region()).map_err(CmdError::Failed)?
     };
     let ext = std::path::Path::new(path).extension().and_then(std::ffi::OsStr::to_str).unwrap_or("").to_ascii_lowercase();
     if let Some(lang) = s.prefs.default_language.as_ref().or(s.editing_lang.as_ref())
         && matches!(ext.as_str(), "txt" | "text" | "md" | "markdown")
     {
-        Arc::make_mut(&mut doc.styles).default_chr.lang = Some(lang.clone());
+        Arc::make_mut(&mut opened.doc.styles).default_chr.lang = Some(lang.clone());
     }
-    Ok((doc, encrypted))
+    Ok(opened)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+use crate::io::open_path_repairing as open_file;
+
+/// On the web a file only arrives as `data`: this is the error of a bare path.
+#[cfg(target_arch = "wasm32")]
+fn open_file(path: &std::path::Path, password: Option<&str>, region: &wordcraft_geom::Region) -> Result<crate::io::Opened, String> {
+    crate::io::open_path_in(path, password, region).map(|(doc, encrypted)| crate::io::Opened { doc, encrypted, repaired: false, lost: Vec::new() })
+}
+
+/// What a damaged file lost, as `file.open` and `file.checkDamage` report it.
+fn lost_parts(lost: &[wordcraft_docx::repair::Loss]) -> Value {
+    lost.iter().map(|l| json!({"part": l.part, "state": l.kind.code()})).collect()
+}
+
+/// `file.checkDamage`: what `file.open` could read of a damaged file, without opening it.
+fn check_damage(s: &mut Session, v: &Value) -> CmdResult {
+    let path = p::req_str(v, "path")?;
+    let opened = read_document(s, path, v)?;
+    Ok(json!({"path": path, "damaged": opened.repaired, "lost": lost_parts(&opened.lost), "words": opened.doc.word_count()}))
 }
 
 /// File › New from a template (#2852): a new, untitled document with the template's content,
@@ -352,7 +385,7 @@ fn read_document(s: &Session, path: &str, v: &Value) -> Result<(Document, bool),
 /// saving it asks where to write, and a protected template's password doesn't come along.
 pub(crate) fn new_from_template(s: &mut Session, v: &Value) -> CmdResult {
     let path = p::req_str(v, "path")?;
-    let (mut doc, _) = read_document(s, path, v)?;
+    let crate::io::Opened { mut doc, repaired, lost, .. } = read_document(s, path, v)?;
     doc.settings.attached_template = Some(path.to_string());
     if p::bool(v, "replaceBlank") == Some(true) && s.used_because().is_none() {
         s.set_document(doc);
@@ -360,7 +393,12 @@ pub(crate) fn new_from_template(s: &mut Session, v: &Value) -> CmdResult {
         s.add_document(doc);
     }
     s.dirty = true;
-    sel_result(s)
+    let mut r = sel_result(s)?;
+    if repaired && let Some(o) = r.as_object_mut() {
+        o.insert("repaired".into(), json!(true));
+        o.insert("lost".into(), lost_parts(&lost));
+    }
+    Ok(r)
 }
 
 /// Close a document with no window to ask about it (agents, headless sessions).

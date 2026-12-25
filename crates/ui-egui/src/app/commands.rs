@@ -411,6 +411,9 @@ impl WordApp {
                 crate::i18n::tr(lang, "This document uses old TCVN3 or VNI fonts: Review › Convert Encoding turns it into Unicode.").to_string(),
             );
         }
+        if let (Ok(v), Some(params)) = (&r, &retry_path) {
+            crate::nexus_repaired::opened(self, id, params.get("path").and_then(Value::as_str).unwrap_or(""), v);
+        }
         // Whoever asked, a failed open names the file and the cause (#1103).
         if let (Err(e), Some(params)) = (&r, retry_path) {
             let path = params.get("path").and_then(Value::as_str).unwrap_or("");
