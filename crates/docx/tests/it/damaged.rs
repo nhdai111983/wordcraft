@@ -6,7 +6,7 @@ use proptest::prelude::*;
 use wordcraft_doc::numbering::ListKind;
 use wordcraft_doc::props::{CharProps, NumRef};
 use wordcraft_doc::{Block, Document, Paragraph, StoryRef};
-use wordcraft_docx::repair::{Loss, LossKind, damage, repair};
+use wordcraft_docx::repair::{Loss, LossKind, read_checked, repair};
 use wordcraft_docx::{read, write};
 
 const W_NS: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#;
@@ -45,6 +45,11 @@ fn parts_of(package: &[u8]) -> Parts {
 
 fn text(d: &Document) -> String {
     d.plain_text(StoryRef::Body)
+}
+
+/// What a file that opens lost without a word.
+fn damage(bytes: &[u8]) -> Vec<Loss> {
+    read_checked(bytes, &Default::default()).unwrap().1
 }
 
 fn fixed(bytes: &[u8]) -> Option<(Document, Vec<Loss>)> {
@@ -246,7 +251,7 @@ proptest! {
                 *x ^= bits;
             }
         }
-        let _ = damage(&b);
+        let _ = read_checked(&b, &Default::default());
         if let Some((d, _)) = fixed(&b) {
             prop_assert!(read(&write(&d).unwrap()).is_ok());
         }

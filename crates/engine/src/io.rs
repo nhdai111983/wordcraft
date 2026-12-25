@@ -224,20 +224,28 @@ pub struct Opened {
 /// (`.docx`, `.docm`, `.dotx`, `.dotm`), and finds the parts a package that opens has lost. When
 /// no text can be read the error is [`open_bytes_in`]'s. An encrypted package isn't repaired.
 pub fn open_bytes_repairing(name: &str, bytes: &[u8], password: Option<&str>, region: &wordcraft_geom::Region) -> Result<Opened, String> {
-    let package = is_word_package(&ext_of(name)) || bytes.starts_with(ZIP_SIG);
-    let read = open_bytes_in(name, bytes, password, region);
-    let damaged = match &read {
-        _ if !package || bytes.starts_with(OLE_SIG) => false,
-        Ok((_, encrypted)) => !encrypted && !wordcraft_docx::repair::damage(bytes).is_empty(),
-        Err(_) => true,
+    let zip = bytes.starts_with(ZIP_SIG);
+    // As `open_bytes_in` reads a Word package, noting what the reader leaves out.
+    let (read, lost) = if zip && is_word_package(&ext_of(name)) {
+        match wordcraft_docx::repair::read_checked(bytes, &docx_options(None)) {
+            Ok((mut doc, lost)) => {
+                opened(&mut doc);
+                load_embedded_fonts(&doc);
+                (Ok((doc, false)), lost)
+            }
+            Err(e) => (Err(e.to_string()), Vec::new()),
+        }
+    } else {
+        (open_bytes_in(name, bytes, password, region), Vec::new())
     };
+    let package = !bytes.starts_with(OLE_SIG) && (zip || is_word_package(&ext_of(name)));
+    let damaged = !lost.is_empty() || (package && read.is_err());
     if damaged && let Some((mut doc, lost)) = wordcraft_docx::repair::repair(bytes, &docx_options(None)) {
         opened(&mut doc);
         load_embedded_fonts(&doc);
         return Ok(Opened { doc, encrypted: false, repaired: true, lost });
     }
     let (doc, encrypted) = read?;
-    let lost = if damaged { wordcraft_docx::repair::damage(bytes) } else { Vec::new() };
     Ok(Opened { doc, encrypted, repaired: damaged, lost })
 }
 

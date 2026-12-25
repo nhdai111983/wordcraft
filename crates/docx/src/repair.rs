@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use craft_xml::{El, Local};
 use wordcraft_doc::{Document, StoryRef};
 
-use crate::ReadOptions;
+use crate::{DocxError, ReadOptions};
 
 mod mend;
 mod scan;
@@ -147,36 +147,35 @@ fn dangling(parts: &Parts, losses: &mut BTreeSet<Loss>) {
     }
 }
 
-/// What a package the ordinary reader opens has lost all the same: it leaves out parts it can't
-/// read without a word, and saving would then make the loss final. Empty for a sound file, and
-/// for one that isn't a zip package.
-pub fn damage(bytes: &[u8]) -> Vec<Loss> {
+/// [`crate::read_with`], which leaves out the parts it can't read without a word, and what was
+/// lost that way: saving would make the loss final. Nothing for a sound file or an encrypted one.
+pub fn read_checked(bytes: &[u8], opts: &ReadOptions) -> Result<(Document, Vec<Loss>), DocxError> {
+    let mut shared = crate::read_shared(bytes, opts)?;
+    let skipped = std::mem::take(&mut shared.skipped_parts);
+    let doc = crate::from_shared_model(shared)?;
+    Ok((doc, damage(bytes, &skipped)))
+}
+
+/// The entries the reader `skipped`, the parts that are missing, and the small parts (styles,
+/// headers, notes…) whose XML ends early. The main part is read strictly and pictures were
+/// checked by the reader, so neither, the bulk of a file, is read a second time.
+fn damage(bytes: &[u8], skipped: &[String]) -> Vec<Loss> {
     let limits = craft_zip::Limits { max_entries: scan::MAX_ENTRIES as u64, max_total_bytes: scan::MAX_TOTAL as u64 };
     let Ok(mut zip) = craft_zip::Archive::open(bytes, limits) else { return Vec::new() };
     let names: Vec<String> = zip.names().map(|n| n.into_owned()).filter(|n| !n.ends_with('/')).collect();
-    let mut losses = BTreeSet::new();
+    let mut losses: BTreeSet<Loss> = skipped.iter().map(|name| loss(name, LossKind::Unreadable)).collect();
     let mut parts = Parts::new();
     for stored in names {
         let name = stored.replace('\\', "/").trim_start_matches('/').to_string();
         let lower = name.to_ascii_lowercase();
-        match zip.read(&stored, scan::MAX_PART as u64) {
-            Ok(Some(data)) => {
-                // The main part is read strictly already; what other folders hold isn't text.
-                let checked = lower.ends_with(".rels") || (lower.starts_with("word/") && lower.ends_with(".xml") && lower != "word/document.xml");
-                if checked && !mend::whole(&data) {
-                    losses.insert(loss(&name, LossKind::Partial));
-                }
-                // Only relationships are looked into below.
-                let data = if lower.ends_with(".rels") { data } else { Vec::new() };
-                parts.insert(lower, (name, data));
-            }
-            Err(e) if !e.is_limit() => {
-                losses.insert(loss(&name, LossKind::Unreadable));
-                // Named once: not as missing too.
-                parts.insert(lower, (name, Vec::new()));
-            }
-            _ => {}
+        let is_rels = lower.ends_with(".rels");
+        let checked = is_rels || (lower.starts_with("word/") && lower.ends_with(".xml") && lower != "word/document.xml");
+        let data = if checked && !skipped.contains(&name) { zip.read(&stored, scan::MAX_PART as u64).ok().flatten() } else { None };
+        if data.as_deref().is_some_and(|d| !mend::whole(d)) {
+            losses.insert(loss(&name, LossKind::Partial));
         }
+        // Only relationships are looked into below; a skipped part is named once, not as missing.
+        parts.insert(lower, (name, data.filter(|_| is_rels).unwrap_or_default()));
     }
     dangling(&parts, &mut losses);
     report(losses)
