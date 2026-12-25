@@ -337,10 +337,10 @@ pub enum Dialog {
         name: String,
     },
     /// NexusOffice: the file `name` was damaged and what could be read of it is open; `lost` is
-    /// what is missing, a line each (`nexus_repaired`).
+    /// what is missing: a kind of content, in English, and how many parts (`nexus_repaired`).
     Repaired {
         name: String,
-        lost: Vec<String>,
+        lost: Vec<(&'static str, usize)>,
     },
     /// "Do you want to save changes?" before a user's New, Open, Close, Envelopes, Labels or
     /// Finish & Merge replaces the document (see [`WordApp::run`]); `then` runs once it is
