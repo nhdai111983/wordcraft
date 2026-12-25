@@ -2606,3 +2606,41 @@ fn the_font_sample_page_spans_its_section() {
         assert_eq!(sample_frame(taken, open), taken, "{edge}");
     }
 }
+
+/// Find and Replace's "Match diacritics": off, text without diacritics finds and replaces letters
+/// with them; on, it doesn't.
+#[test]
+fn find_and_replace_can_match_diacritics() {
+    use egui_kittest::kittest::Queryable;
+    let mut app = app_with("Uớc uoc \u{1AF}\u{1EDB}c");
+    app.session.find.query = "uoc".into();
+    app.session.find.replace = "x".into();
+    app.dialog = Dialog::open("replace", &mut app);
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        app,
+    );
+    h.run_steps(4);
+    let body = |h: &egui_kittest::Harness<'static, WordApp>| h.state().session.doc.plain_text(wordcraft_doc::StoryRef::Body);
+    let before = body(&h);
+    h.get_by_label("Match diacritics").click();
+    h.run_steps(2);
+    h.get_by_label("Replace All").click();
+    h.run_steps(2);
+    assert!(body(&h).matches('x').count() + body(&h).matches('X').count() == 1, "only the plain word: {}", body(&h));
+    h.state_mut().run("edit.undo", json!({})).unwrap();
+    assert_eq!(body(&h), before);
+    h.get_by_label("Match diacritics").click();
+    h.run_steps(2);
+    h.get_by_label("Replace All").click();
+    h.run_steps(2);
+    let after = body(&h).to_lowercase();
+    assert_eq!(after.matches('x').count(), 3, "every spelling: {after}");
+    assert!(h.query_all_by_label_contains("We made 3 replacements").next().is_some(), "the dialog says how many");
+    h.state_mut().run("edit.undo", json!({})).unwrap();
+    assert_eq!(body(&h), before, "one undo step");
+}

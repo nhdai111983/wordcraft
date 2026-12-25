@@ -121,7 +121,7 @@ pub fn specs() -> Vec<CommandSpec> {
         .pure(),
         CommandSpec::new("edit.find", "Find", "Home › Editing", find)
             .key("Mod+F")
-            .params(r#"{"text": string, "matchCase"?: bool, "wholeWord"?: bool, "matchPrefix"?: bool, "matchSuffix"?: bool, "ignorePunct"?: bool, "ignoreSpace"?: bool, "wildcards"?: bool, "special"?: bool (^p ^t ^# … codes, default true), "regex"?: bool}"#)
+            .params(r#"{"text": string, "matchCase"?: bool, "wholeWord"?: bool, "matchPrefix"?: bool, "matchSuffix"?: bool, "ignorePunct"?: bool, "ignoreSpace"?: bool, "matchDiacritics"?: bool (default false: text without any diacritic also finds letters with them, đ as d), "wildcards"?: bool, "special"?: bool (^p ^t ^# … codes, default true), "regex"?: bool}"#)
             .pure(),
         CommandSpec::new("edit.advancedFind", "Advanced Find", "Home › Editing › Find", advanced_find)
             .params(r#"{"text"?: string, …options of edit.find, "in"?: "main|selection", "highlight"?: bool}"#)
@@ -497,6 +497,7 @@ fn find_opts(f: &crate::session::FindState) -> find_pattern::Opts {
         suffix: f.match_suffix,
         ignore_punct: f.ignore_punct,
         ignore_space: f.ignore_space,
+        match_diacritics: f.match_diacritics,
         wildcards: f.wildcards,
         regex: f.regex,
         literal: f.literal,
@@ -514,9 +515,12 @@ pub(crate) fn search_full(s: &Session, story: StoryRef, with_rep: bool) -> Resul
     }
     let opts = find_opts(f);
     let c = find_pattern::compile(&f.query, &opts).map_err(CmdError::Params)?;
+    // Room for the longest plain query with every letter standing for its marked forms; a pattern
+    // the user wrote keeps the tighter limit.
+    let nfa_limit = if opts.wildcards || opts.regex { 1 << 20 } else { 1 << 25 };
     let re = meta::Regex::builder()
         .syntax(syntax::Config::new().case_insensitive(c.case_insensitive))
-        .configure(meta::Config::new().nfa_size_limit(Some(1 << 20)))
+        .configure(meta::Config::new().nfa_size_limit(Some(nfa_limit)))
         .build(&c.pattern)
         .map_err(|e| CmdError::Params(format!("bad pattern: {e}")))?;
     let pieces = with_rep.then(|| {
@@ -605,7 +609,7 @@ pub(crate) fn search_full(s: &Session, story: StoryRef, with_rep: bool) -> Resul
                     break;
                 }
                 input.set_start(next);
-                if m.is_empty() {
+                if m.is_empty() || hay.get(m.end()..input.end()).is_some_and(|rest| find_pattern::splits_letter(&opts, rest)) {
                     continue;
                 }
                 let (Some(a), Some(b)) = (pos_of(m.start(), false), pos_of(m.end(), true)) else { continue };
@@ -663,6 +667,9 @@ fn read_opts(s: &mut Session, v: &Value) {
     }
     if let Some(b) = p::bool(v, "ignoreSpace") {
         s.find.ignore_space = b;
+    }
+    if let Some(b) = p::bool(v, "matchDiacritics") {
+        s.find.match_diacritics = b;
     }
     if let Some(t) = p::str(v, "with") {
         s.find.replace = t.to_string();

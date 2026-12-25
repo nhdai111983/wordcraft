@@ -108,6 +108,9 @@ pub struct FindState {
     pub match_suffix: bool,
     pub ignore_punct: bool,
     pub ignore_space: bool,
+    /// Compare diacritics always: without it a query that has none ("nguyen") also finds letters
+    /// that do ("Nguyễn").
+    pub match_diacritics: bool,
     /// Matches from the last search: (start, end).
     #[serde(skip)]
     pub results: Vec<(Pos, Pos)>,

@@ -9,6 +9,7 @@
 //! a section ends with [`SECT_MARK`] instead (`^b`).
 
 use regex::escape;
+use wordcraft_doc::nexus_marks::{has_marks, is_mark, marked_letters, spellings};
 
 /// A paragraph mark in the searched text.
 pub const PARA_MARK: char = '\r';
@@ -18,6 +19,8 @@ pub const SECT_MARK: char = '\u{1D}';
 pub const MAX_PATTERN: usize = 1024;
 /// Largest count in `{n,m}`.
 const MAX_COUNT: u32 = 1000;
+/// The combining marks after a letter.
+const MARKS: &str = r"[\x{300}-\x{36F}]*";
 /// Any character except a paragraph mark (`?`, `^?`, `*`).
 const ANY: &str = r"[^\r\x{1D}]";
 
@@ -30,6 +33,8 @@ pub struct Opts {
     pub suffix: bool,
     pub ignore_punct: bool,
     pub ignore_space: bool,
+    /// Compare diacritics even when the query has none (see [`folds`]).
+    pub match_diacritics: bool,
     /// Word's "Use wildcards".
     pub wildcards: bool,
     /// A regular expression (WordCraft's own option; wins over wildcards).
@@ -146,7 +151,7 @@ pub fn compile(query: &str, o: &Opts) -> Result<Compiled, String> {
     let (pat, spans) = if o.regex {
         (query.to_string(), false)
     } else if o.literal {
-        (escape(query), false)
+        (letters(query, folds(query, o)).concat(), false)
     } else if o.wildcards {
         wildcards(query)?
     } else {
@@ -170,9 +175,51 @@ pub fn compile(query: &str, o: &Opts) -> Result<Compiled, String> {
     Ok(Compiled { pattern: pat, case_insensitive, spans_paras: spans })
 }
 
+/// NexusOffice: whether the search ignores diacritics: plain text (not wildcards or a regex) that
+/// has none itself, unless the user asked to match them. Text with a diacritic is compared as
+/// typed: "số" never finds "so".
+pub fn folds(query: &str, o: &Opts) -> bool {
+    !o.match_diacritics && !o.wildcards && !o.regex && !has_marks(query)
+}
+
+/// Literal text as one regex atom per letter with its marks. With `fold` a letter stands for
+/// itself with any marks; otherwise for that letter in every spelling Unicode calls the same (one
+/// character, or a letter and combining marks). The pattern reads the document's own text, so the
+/// matches are ranges of it as they are. (A match must not end inside a letter: see
+/// [`splits_letter`].)
+fn letters(text: &str, fold: bool) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if fold {
+            let marked: String = marked_letters(c).collect();
+            out.push(if marked.is_empty() { lit(c) } else { format!("[{c}{marked}]{MARKS}") });
+            continue;
+        }
+        let mut cluster = String::from(c);
+        while let Some(m) = chars.next_if(|m| is_mark(*m)) {
+            cluster.push(m);
+        }
+        let ways = spellings(&cluster);
+        out.push(match ways.as_slice() {
+            [one] => one.chars().map(lit).collect(),
+            _ => format!("(?:{})", ways.iter().map(|w| escape(w)).collect::<Vec<_>>().join("|")),
+        });
+    }
+    out
+}
+
+/// Whether a match of literal text that stops before `rest` stops inside a letter: the marks that
+/// follow belong to the last letter matched, which is then another letter than the one looked for
+/// ("a" in "a" + acute).
+pub fn splits_letter(o: &Opts, rest: &str) -> bool {
+    !o.wildcards && !o.regex && rest.chars().next().is_some_and(is_mark)
+}
+
 /// Normal search: literal text with `^` codes, optionally skipping punctuation and white space.
 fn special(query: &str, o: &Opts) -> (String, bool) {
     let chars: Vec<char> = query.chars().collect();
+    let fold = folds(query, o);
     let mut atoms: Vec<String> = Vec::new();
     let mut spans = false;
     let mut i = 0;
@@ -201,11 +248,19 @@ fn special(query: &str, o: &Opts) -> (String, bool) {
         // A keyboard apostrophe or double quote also finds text produced by smart quotes.
         // Explicit character codes above, and literal/regex/wildcard searches, keep exact
         // character matching.
-        atoms.push(match c {
-            '\'' => "['‘’]".into(),
-            '"' => "[\"“”]".into(),
-            _ => lit(c),
-        });
+        match c {
+            '\'' => atoms.push("['‘’]".into()),
+            '"' => atoms.push("[\"“”]".into()),
+            _ => {
+                // The letter with the marks typed after it.
+                let mut letter = String::from(c);
+                while let Some(m) = chars.get(i).filter(|m| is_mark(**m)) {
+                    letter.push(*m);
+                    i += 1;
+                }
+                atoms.extend(letters(&letter, fold));
+            }
+        }
     }
     let filler = match (o.ignore_punct, o.ignore_space) {
         (true, true) => r"[\p{P} \t\x{A0}]*",

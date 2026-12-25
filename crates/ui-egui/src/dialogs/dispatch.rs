@@ -439,6 +439,9 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         ui.add_enabled_ui(plain, |ui| ui.checkbox(match_case, tl!("Match case")));
         ui.add_enabled_ui(plain, |ui| ui.checkbox(whole_word, tl!("Whole words")));
         ui.checkbox(&mut extra.wildcards, tl!("Use wildcards"));
+        // NexusOffice: off, text without diacritics also finds letters with them. Wildcards and
+        // regular expressions always match them.
+        ui.add_enabled_ui(plain && !*regex, |ui| ui.checkbox(&mut extra.match_diacritics, tl!("Match diacritics")));
     });
     let arrow = if extra.more { "▾" } else { "▸" };
     if ui.selectable_label(extra.more, format!("{arrow} {}", tl!("Search Options"))).clicked() {
@@ -471,6 +474,7 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         "matchSuffix": extra.suffix,
         "ignorePunct": extra.ignore_punct,
         "ignoreSpace": extra.ignore_space,
+        "matchDiacritics": extra.match_diacritics,
     });
     if !replace_mode {
         ui.horizontal(|ui| {
