@@ -1053,6 +1053,52 @@ mod tests {
         }
     }
 
+    /// The Styles gallery starts with Normal, follows the caret's style, and shows its names whole
+    /// where the tile has room.
+    #[test]
+    fn the_styles_gallery_starts_with_normal_and_follows_the_caret() {
+        let mut h = harness((1600.0, 900.0), "en", |a| {
+            // As a document saved by Word: Normal without a priority of its own.
+            for st in &mut std::sync::Arc::make_mut(&mut a.session.doc.styles).styles {
+                if st.id == "Normal" {
+                    st.priority = None;
+                }
+            }
+        });
+        let on_strip = |h: &H, name: &str| {
+            h.query_all_by_role_and_label(egui::accesskit::Role::Button, name).any(|n| strip_rows(h).contains(&n.rect().center().y))
+        };
+        assert!(on_strip(&h, "Normal"), "Normal is on the first page");
+        let last = h.state().session.doc.styles.gallery().last().map(|s| crate::i18n::style_name(s)).expect("a gallery");
+        assert!(!on_strip(&h, &last), "{last} needs scrolling");
+        h.state_mut().run("para.style", serde_json::json!({"style": last})).expect("the style exists");
+        h.run_steps(4);
+        assert!(on_strip(&h, &last), "the gallery scrolled to the caret's style");
+        h.state_mut().run("para.style", serde_json::json!({"style": "Normal"})).expect("Normal exists");
+        h.run_steps(4);
+        assert!(on_strip(&h, "Normal"), "and back");
+        // The arrows still page through it: the caret's style only matters when it changes.
+        let first = h
+            .get_all_by_role_and_label(egui::accesskit::Role::Button, "Normal")
+            .map(|n| n.rect())
+            .find(|r| strip_rows(&h).contains(&r.center().y))
+            .expect("Normal");
+        let gallery_end = h.get_by_role_and_label(egui::accesskit::Role::Button, "Styles Pane").rect();
+        h.hover_at(pos2(gallery_end.center().x, first.center().y));
+        h.run_steps(2);
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton {
+                pos: pos2(gallery_end.center().x, first.center().y),
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            });
+            h.run_steps(2);
+        }
+        h.run_steps(4);
+        assert!(!on_strip(&h, "Normal"), "the down arrow turned the page");
+    }
+
     #[test]
     fn groups_fit_from_the_first_and_unknown_widths_are_drawn() {
         assert_eq!(fit_groups(&[], 100.0), usize::MAX);

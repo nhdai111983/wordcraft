@@ -694,6 +694,38 @@ pub fn style_preview(app: &mut WordApp, ui: &mut Ui, id: &str, ty: &str, size: e
 const STYLE_TILES: usize = 6;
 const STYLE_TILES_COMPACT: usize = 3;
 
+/// Width of a gallery tile, points, and the widest one a long style name gets in the WPS strip.
+const STYLE_TILE: f32 = 74.0;
+const STYLE_TILE_MAX: f32 = 120.0;
+/// Room for tiles in the WPS strip: five, one of them wide. A sixth would push Find and Replace
+/// off the strip of a 1600-point window.
+const STRIP_GALLERY_W: f32 = 404.0;
+
+/// The width of the tile of a style whose name is `name_w` points wide.
+fn style_tile_width(name_w: f32) -> f32 {
+    (name_w.ceil() + 8.0).clamp(STYLE_TILE, STYLE_TILE_MAX)
+}
+
+/// How many tiles of `widths` (2 points apart), from `start` on, fit in `room`: at least one.
+fn tiles_from(widths: &[f32], start: usize, room: f32) -> usize {
+    let mut x = 0.0;
+    let fit = widths.iter().skip(start).take_while(|w| {
+        x += *w + 2.0;
+        x <= room + 0.5
+    });
+    fit.count().max(1)
+}
+
+/// The first tile of the page that ends just before tile `end`.
+fn tiles_start(widths: &[f32], end: usize, room: f32) -> usize {
+    let mut x = 0.0;
+    let fit = widths.iter().take(end).rev().take_while(|w| {
+        x += *w + 2.0;
+        x <= room + 0.5
+    });
+    end.saturating_sub(fit.count().max(1))
+}
+
 /// The Home tab's Styles gallery.
 pub fn style_gallery(app: &mut WordApp, ui: &mut Ui, state: &Value) {
     let t = Tokens::get(ui.ctx());
@@ -703,19 +735,42 @@ pub fn style_gallery(app: &mut WordApp, ui: &mut Ui, state: &Value) {
     let skey = app.previews.styles_key(&app.session.doc, rev);
     let ppp = ui.ctx().pixels_per_point();
     let start_id = app.window_id("gallery_start");
-    let start = ui.data(|d| d.get_temp::<usize>(start_id)).unwrap_or(0).min(styles.len().saturating_sub(1));
+    let mut start = ui.data(|d| d.get_temp::<usize>(start_id)).unwrap_or(0).min(styles.len().saturating_sub(1));
     // A compact ribbon group (#662, #1285) trims the gallery to fewer tiles before it folds.
     let visible = if crate::ribbon_fit::compact(ui.ctx()) { STYLE_TILES_COMPACT } else { STYLE_TILES };
     crate::ribbon_fit::add_saving(ui.ctx(), (STYLE_TILES - STYLE_TILES_COMPACT) as f32 * 76.0);
+    // NexusOffice, in the WPS strip: a tile is as wide as its style's name needs, within reason, and
+    // the gallery turns to the page with the caret's style when that changes.
+    let strip = crate::nexus_wps::compact(ui);
+    let widths: Vec<f32> = styles
+        .iter()
+        .map(|(_, name)| if strip { style_tile_width(ui.painter().layout_no_wrap(name.clone(), regular(10.5), t.text).size().x) } else { STYLE_TILE })
+        .collect();
+    let room = if strip { STRIP_GALLERY_W } else { visible as f32 * (STYLE_TILE + 2.0) };
+    if strip {
+        let seen_id = start_id.with("current");
+        if ui.data(|d| d.get_temp::<String>(seen_id)).as_ref() != Some(&current) {
+            ui.data_mut(|d| d.insert_temp(seen_id, current.clone()));
+            if let Some(at) = styles.iter().position(|(id, _)| *id == current)
+                && !(start..start + tiles_from(&widths, start, room)).contains(&at)
+            {
+                start = if at < tiles_from(&widths, 0, room) { 0 } else { tiles_start(&widths, at + 1, room) };
+                ui.data_mut(|d| d.insert_temp(start_id, start));
+            }
+        }
+    }
+    let shown = tiles_from(&widths, start, room);
     // A mirrored interface (#5566) starts the tiles at the right and puts the arrows at the left.
     let rtl = crate::rtl::flows(ui);
-    let (area, _) = ui.allocate_exact_size(vec2(visible as f32 * 76.0 + 18.0, crate::widgets::content_h(ui)), Sense::hover());
+    let (area, _) = ui.allocate_exact_size(vec2(room + 18.0, crate::widgets::content_h(ui)), Sense::hover());
     // NexusOffice: the WPS strip is shorter: a smaller sample over the name.
     let sample_h = if crate::nexus_wps::compact(ui) { 22.0 } else { 32.0 };
     ui.painter().rect(area.shrink(1.0), 4.0, t.input, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
-    for (k, (id, name)) in styles.iter().skip(start).take(visible).enumerate() {
-        let x = crate::rtl::lead_left(rtl, area, 3.0 + k as f32 * 76.0, 74.0);
-        let r = Rect::from_min_size(pos2(x, area.min.y + 3.0), vec2(74.0, area.height() - 6.0));
+    let mut lead = 3.0;
+    for ((id, name), w) in styles.iter().zip(&widths).skip(start).take(shown) {
+        let x = crate::rtl::lead_left(rtl, area, lead, *w);
+        lead += w + 2.0;
+        let r = Rect::from_min_size(pos2(x, area.min.y + 3.0), vec2(*w, area.height() - 6.0));
         let resp = ui.interact(r, ui.scope_id().with(("style_tile", id)), Sense::click());
         let active = *id == current;
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, name));
@@ -790,7 +845,7 @@ pub fn style_gallery(app: &mut WordApp, ui: &mut Ui, state: &Value) {
             if *delta == 0 {
                 let _ = app.run("view.stylesPane", json!({"value": true}));
             } else {
-                let n = if *delta < 0 { start.saturating_sub(visible) } else { (start + visible).min(styles.len().saturating_sub(1)) };
+                let n = if *delta < 0 { tiles_start(&widths, start, room) } else { (start + shown).min(styles.len().saturating_sub(1)) };
                 ui.data_mut(|d| d.insert_temp(start_id, n));
             }
         }

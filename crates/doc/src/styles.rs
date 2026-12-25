@@ -792,10 +792,13 @@ impl StyleSheet {
     pub fn find(&self, name_or_id: &str) -> Option<&Style> {
         self.get(name_or_id).or_else(|| self.styles.iter().find(|s| s.name.eq_ignore_ascii_case(name_or_id)))
     }
-    /// The Quick Styles gallery, in priority order.
+    /// The Quick Styles gallery: the default paragraph style (Normal), then the others in priority
+    /// order. NexusOffice: Word leaves a default priority out of the file, so Normal of a document
+    /// it saved has none and sorted last.
     pub fn gallery(&self) -> Vec<&Style> {
         let mut v: Vec<&Style> = self.styles.iter().filter(|s| s.quick && !s.hidden && s.kind != StyleKind::Table).collect();
-        v.sort_by_key(|s| (s.priority.unwrap_or(99), s.name.clone()));
+        let base = |s: &Style| s.kind == StyleKind::Paragraph && (s.default || s.id == "Normal");
+        v.sort_by_key(|s| (!base(s), s.priority.unwrap_or(99), s.name.clone()));
         v
     }
     /// The `based_on` chain from the root down to `id` (bounded, cycle-safe).
@@ -1024,6 +1027,21 @@ mod tests {
         let g = s.gallery();
         assert_eq!(g.first().map(|s| s.id.as_str()), Some("Normal"));
         assert!(g.iter().any(|s| s.id == "Heading1"));
+    }
+
+    /// Word leaves a style's default priority out of the file, Normal's too: the gallery of a
+    /// document saved by Word still starts with its default paragraph style.
+    #[test]
+    fn the_gallery_starts_with_the_default_paragraph_style() {
+        let mut s = StyleSheet::builtin();
+        for st in &mut s.styles {
+            if st.id == "Normal" {
+                st.priority = None;
+            }
+        }
+        let ids: Vec<&str> = s.gallery().iter().map(|x| x.id.as_str()).collect();
+        assert_eq!(ids.first(), Some(&"Normal"), "{ids:?}");
+        assert!(ids.iter().position(|x| *x == "NoSpacing") < ids.iter().position(|x| *x == "Title"), "the rest by priority: {ids:?}");
     }
 
     #[test]
