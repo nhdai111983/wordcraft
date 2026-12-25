@@ -62,6 +62,7 @@ pub(super) const PATTERNS: &[&str] = &[
     "not a document Nexus Docs can open ({detail})",
     "unsupported format `.{ext}` (not a document or text file)",
     "can't save as `.{ext}`",
+    "`{name}` was changed or removed by another program after it was opened or saved here",
     "`{name}` can't keep the document's password: only Word documents (.docx, .docm, .dotx, .dotm) and OpenDocument text files (.odt, .ott) can be saved with one. Remove the password (Encrypt with Password) or export a copy",
     "not a valid zip package: {detail}",
     "missing part: {detail}",
@@ -473,6 +474,9 @@ mod tests {
                 "{path}: Device or resource busy (os error 16). The network share removed the old file and did not take the new one. A complete copy of the document was kept at `{copy}`"
             )));
             assert!(shown.contains(copy) && shown.contains("Ổ mạng") && !shown.contains("removed"), "{shown:?}");
+            // AutoSave stopped by another program's change, for a name with marks.
+            let shown = plain(&shown_error("`Tờ trình.docx` was changed or removed by another program after it was opened or saved here"));
+            assert!(shown.contains("Tờ trình.docx") && shown.contains("chương trình khác"), "{shown:?}");
             // A failed open quoted by a sentence that names the file: the file once.
             let raw = format!("{path}: not a document Nexus Docs can open (not a valid zip package: invalid Zip archive)");
             let shown = plain(&shown_file_error(path, &raw));

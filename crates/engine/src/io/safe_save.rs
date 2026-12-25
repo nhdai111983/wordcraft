@@ -19,6 +19,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// temporary file. If the destination's folder refuses the temporary file, a new file
 /// is created directly and removed on failure; an existing file is left untouched.
 pub(super) fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    write_checked(path, bytes, || Ok(())).map(|_| ())
+}
+
+/// [`write`], calling `check` once the new bytes are ready, just before each try to replace (or
+/// create) the destination: an error from it leaves the destination as it was. Returns the new file's
+/// metadata as it was put in place (a rename keeps its size and modified time).
+pub(super) fn write_checked(path: &Path, bytes: &[u8], check: impl Fn() -> io::Result<()>) -> io::Result<fs::Metadata> {
     let permissions = match fs::metadata(path) {
         Ok(meta) if meta.is_file() => Some(meta.permissions()),
         Ok(_) => None,
@@ -28,7 +35,7 @@ pub(super) fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     // A new document gets the usual mode (0666 less the umask); a replaced one keeps its own,
     // and its temporary file stays private until that mode is applied.
     let private = permissions.is_some();
-    let written = replace_with(path, private, |file| {
+    let written = replace_with(path, private, check, |file| {
         file.write_all(bytes)?;
         if let Some(permissions) = permissions {
             keep_permissions(file.set_permissions(permissions))?;
@@ -98,24 +105,32 @@ fn not_supported(e: &io::Error) -> bool {
     e.kind() == io::ErrorKind::Unsupported || e.raw_os_error().is_some_and(|code| CODES.contains(&code))
 }
 
-fn replace_with(path: &Path, private: bool, prepare: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+fn replace_with(
+    path: &Path,
+    private: bool,
+    check: impl Fn() -> io::Result<()>,
+    prepare: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<fs::Metadata> {
     let mut temp = match Temporary::create(path, private) {
         Ok(temp) => temp,
         // macOS only lets an app write the file picked in the Save panel inside a protected
         // folder (Desktop, Documents, Downloads, iCloud Drive), not a sibling temporary file
         // (#2138); a read-only folder refuses it too.
-        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return create_directly(path, e, prepare),
+        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
+            check()?;
+            return create_directly(path, e, prepare);
+        }
         Err(e) => return Err(e),
     };
     prepare(temp.file()?)?;
-    temp.commit(path)
+    temp.commit(path, &check)
 }
 
 /// No temporary file may be created beside `path` (`refused` says why). A file that doesn't exist
 /// yet is created directly (there is no previous version to lose) and removed again if the save
 /// fails. Anything already at `path` is left untouched: overwriting it in place could destroy the
 /// only copy, so the error says how to save safely instead.
-fn create_directly(path: &Path, refused: io::Error, prepare: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+fn create_directly(path: &Path, refused: io::Error, prepare: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<fs::Metadata> {
     // `create_new` never opens an existing file or follows a link, so it can't touch one.
     let mut file = match OpenOptions::new().write(true).create_new(true).open(path) {
         Ok(file) => file,
@@ -128,8 +143,13 @@ fn create_directly(path: &Path, refused: io::Error, prepare: impl FnOnce(&mut Fi
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return Err(guided(e, "Nexus Docs can't create files in this folder.")),
         Err(e) => return Err(e),
     };
-    let Err(failed) = prepare(&mut file) else {
-        return Ok(());
+    // Closed before its metadata is read: Windows settles a file's last-write time only then.
+    let failed = match prepare(&mut file) {
+        Ok(()) => {
+            drop(file);
+            return fs::metadata(path);
+        }
+        Err(failed) => failed,
     };
     drop(file);
     match fs::remove_file(path) {
@@ -268,24 +288,31 @@ impl Temporary {
         self.file.as_mut().ok_or_else(|| io::Error::other("save temporary file is closed"))
     }
 
-    fn commit(self, destination: &Path) -> io::Result<()> {
-        self.commit_with(destination, &RealShare)
+    fn commit(self, destination: &Path, check: &dyn Fn() -> io::Result<()>) -> io::Result<fs::Metadata> {
+        self.commit_with(destination, &RealShare, check)
     }
 
     /// Puts the file in place. A replacement refused because the file is busy is tried again for a
     /// moment. Some network shares delete the old file and only then fail (upstream #4931): the
     /// temporary file is the only copy left, so it goes in the empty place or, if it can't, is
-    /// kept where it is and the error names it.
-    fn commit_with(mut self, destination: &Path, share: &impl Share) -> io::Result<()> {
-        // Close before replacement, including on Windows.
+    /// kept where it is and the error names it. `check` is asked before every try: what kept the
+    /// file busy may have been another program writing it, and a file that is gone may have been
+    /// removed by one.
+    ///
+    /// Returns the file's metadata as it went in. It is closed first, before replacement and
+    /// before the metadata is read: Windows settles a file's last-write time only once its writing
+    /// handles close, and a rename keeps it.
+    fn commit_with(mut self, destination: &Path, share: &impl Share, check: &dyn Fn() -> io::Result<()>) -> io::Result<fs::Metadata> {
         drop(self.file.take());
+        let meta = fs::metadata(&self.path)?;
         let replacing = !share.is_gone(destination);
         let mut tries = 0;
         let refused = loop {
+            check()?;
             match share.rename(&self.path, destination) {
                 Ok(()) => {
                     self.committed = true;
-                    return Ok(());
+                    return Ok(meta);
                 }
                 Err(e) if is_busy(&e) && tries < BUSY_RETRIES && !share.is_gone(destination) => {
                     tries += 1;
@@ -300,10 +327,10 @@ impl Temporary {
         // From here on the old file is gone: never remove this copy.
         self.committed = true;
         // A link is refused when a file is there, so another program's new file is safe.
-        match share.link(&self.path, destination) {
+        match check().and_then(|()| share.link(&self.path, destination)) {
             Ok(()) => {
                 let _ = fs::remove_file(&self.path);
-                Ok(())
+                Ok(meta)
             }
             Err(_) => Err(io::Error::new(
                 refused.kind(),
@@ -356,10 +383,15 @@ mod tests {
             let d = Scratch::new();
             let path = d.target();
             fs::write(&path, b"Original bytes.").unwrap();
-            let err = replace_with(&path, true, |file| {
-                file.write_all(if partial { b"Partial" } else { b"Complete replacement bytes." })?;
-                Err(io::Error::other("injected preparation failure"))
-            })
+            let err = replace_with(
+                &path,
+                true,
+                || Ok(()),
+                |file| {
+                    file.write_all(if partial { b"Partial" } else { b"Complete replacement bytes." })?;
+                    Err(io::Error::other("injected preparation failure"))
+                },
+            )
             .unwrap_err();
             assert!(err.to_string().contains("injected"));
             assert_eq!(fs::read(&path).unwrap(), b"Original bytes.");
@@ -409,7 +441,7 @@ mod tests {
         let mut temp = Temporary::create(&path, true).unwrap();
         temp.file().unwrap().write_all(b"Edited.").unwrap();
         let name = temp.path.display().to_string();
-        let saved = temp.commit_with(&path, share);
+        let saved = temp.commit_with(&path, share, &|| Ok(())).map(|_| ());
         let left = fs::read_dir(&d.0).unwrap().map(|e| e.unwrap().path()).filter(|p| *p != path).map(|p| fs::read(p).unwrap()).collect();
         (saved, fs::read(&path).ok(), left, name)
     }
@@ -448,6 +480,52 @@ mod tests {
         assert!(err.to_string().contains(&name), "and the error says where: {err}");
     }
 
+    /// A checked save (AutoSave) asks again before every try: another program that wrote or removed
+    /// the file while it was busy keeps what it did, and the new text isn't lost either.
+    #[test]
+    fn a_checked_save_never_undoes_what_another_program_did_meanwhile() {
+        let changed = |path: &Path| {
+            let same = fs::read(path).is_ok_and(|b| b == b"Original.");
+            if same { Ok(()) } else { Err(io::Error::other("changed by another program")) }
+        };
+        /// Another program writes or removes the file while the save waits.
+        struct Meddler {
+            removes: bool,
+        }
+        impl Share for Meddler {
+            fn rename(&self, _: &Path, to: &Path) -> io::Result<()> {
+                if self.removes {
+                    fs::remove_file(to)?
+                } else {
+                    fs::write(to, b"Theirs.")?
+                }
+                Err(io::Error::from(io::ErrorKind::ResourceBusy))
+            }
+            fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
+                fs::hard_link(from, to)
+            }
+            fn is_gone(&self, path: &Path) -> bool {
+                is_gone(path)
+            }
+            fn wait(&self) {}
+        }
+        for removes in [false, true] {
+            let d = Scratch::new();
+            let path = d.target();
+            fs::write(&path, b"Original.").unwrap();
+            let mut temp = Temporary::create(&path, true).unwrap();
+            temp.file().unwrap().write_all(b"Edited.").unwrap();
+            let copy = temp.path.clone();
+            assert!(temp.commit_with(&path, &Meddler { removes }, &|| changed(&path)).is_err());
+            let (theirs, ours) = (fs::read(&path).ok(), fs::read(&copy).ok());
+            if removes {
+                assert_eq!((theirs, ours.as_deref()), (None, Some(&b"Edited."[..])), "not put back, but kept");
+            } else {
+                assert_eq!((theirs.as_deref(), ours), (Some(&b"Theirs."[..]), None));
+            }
+        }
+    }
+
     #[test]
     fn only_a_missing_file_is_gone() {
         let d = Scratch::new();
@@ -476,9 +554,9 @@ mod tests {
         first.file().unwrap().sync_all().unwrap();
         second.file().unwrap().sync_all().unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"Original bytes.");
-        first.commit(&path).unwrap();
+        first.commit(&path, &|| Ok(())).unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"First complete save.");
-        second.commit(&path).unwrap();
+        second.commit(&path, &|| Ok(())).unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"Second complete save.");
         assert_eq!(fs::read_dir(&d.0).unwrap().count(), 1);
     }
@@ -505,19 +583,29 @@ mod tests {
         let d = Scratch::new();
         let path = d.target();
         fs::write(&path, b"Original bytes.").unwrap();
-        replace_with(&path, true, |file| {
-            file.write_all(b"Saved on the share.")?;
-            keep_permissions(Err(io::Error::from(io::ErrorKind::Unsupported)))?;
-            file.sync_all()
-        })
+        replace_with(
+            &path,
+            true,
+            || Ok(()),
+            |file| {
+                file.write_all(b"Saved on the share.")?;
+                keep_permissions(Err(io::Error::from(io::ErrorKind::Unsupported)))?;
+                file.sync_all()
+            },
+        )
         .unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"Saved on the share.");
         assert_eq!(fs::read_dir(&d.0).unwrap().count(), 1);
 
-        let err = replace_with(&path, true, |file| {
-            file.write_all(b"Refused.")?;
-            keep_permissions(Err(io::Error::from(io::ErrorKind::PermissionDenied)))
-        })
+        let err = replace_with(
+            &path,
+            true,
+            || Ok(()),
+            |file| {
+                file.write_all(b"Refused.")?;
+                keep_permissions(Err(io::Error::from(io::ErrorKind::PermissionDenied)))
+            },
+        )
         .unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
         assert_eq!(fs::read(&path).unwrap(), b"Saved on the share.");
@@ -575,10 +663,15 @@ mod tests {
         let path = d.target();
         fs::write(&path, b"Original bytes.").unwrap();
         let Some(result) = in_read_only(&d.0, || {
-            replace_with(&path, true, |file| {
-                file.write_all(b"Partial")?;
-                Err(io::Error::other("injected partial write failure"))
-            })
+            replace_with(
+                &path,
+                true,
+                || Ok(()),
+                |file| {
+                    file.write_all(b"Partial")?;
+                    Err(io::Error::other("injected partial write failure"))
+                },
+            )
         }) else {
             return;
         };

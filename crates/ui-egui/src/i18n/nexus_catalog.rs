@@ -488,6 +488,10 @@ const ROWS: &[(&str, &str)] = &[
     ("unsupported format `.{ext}` (not a document or text file)", "định dạng .{ext} không được hỗ trợ (không phải tài liệu hay tệp văn bản)"),
     ("can't save as `.{ext}`", "không lưu được dưới dạng .{ext}"),
     (
+        "`{name}` was changed or removed by another program after it was opened or saved here",
+        "{name} đã bị chương trình khác sửa hoặc xóa sau khi được mở hoặc lưu ở đây",
+    ),
+    (
         "`{name}` can't keep the document's password: only Word documents (.docx, .docm, .dotx, .dotm) and OpenDocument text files (.odt, .ott) can be saved with one. Remove the password (Encrypt with Password) or export a copy",
         "{name} không giữ được mật khẩu của tài liệu: chỉ tệp Word (.docx, .docm, .dotx, .dotm) và tệp văn bản OpenDocument (.odt, .ott) lưu được kèm mật khẩu. Hãy gỡ mật khẩu (Mã hóa bằng mật khẩu) hoặc xuất một bản sao",
     ),
