@@ -210,6 +210,37 @@ pub fn open_bytes_in(name: &str, bytes: &[u8], password: Option<&str>, region: &
     Ok((doc, encrypted))
 }
 
+/// A document opened with [`open_bytes_repairing`].
+pub struct Opened {
+    pub doc: Document,
+    pub encrypted: bool,
+    /// The file was damaged: `doc` is what could be read of it, without `lost`. The caller must
+    /// say so and must not let a plain Save write over the file.
+    pub repaired: bool,
+    pub lost: Vec<wordcraft_docx::repair::Loss>,
+}
+
+/// NexusOffice: [`open_bytes_in`], which also opens what can be read of a damaged Word package
+/// (`.docx`, `.docm`, `.dotx`, `.dotm`), and finds the parts a package that opens has lost. When
+/// no text can be read the error is [`open_bytes_in`]'s. An encrypted package isn't repaired.
+pub fn open_bytes_repairing(name: &str, bytes: &[u8], password: Option<&str>, region: &wordcraft_geom::Region) -> Result<Opened, String> {
+    let package = is_word_package(&ext_of(name)) || bytes.starts_with(ZIP_SIG);
+    let read = open_bytes_in(name, bytes, password, region);
+    let damaged = match &read {
+        _ if !package || bytes.starts_with(OLE_SIG) => false,
+        Ok((_, encrypted)) => !encrypted && !wordcraft_docx::repair::damage(bytes).is_empty(),
+        Err(_) => true,
+    };
+    if damaged && let Some((mut doc, lost)) = wordcraft_docx::repair::repair(bytes, &docx_options(None)) {
+        opened(&mut doc);
+        load_embedded_fonts(&doc);
+        return Ok(Opened { doc, encrypted: false, repaired: true, lost });
+    }
+    let (doc, encrypted) = read?;
+    let lost = if damaged { wordcraft_docx::repair::damage(bytes) } else { Vec::new() };
+    Ok(Opened { doc, encrypted, repaired: damaged, lost })
+}
+
 /// Load the fonts `doc` embeds (#1171) for this run, in memory only: text set in a font that isn't
 /// installed then lays out and exports with it instead of a fallback. Faces already available
 /// stay as they are.
@@ -263,7 +294,11 @@ fn read_bytes(name: &str, bytes: &[u8], password: Option<&str>, page: &wordcraft
 /// Read a Word package (decrypted with `password` if it is encrypted), bringing in its
 /// alternative format chunks (`w:altChunk`) as Word does when it opens one: see [`import_chunk`].
 pub(crate) fn read_docx(bytes: &[u8], password: Option<&str>) -> Result<Document, wordcraft_docx::DocxError> {
-    wordcraft_docx::read_with(bytes, &wordcraft_docx::ReadOptions { password, chunks: Some(&import_chunk) })
+    wordcraft_docx::read_with(bytes, &docx_options(password))
+}
+
+fn docx_options(password: Option<&str>) -> wordcraft_docx::ReadOptions<'_> {
+    wordcraft_docx::ReadOptions { password, chunks: Some(&import_chunk) }
 }
 
 /// An alternative format chunk in a format the docx reader leaves to the format importers, as a
@@ -499,6 +534,16 @@ pub fn open_path_in(path: &std::path::Path, password: Option<&str>, region: &wor
         return Ok((doc, false));
     }
     open_bytes_in(&name, &bytes, password, region)
+}
+
+/// [`open_path_in`], repairing a damaged Word package as [`open_bytes_repairing`] does.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn open_path_repairing(path: &std::path::Path, password: Option<&str>, region: &wordcraft_geom::Region) -> Result<Opened, String> {
+    let name = path.to_string_lossy();
+    if is_word_package(&ext_of(&name)) {
+        return open_bytes_repairing(&name, &read_document(path)?, password, region);
+    }
+    open_path_in(path, password, region).map(|(doc, encrypted)| Opened { doc, encrypted, repaired: false, lost: Vec::new() })
 }
 
 /// Largest document file opened by path.

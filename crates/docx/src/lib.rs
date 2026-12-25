@@ -7,6 +7,7 @@
 mod fit;
 mod model_bridge;
 pub mod nexus;
+pub mod repair;
 
 pub use craft_docx::{
     DEFAULT_SPIN_COUNT, DocxError, EmbeddedFont, Flavor, MAX_PASSWORD_CHARS, MAX_SOURCES, MAX_XML_FILE, PASSWORD_REQUIRED, PasswordCheck,

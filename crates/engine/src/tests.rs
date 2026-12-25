@@ -19,6 +19,8 @@ mod font_sizes;
 mod fonts;
 mod ime_noop;
 mod nexus_case;
+#[cfg(not(target_arch = "wasm32"))]
+mod nexus_damaged;
 mod nexus_find_marks;
 mod page_number_formats_in_lists;
 mod para_tools;
@@ -5145,6 +5147,14 @@ fn hostile_file_params_never_panic() {
         paths.push(at(&input, &name));
     }
     paths.extend(crate::io::SAVE_EXTS.iter().map(|ext| at(&output, &format!("new.{ext}"))));
+    // A document cut in its text and one with a byte changed: they open repaired.
+    let sound = crate::io::save_bytes("a.docx", &crate::sample::sample_document()).unwrap();
+    let mut changed_byte = sound.clone();
+    changed_byte[sound.len() / 2] ^= 0xff;
+    for (name, bytes) in [("cut.docx", &sound[..sound.len() / 2]), ("changed.docx", &changed_byte)] {
+        std::fs::write(input.join(name), bytes).unwrap();
+        paths.push(at(&input, name));
+    }
     std::fs::write(input.join("empty"), b"").unwrap();
     std::fs::write(input.join("empty.docx"), b"").unwrap();
     std::fs::write(input.join("good.txt"), "Good text").unwrap();

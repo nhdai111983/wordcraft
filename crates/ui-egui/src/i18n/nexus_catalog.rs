@@ -748,6 +748,22 @@ const ROWS: &[(&str, &str)] = &[
     ("Table has no alternative text", "Bảng chưa có văn bản thay thế"),
     ("Table has no header row", "Bảng chưa có hàng tiêu đề"),
     ("Table has merged cells, which screen readers can lose track of", "Bảng có ô gộp, trình đọc màn hình có thể đọc lẫn"),
+    // Mở tệp .docx hỏng (nexus_repaired.rs).
+    ("Damaged File", "Tệp hỏng"),
+    ("{name} (Repaired)", "{name} (đã sửa)"),
+    ("{name} is damaged. What could be read is open as a new document.", "{name} bị hỏng. Phần đọc được đã mở thành tài liệu mới."),
+    ("Nothing seems to be missing.", "Không thấy thiếu phần nào."),
+    ("Lost, in whole or in part:", "Đã mất, toàn bộ hoặc một phần:"),
+    (
+        "The original file is unchanged. Check the document, then save it under a new name.",
+        "Tệp gốc vẫn giữ nguyên. Hãy kiểm tra tài liệu rồi lưu với tên mới.",
+    ),
+    ("Some of the text", "Một phần nội dung chữ"),
+    ("Links to pictures, headers and footers", "Liên kết tới hình ảnh, đầu trang và chân trang"),
+    ("Bullets and list numbering", "Dấu đầu dòng và số thứ tự danh sách"),
+    ("Charts and diagrams", "Biểu đồ và sơ đồ"),
+    ("Other parts of the file", "Phần khác của tệp"),
+    ("Check File for Damage", "Kiểm tra tệp hỏng"),
 ];
 
 static MAP: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| ROWS.iter().copied().collect());
