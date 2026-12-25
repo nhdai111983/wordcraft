@@ -2659,3 +2659,28 @@ fn find_and_replace_match_diacritics_each_their_own_way() {
     assert!(!on(&h), "Replace's choice is still its own");
     assert_eq!(found(&h), 4);
 }
+
+/// The options of Find and Replace each stand on one line, in Vietnamese too, where the first
+/// row's names leave no room for a fourth.
+#[test]
+fn find_options_do_not_break_over_lines() {
+    use egui_kittest::kittest::Queryable;
+    let Some(vi) = crate::i18n::Lang::from_code("vi").filter(|_| crate::i18n::catalogs_embedded()) else { return };
+    let mut app = app_with("ban");
+    app.ui.language = "vi".into();
+    app.dialog = Dialog::open("replace", &mut app);
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+        |ui, app: &mut WordApp| {
+            let ctx = ui.ctx().clone();
+            app.logic(&ctx);
+            app.ui(ui);
+        },
+        app,
+    );
+    h.run_steps(6);
+    let box_of = |name: &str| h.get_by_role_and_label(egui::accesskit::Role::CheckBox, crate::i18n::tr(vi, name)).rect();
+    let line = box_of("Match case").height();
+    for name in ["Whole words", "Use wildcards", "Match diacritics"] {
+        assert!(box_of(name).height() <= line + 1.0, "{name}: {:?}, a line is {line}", box_of(name));
+    }
+}

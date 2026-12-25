@@ -441,12 +441,12 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         ui.add_enabled_ui(plain, |ui| ui.checkbox(match_case, tl!("Match case")));
         ui.add_enabled_ui(plain, |ui| ui.checkbox(whole_word, tl!("Whole words")));
         ui.checkbox(&mut extra.wildcards, tl!("Use wildcards"));
-        // NexusOffice: off, text without diacritics also finds letters with them. Wildcards and
-        // regular expressions always match them.
-        // Find and Replace each keep their own choice.
-        let marks = if replace_mode { &mut extra.replace_match_diacritics } else { &mut extra.match_diacritics };
-        refind |= ui.add_enabled_ui(plain && !*regex, |ui| ui.checkbox(marks, tl!("Match diacritics"))).inner.changed();
     });
+    // NexusOffice: off, text without diacritics also finds letters with them. Wildcards and regular
+    // expressions always match them. Find and Replace each keep their own choice. A row of its own:
+    // the row above has no room for it in Vietnamese.
+    let marks = if replace_mode { &mut extra.replace_match_diacritics } else { &mut extra.match_diacritics };
+    refind |= ui.add_enabled_ui(plain && !*regex, |ui| ui.checkbox(marks, tl!("Match diacritics"))).inner.changed();
     let arrow = if extra.more { "▾" } else { "▸" };
     if ui.selectable_label(extra.more, format!("{arrow} {}", tl!("Search Options"))).clicked() {
         extra.more = !extra.more;
