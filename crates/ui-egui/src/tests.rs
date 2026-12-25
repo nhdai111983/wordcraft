@@ -9331,10 +9331,10 @@ fn autosave_leaves_a_file_another_program_changed() {
     let later = std::time::SystemTime::now() + std::time::Duration::from_secs(10);
     std::fs::File::options().write(true).open(&path).unwrap().set_modified(later).unwrap();
     a.run("text.insert", json!({"text": "More "})).unwrap();
-    a.status = None;
-    a.autosave_tick(monotonic_ms() + 10_000.0);
+    a.status_msg = None;
+    a.autosave_tick(now_ms() + 10_000.0);
     assert_eq!(std::fs::read(&path).unwrap(), theirs, "their changes stay");
-    let msg = status_text(&a).unwrap_or_default().to_string();
+    let msg = a.status_msg.as_ref().map(|(m, _)| m.clone()).unwrap_or_default();
     assert!(msg.contains("AutoSave") && msg.contains("shared.docx"), "{msg:?}");
     assert!(!a.autosaves(), "AutoSave stops for the file");
     assert!(a.session.dirty);
