@@ -131,10 +131,12 @@ pub fn specs() -> Vec<CommandSpec> {
             let path = p::req_str(v, "path")?;
             // A .dotm keeps its name (#2852); anything else becomes a .dotx.
             let path = if crate::cmd::user_templates::is_template_name(path) { path.to_string() } else { format!("{path}.dotx") };
-            crate::io::save_path(std::path::Path::new(&path), &s.doc).map_err(CmdError::Failed)?;
+            // Both template formats can be encrypted, so a protected document's template is too.
+            let password = s.password.as_ref().map(crate::io::Password::as_str);
+            crate::io::save_path_with(std::path::Path::new(&path), &s.doc, password, &Default::default()).map_err(CmdError::Failed)?;
             Ok(json!({"path": path}))
         })
-        .params(r#"{"path": string}"#)
+        .params(r#"{"path": string (a protected document's template is encrypted with its password)}"#)
         .pure(),
         CommandSpec::new("file.autosave", "AutoSave", "Quick Access Toolbar", |s, v| {
             s.autosave = p::bool(v, "value").unwrap_or(!s.autosave);
