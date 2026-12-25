@@ -401,12 +401,15 @@ fn more_menu(ui: &mut Ui, app: &mut WordApp, t: &Tokens) {
     });
 }
 
-/// The command strip: the current tab's groups, then "…" with the ones that didn't fit.
+/// The command strip: the current tab's groups, those without room folded into one button each,
+/// then "…" with the ones that have no room even for that ([`place_groups`]).
 fn strip(app: &mut WordApp, ui: &mut Ui, t: &Tokens, user_tabs: &[wordcraft_engine::ribbon::TabEntry]) {
     egui::Panel::top("ribbon")
         .exact_size(STRIP_H)
         .frame(
-            egui::Frame::NONE.fill(t.ribbon).inner_margin(egui::Margin { left: 12, right: 8, top: 3, bottom: 3 }).stroke(Stroke::new(1.0, t.border)),
+            // The frame's border takes a point on each side, and the panel's line one below: these
+            // margins leave the content its whole `COMPACT_H`.
+            egui::Frame::NONE.fill(t.ribbon).inner_margin(egui::Margin { left: 12, right: 8, top: 2, bottom: 1 }).stroke(Stroke::new(1.0, t.border)),
         )
         .show(ui, |ui| {
             // No document open (#1129): every command is greyed out but Help's.
@@ -417,32 +420,36 @@ fn strip(app: &mut WordApp, ui: &mut Ui, t: &Tokens, user_tabs: &[wordcraft_engi
             // the buttons drawn over it keep their own clicks.
             let bg = ui.interact(ui.max_rect(), ui.scope_id().with("ribbon_background"), Sense::click());
             bg.context_menu(|ui| crate::widgets::customize_menu_items(ui, app));
-            let key = Id::unique("nexus_wps_group_widths").with(app.ui.tab.as_str());
-            let known: Vec<f32> = ui.data(|d| d.get_temp(key)).unwrap_or_default();
+            let key = Id::unique("nexus_wps_group_sizes").with((app.ui.tab.as_str(), crate::i18n::current().code()));
+            let known: Vec<GroupSize> = ui.data(|d| d.get_temp(key)).unwrap_or_default();
             let full = ui.available_rect_before_wrap();
-            let room = (full.width() - OVERFLOW_W).max(0.0);
-            let shown = fit_groups(&known, room);
+            let places = place_groups(&known, full.width(), OVERFLOW_W);
+            let in_menu = places.iter().position(|p| *p == Place::Menu);
+            let room = if in_menu.is_some() { (full.width() - OVERFLOW_W).max(0.0) } else { full.width() };
+            #[cfg(test)]
+            ui.data_mut(|d| d.insert_temp(tests::plan_id(), (known.clone(), places.clone(), room)));
             let content = Rect::from_min_size(full.min, vec2(room, full.height()));
             // Salted with the tab: every tab's controls keep their own state (a stack's rows).
             let builder = egui::UiBuilder::new().id_salt(("wps_strip", app.ui.tab.as_str())).max_rect(content);
             let mut row = ui.new_child(builder.layout(egui::Layout::left_to_right(egui::Align::Min)));
             row.set_clip_rect(content.intersect(ui.clip_rect()));
             row.spacing_mut().item_spacing = vec2(2.0, 2.0);
-            let gate = with_gate(ui.ctx(), Mode::Strip { shown }, || crate::ribbon::tab_groups(app, &mut row, user_tabs));
-            let mut widths = known;
-            widths.resize(gate.next, 0.0);
-            for (w, m) in widths.iter_mut().zip(&gate.widths) {
-                if let Some(m) = m {
-                    *w = *m;
+            let gate = with_gate(ui.ctx(), Mode::Strip(places), || crate::ribbon::tab_groups(app, &mut row, user_tabs));
+            let mut sizes = known;
+            sizes.resize(gate.next, GroupSize::default());
+            for (size, button) in sizes.iter_mut().zip(&gate.buttons) {
+                size.button = *button;
+            }
+            for (size, w) in sizes.iter_mut().zip(&gate.widths) {
+                if let Some(w) = w {
+                    size.whole = *w;
                 }
             }
-            if ui.data(|d| d.get_temp::<Vec<f32>>(key)).as_ref() != Some(&widths) {
-                ui.data_mut(|d| d.insert_temp(key, widths));
+            if ui.data(|d| d.get_temp::<Vec<GroupSize>>(key)).as_ref() != Some(&sizes) {
+                ui.data_mut(|d| d.insert_temp(key, sizes));
                 ui.ctx().request_repaint();
             }
-            if shown >= gate.next {
-                return;
-            }
+            let Some(from) = in_menu.filter(|from| *from < gate.next) else { return };
             let r = Rect::from_min_size(pos2(full.max.x - OVERFLOW_W + 4.0, full.min.y), vec2(OVERFLOW_W - 4.0, crate::widgets::COMPACT_H));
             let resp = ui.interact(r, overflow_button_id(), Sense::click());
             if resp.hovered() {
@@ -452,7 +459,7 @@ fn strip(app: &mut WordApp, ui: &mut Ui, t: &Tokens, user_tabs: &[wordcraft_engi
             let tip = tl!("More commands");
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
             let resp = resp.on_hover_text(tip);
-            overflow_panel(app, ui, &resp, shown, user_tabs);
+            overflow_panel(app, ui, &resp, from, user_tabs);
         });
 }
 
@@ -521,25 +528,77 @@ pub fn fit_groups(widths: &[f32], room: f32) -> usize {
     usize::MAX
 }
 
+/// A group's widths on the strip, its divider included.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct GroupSize {
+    /// Drawn whole; 0 until it was measured.
+    whole: f32,
+    /// Folded into one button.
+    button: f32,
+}
+
+/// How the strip shows a group.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    Whole,
+    /// One button with the group's name, whose panel holds the group.
+    Button,
+    /// In the "…" menu.
+    Menu,
+}
+
+/// Where each group goes in `width` points, in their order: whole while it fits, else as one
+/// button; the first group that doesn't fit even as a button and all after it go to the "…" menu,
+/// for which `more` points are kept (only then).
+fn place_groups(groups: &[GroupSize], width: f32, more: f32) -> Vec<Place> {
+    let place = |room: f32| {
+        let mut x = 0.0;
+        let mut full = false;
+        groups
+            .iter()
+            .map(|g| {
+                let [whole, button] = [g.whole, g.button].map(|w| if w.is_finite() { w.max(0.0) } else { 0.0 });
+                let (w, place) = if x + whole <= room + 0.5 { (whole, Place::Whole) } else { (button, Place::Button) };
+                full |= x + w > room + 0.5;
+                if full {
+                    return Place::Menu;
+                }
+                x += w;
+                place
+            })
+            .collect::<Vec<_>>()
+    };
+    let all = place(width);
+    if all.contains(&Place::Menu) { place((width - more).max(0.0)) } else { all }
+}
+
 /// Which groups a pass over the tab draws.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 enum Mode {
-    /// The strip: the first `shown` groups.
-    Strip { shown: usize },
+    /// The strip: each group as planned (one the plan doesn't know yet is drawn whole, and so
+    /// measured).
+    Strip(Vec<Place>),
     /// The "…" menu: the groups from `from` on.
     Menu { from: usize },
 }
 
-/// A pass over the tab's groups: the mode, how many groups were met, and the width of each the
-/// strip drew.
+/// A pass over the tab's groups: the mode, how many groups were met, the width of each the strip
+/// drew whole, and the width each takes as a button.
 #[derive(Clone, Debug)]
 struct Gate {
     mode: Mode,
     next: usize,
     widths: Vec<Option<f32>>,
+    buttons: Vec<f32>,
     /// A stack in the group being drawn is still finding its layout, so the group's width this
     /// frame isn't its width: it is recorded as unknown (and the group drawn again).
     unsettled: bool,
+}
+
+impl Gate {
+    fn new(mode: Mode) -> Self {
+        Self { mode, next: 0, widths: Vec::new(), buttons: Vec::new(), unsettled: false }
+    }
 }
 
 fn gate_id() -> Id {
@@ -549,7 +608,7 @@ fn gate_id() -> Id {
 /// Run `draw` with groups gated by `mode`; returns what the pass met.
 fn with_gate(ctx: &egui::Context, mode: Mode, draw: impl FnOnce()) -> Gate {
     ctx.data_mut(|d| {
-        d.insert_temp(gate_id(), Gate { mode, next: 0, widths: Vec::new(), unsettled: false });
+        d.insert_temp(gate_id(), Gate::new(mode.clone()));
         d.insert_temp(compact_id(), true);
     });
     draw();
@@ -559,7 +618,7 @@ fn with_gate(ctx: &egui::Context, mode: Mode, draw: impl FnOnce()) -> Gate {
         d.remove::<Gate>(gate_id());
         gate
     });
-    gate.unwrap_or(Gate { mode, next: 0, widths: Vec::new(), unsettled: false })
+    gate.unwrap_or_else(|| Gate::new(mode))
 }
 
 fn compact_id() -> Id {
@@ -645,6 +704,8 @@ pub(crate) enum Slot {
     Free,
     /// The WPS strip, as its group number `n`.
     Strip(usize),
+    /// The WPS strip, folded into one button, as its group number `n`.
+    Button(usize),
     /// The WPS "…" menu, as its group number `n`.
     Menu(usize),
 }
@@ -654,22 +715,35 @@ impl Slot {
     pub(crate) fn is_wps(self) -> bool {
         !matches!(self, Slot::Free)
     }
+
+    /// In the WPS layout, the group's number and whether it is folded into a button.
+    pub(crate) fn folded(self) -> Option<(usize, bool)> {
+        match self {
+            Slot::Free => None,
+            Slot::Strip(n) | Slot::Menu(n) => Some((n, false)),
+            Slot::Button(n) => Some((n, true)),
+        }
+    }
 }
 
-/// Called as a ribbon group starts: where it is drawn, or `None` when this pass leaves it out.
-pub(crate) fn group_begin(ui: &Ui) -> Option<Slot> {
-    ui.ctx().data_mut(|d| {
-        let Some(mut gate) = d.get_temp::<Gate>(gate_id()) else { return Some(Slot::Free) };
-        let n = gate.next;
-        gate.next = n.saturating_add(1);
-        gate.unsettled = false;
-        d.insert_temp(gate_id(), gate.clone());
-        match gate.mode {
-            Mode::Strip { shown } if n < shown => Some(Slot::Strip(n)),
-            Mode::Menu { from } if n >= from => Some(Slot::Menu(n)),
-            _ => None,
-        }
-    })
+/// Called as the ribbon group shown as `title` starts: where it is drawn, or `None` when this pass
+/// leaves it out.
+pub(crate) fn group_begin(ui: &Ui, title: &str) -> Option<Slot> {
+    let Some(mut gate) = ui.data(|d| d.get_temp::<Gate>(gate_id())) else { return Some(Slot::Free) };
+    let n = gate.next;
+    gate.next = n.saturating_add(1);
+    gate.unsettled = false;
+    let slot = match &gate.mode {
+        Mode::Strip(places) => match places.get(n) {
+            None | Some(Place::Whole) => Some(Slot::Strip(n)),
+            Some(Place::Button) => Some(Slot::Button(n)),
+            Some(Place::Menu) => None,
+        },
+        Mode::Menu { from } => (n >= *from).then_some(Slot::Menu(n)),
+    };
+    gate.buttons.push(crate::widgets::collapsed_width(ui, title));
+    ui.data_mut(|d| d.insert_temp(gate_id(), gate));
+    slot
 }
 
 /// Called as a ribbon group ends, with the width it took (its divider included).
@@ -950,6 +1024,242 @@ mod tests {
         let mut h = harness((1440.0, 900.0), "en", |a| a.session.author = "Nguyễn Hữu Đại".into());
         click_id(&mut h, more_button_id());
         assert!(h.query_by_label_contains("Nguyễn Hữu Đại").is_some());
+    }
+
+    /// The strip's rows, inside its border: it stands under the tab row, whose File button is on
+    /// that row's middle line.
+    fn strip_rows(h: &H) -> std::ops::RangeInclusive<f32> {
+        let top = h.ctx.read_response(file_button_id()).expect("File is drawn").rect.center().y + BAR_H / 2.0;
+        top + 1.0..=top + STRIP_H - 1.0
+    }
+
+    /// The bordered shapes (fields, buttons that are on, tiles) of the strip that its clip cuts at
+    /// the top or the bottom.
+    fn cut_borders(h: &H) -> Vec<String> {
+        fn walk(s: &egui::Shape, clip: Rect, out: &mut Vec<String>) {
+            match s {
+                egui::Shape::Rect(r) if r.stroke.width > 0.0 && r.stroke.color.a() > 0 && r.rect.width() < 600.0 => {
+                    if clip.intersects(r.rect) && (r.rect.min.y < clip.min.y - 0.01 || r.rect.max.y > clip.max.y + 0.01) {
+                        out.push(format!("{:?} in {clip:?}", r.rect));
+                    }
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, clip, out)),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        let rows = strip_rows(h);
+        for s in &h.output().shapes {
+            if rows.contains(&s.clip_rect.min.y) && rows.contains(&s.clip_rect.max.y) {
+                walk(&s.shape, s.clip_rect, &mut out);
+            }
+        }
+        out
+    }
+
+    const TABS: [&str; 11] = ["Home", "Insert", "Draw", "Design", "Layout", "References", "Mailings", "Review", "View", "Developer", "Help"];
+
+    /// A large button that is on (Draw › Select) had no bottom edge, and the second row of
+    /// Layout's fields lost its bottom where the interface font is taller (Windows): every
+    /// bordered control is whole on every tab, in the interface font and in a taller one.
+    #[test]
+    fn no_border_on_the_strip_is_cut() {
+        for taller in [0.0, 3.0] {
+            let mut h = harness((1600.0, 900.0), "vi", |_| {});
+            h.ctx.all_styles_mut(|s| {
+                for font in s.text_styles.values_mut() {
+                    font.size += taller;
+                }
+            });
+            for tab in TABS {
+                h.state_mut().ui.tab = tab.into();
+                h.run_steps(30);
+                assert_eq!(cut_borders(&h), Vec::<String>::new(), "{tab}, text {taller} pt taller");
+            }
+        }
+    }
+
+    /// Layout's indent and spacing fields: two rows, whole, one under the other, their icons on
+    /// each row's middle line.
+    #[test]
+    fn layout_fields_stand_in_two_whole_rows() {
+        for taller in [0.0, 3.0] {
+            let mut h = harness((1600.0, 900.0), "vi", |a| a.ui.tab = "Layout".into());
+            h.ctx.all_styles_mut(|s| {
+                for font in s.text_styles.values_mut() {
+                    font.size += taller;
+                }
+            });
+            h.run_steps(10);
+            let fields: Vec<Rect> = h
+                .query_all_by_role(egui::accesskit::Role::SpinButton)
+                .map(|n| n.rect())
+                .filter(|r| r.center().y < strip_rows(&h).end().max(0.0))
+                .collect();
+            assert_eq!(fields.len(), 4, "{fields:?}");
+            let (top, bottom) = (fields[0], fields[2]);
+            assert!(strip_rows(&h).contains(&top.min.y) && strip_rows(&h).contains(&bottom.max.y), "{fields:?}");
+            assert!(bottom.min.y >= top.max.y + 1.0 && top.min.x == bottom.min.x, "rows apart, columns shared: {fields:?}");
+        }
+    }
+
+    /// View › Show: the check boxes stand in columns, 8 pt or more apart, every row on one line.
+    #[test]
+    fn view_check_boxes_stand_in_columns() {
+        for lang in ["vi", "en"] {
+            if lang == "vi" && !crate::i18n::catalogs_embedded() {
+                continue;
+            }
+            let mut h = harness((1600.0, 900.0), lang, |a| a.ui.tab = "View".into());
+            h.run_steps(30);
+            let l = crate::i18n::Lang::from_code(lang).expect("embedded");
+            let rect = |name: &str| h.get_by_role_and_label(egui::accesskit::Role::CheckBox, crate::i18n::tr(l, name)).rect();
+            let (ruler, grid, nav, white) = (rect("Ruler"), rect("Gridlines"), rect("Navigation Pane"), rect("Hide White Space"));
+            assert!(
+                (ruler.min.x - nav.min.x).abs() < 0.6 && (grid.min.x - white.min.x).abs() < 0.6,
+                "{lang}: columns {ruler:?} {nav:?} {grid:?} {white:?}"
+            );
+            assert!((ruler.center().y - grid.center().y).abs() < 0.6 && (nav.center().y - white.center().y).abs() < 0.6, "{lang}: rows");
+            assert!(grid.min.x - ruler.max.x.max(nav.max.x) >= 8.0, "{lang}: {} pt between the columns", grid.min.x - ruler.max.x.max(nav.max.x));
+            assert!(nav.min.y >= ruler.max.y && strip_rows(&h).contains(&white.max.y), "{lang}: two whole rows");
+        }
+    }
+
+    /// Where the strip leaves its plan for the tests: sizes, places and the room they were for.
+    pub(super) fn plan_id() -> Id {
+        Id::unique("nexus_wps_plan")
+    }
+
+    /// At every window width from 1000 to 1900 pt each group is whole, one button, or in "…", in
+    /// the tab's order; and "…" only holds groups whose next button really has no room.
+    #[test]
+    fn every_group_keeps_a_place_at_every_width() {
+        let mut h = harness((1000.0, 700.0), "vi", |_| {});
+        let mut buttons = 0;
+        for tab in ["Home", "Insert", "Review", "View"] {
+            h.state_mut().ui.tab = tab.into();
+            h.set_size(egui::vec2(1900.0, 700.0));
+            h.run_steps(30);
+            for width in (1000..=1900).step_by(20) {
+                h.set_size(egui::vec2(width as f32, 700.0));
+                h.run_steps(3);
+                let (sizes, places, room) =
+                    h.ctx.data(|d| d.get_temp::<(Vec<GroupSize>, Vec<Place>, f32)>(plan_id())).expect("the strip was planned");
+                let at = format!("{tab} at {width}: {sizes:?} {places:?} in {room}");
+                assert!(sizes.len() > 3 && sizes.len() == places.len() && sizes.iter().all(|g| g.whole > 0.0 && g.button > 0.0), "{at}");
+                let on_strip = places.iter().take_while(|p| **p != Place::Menu).count();
+                assert!(places.iter().skip(on_strip).all(|p| *p == Place::Menu), "in order: {at}");
+                let used: f32 = sizes
+                    .iter()
+                    .zip(&places)
+                    .map(|(g, p)| match p {
+                        Place::Whole => g.whole,
+                        Place::Button => g.button,
+                        Place::Menu => 0.0,
+                    })
+                    .sum();
+                assert!(used <= room + 0.5, "nothing is cut: {at}");
+                let more = h.ctx.read_response(overflow_button_id()).is_some();
+                assert_eq!(more, on_strip < places.len(), "\"…\" is there exactly when it holds a group: {at}");
+                if let Some(next) = sizes.get(on_strip) {
+                    assert!(room - used < next.button.min(next.whole), "room left for the next button: {at}");
+                }
+                buttons += places.iter().filter(|p| **p == Place::Button).count();
+            }
+        }
+        assert!(buttons > 0, "some width folds a group");
+    }
+
+    #[test]
+    fn groups_fold_before_they_leave_the_strip() {
+        let g = |whole, button| GroupSize { whole, button };
+        use Place::{Button, Menu, Whole};
+        assert_eq!(place_groups(&[g(40.0, 20.0), g(60.0, 20.0)], 100.0, 30.0), [Whole, Whole], "no room is kept for an empty menu");
+        assert_eq!(place_groups(&[g(40.0, 20.0), g(90.0, 20.0), g(30.0, 20.0)], 100.0, 30.0), [Whole, Button, Whole]);
+        assert_eq!(place_groups(&[g(40.0, 20.0), g(90.0, 50.0), g(30.0, 20.0)], 100.0, 30.0), [Whole, Menu, Menu], "the order stays");
+        assert_eq!(place_groups(&[g(0.0, 20.0), g(f32::NAN, f32::INFINITY)], 10.0, 30.0), [Whole, Whole], "not measured yet: drawn");
+        assert_eq!(place_groups(&[], 10.0, 30.0), []);
+    }
+
+    /// A group the strip has no room for is one button with its name, which opens the group's
+    /// commands: by the pointer, by Enter, and Escape closes it.
+    #[test]
+    fn a_group_without_room_is_one_button_that_opens_its_commands() {
+        if let Some(vi) = crate::i18n::Lang::from_code("vi").filter(|_| crate::i18n::catalogs_embedded()) {
+            let h = harness((1600.0, 900.0), "vi", |_| {});
+            let name = crate::i18n::tr(vi, "Editing");
+            assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, name).is_some(), "{name} is on the strip at 1600 pt");
+        }
+        let mut h = harness((1600.0, 900.0), "en", |_| {});
+        assert!(h.query_by_label("Select").is_none(), "Editing does not fit whole at 1600 pt");
+        let button = |h: &H| h.get_by_role_and_label(egui::accesskit::Role::Button, "Editing").rect();
+        let r = button(&h);
+        assert!(strip_rows(&h).contains(&r.min.y) && strip_rows(&h).contains(&r.max.y) && r.height() > 40.0, "a large button on the strip: {r:?}");
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Editing").click();
+        h.run_steps(4);
+        h.get_by_label("Select").click();
+        h.run_steps(4);
+        h.get_by_label_contains("Select All").click();
+        h.run_steps(4);
+        assert!(h.state().session.selects_whole_story(), "the folded group's command ran");
+        assert!(h.query_by_label("Select").is_some(), "the panel stays open while it is used");
+        h.key_press(egui::Key::Escape);
+        h.run_steps(4);
+        assert!(h.query_by_label("Select").is_none(), "Escape closes the panel");
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Editing").focus();
+        h.run_steps(2);
+        h.key_press(egui::Key::Enter);
+        h.run_steps(4);
+        assert!(h.query_by_label("Select").is_some(), "Enter opens it");
+        h.key_press(egui::Key::Escape);
+        h.run_steps(4);
+        assert!(h.query_by_label("Select").is_none(), "Escape closes it again");
+    }
+
+    /// The Styles gallery starts with Normal, follows the caret's style, and shows its names whole
+    /// where the tile has room.
+    #[test]
+    fn the_styles_gallery_starts_with_normal_and_follows_the_caret() {
+        let mut h = harness((1600.0, 900.0), "en", |a| {
+            // As a document saved by Word: Normal without a priority of its own.
+            for st in &mut std::sync::Arc::make_mut(&mut a.session.doc.styles).styles {
+                if st.id == "Normal" {
+                    st.priority = None;
+                }
+            }
+        });
+        let on_strip = |h: &H, name: &str| {
+            h.query_all_by_role_and_label(egui::accesskit::Role::Button, name).any(|n| strip_rows(h).contains(&n.rect().center().y))
+        };
+        assert!(on_strip(&h, "Normal"), "Normal is on the first page");
+        let last = h.state().session.doc.styles.gallery().last().map(|s| crate::i18n::style_name(s)).expect("a gallery");
+        assert!(!on_strip(&h, &last), "{last} needs scrolling");
+        h.state_mut().run("para.style", serde_json::json!({"style": last})).expect("the style exists");
+        h.run_steps(4);
+        assert!(on_strip(&h, &last), "the gallery scrolled to the caret's style");
+        h.state_mut().run("para.style", serde_json::json!({"style": "Normal"})).expect("Normal exists");
+        h.run_steps(4);
+        assert!(on_strip(&h, "Normal"), "and back");
+        // The arrows still page through it: the caret's style only matters when it changes.
+        let first = h
+            .get_all_by_role_and_label(egui::accesskit::Role::Button, "Normal")
+            .map(|n| n.rect())
+            .find(|r| strip_rows(&h).contains(&r.center().y))
+            .expect("Normal");
+        let gallery_end = h.get_by_role_and_label(egui::accesskit::Role::Button, "Styles Pane").rect();
+        h.hover_at(pos2(gallery_end.center().x, first.center().y));
+        h.run_steps(2);
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton {
+                pos: pos2(gallery_end.center().x, first.center().y),
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            });
+            h.run_steps(2);
+        }
+        h.run_steps(4);
+        assert!(!on_strip(&h, "Normal"), "the down arrow turned the page");
     }
 
     #[test]

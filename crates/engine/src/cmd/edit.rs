@@ -121,17 +121,17 @@ pub fn specs() -> Vec<CommandSpec> {
         .pure(),
         CommandSpec::new("edit.find", "Find", "Home › Editing", find)
             .key("Mod+F")
-            .params(r#"{"text": string, "matchCase"?: bool, "wholeWord"?: bool, "matchPrefix"?: bool, "matchSuffix"?: bool, "ignorePunct"?: bool, "ignoreSpace"?: bool, "wildcards"?: bool, "special"?: bool (^p ^t ^# … codes, default true), "regex"?: bool}"#)
+            .params(r#"{"text": string, "matchCase"?: bool, "wholeWord"?: bool, "matchPrefix"?: bool, "matchSuffix"?: bool, "ignorePunct"?: bool, "ignoreSpace"?: bool, "matchDiacritics"?: bool (default false: text without any diacritic also finds letters with them, đ as d), "wildcards"?: bool, "special"?: bool (^p ^t ^# … codes, default true), "regex"?: bool}"#)
             .pure(),
         CommandSpec::new("edit.advancedFind", "Advanced Find", "Home › Editing › Find", advanced_find)
-            .params(r#"{"text"?: string, …options of edit.find, "in"?: "main|selection", "highlight"?: bool}"#)
+            .params(r#"{"text"?: string, …options of edit.find, "in"?: "main|selection|story" (story: the text the caret is in), "highlight"?: bool, "forReplace"?: bool (find what edit.replaceAll would change)}"#)
             .pure(),
         CommandSpec::new("edit.findNext", "Find Next", "Home › Editing › Find", |s, v| {
             read_opts(s, v);
             step(s, 1)
         })
         .key("Mod+G / F3 / Shift+F4 / Mod+PageDown")
-        .params(r#"{"text"?: string, "matchCase"?: bool, "wholeWord"?: bool, "regex"?: bool}"#)
+        .params(r#"{"text"?: string, "matchCase"?: bool, "wholeWord"?: bool, "regex"?: bool, "forReplace"?: bool}"#)
         .pure(),
         CommandSpec::new("edit.findPrevious", "Find Previous", "Home › Editing › Find", |s, v| {
             read_opts(s, v);
@@ -139,10 +139,10 @@ pub fn specs() -> Vec<CommandSpec> {
         })
         // Elsewhere Ctrl+Shift+G is Word Count; Ctrl+Page Up/Down browse the find results.
         .key(super::mac_or("Mod+Shift+G / Mod+PageUp", "Mod+PageUp"))
-        .params(r#"{"text"?: string, "matchCase"?: bool, "wholeWord"?: bool, "regex"?: bool}"#)
+        .params(r#"{"text"?: string, "matchCase"?: bool, "wholeWord"?: bool, "regex"?: bool, "forReplace"?: bool}"#)
         .pure(),
         CommandSpec::new("edit.replace", "Replace", "Home › Editing", replace).params(
-            r#"{"text": string, "with": string, …options of edit.replaceAll} — Word's Replace button: replaces the match only when it is already selected, then selects the next one. The first call on a caret replaces nothing; call again to replace the selected match, or use edit.replaceAll for every match. Returns {"replaced": 0 | 1, "remaining": n, "selected": {start, end} | null}"#,
+            r#"{"text": string, "with": string, …options of edit.replaceAll (diacritics are compared unless matchDiacritics is false)} — Word's Replace button: replaces the match only when it is already selected, then selects the next one. The first call on a caret replaces nothing; call again to replace the selected match, or use edit.replaceAll for every match. Returns {"replaced": 0 | 1, "remaining": n, "selected": {start, end} | null}"#,
         ),
         // Ctrl+H, Home › Replace: the Find and Replace dialog on its Replace tab (#712). Opening
         // it changes nothing, so it is its own command and never marks the document edited.
@@ -159,7 +159,7 @@ pub fn specs() -> Vec<CommandSpec> {
         .params(r#"{"tab"?: "find|replace|goto" (default replace)}"#)
         .pure(),
         CommandSpec::new("edit.replaceAll", "Replace All", "Home › Editing › Replace", replace_all)
-            .params(r#"{"text": string, "with": string (^p ^t ^& ^c …; \\1 with wildcards; with regex also $1 ${n} ${name} $0 $$ \\1 \\n (paragraph mark) \\t), …options of edit.find}; without matchCase, wildcards and regex, a `with` in small letters takes each match's first capital or all capitals"#),
+            .params(r#"{"text": string, "with": string (^p ^t ^& ^c …; \\1 with wildcards; with regex also $1 ${n} ${name} $0 $$ \\1 \\n (paragraph mark) \\t), …options of edit.find, but diacritics are compared unless matchDiacritics is false}; without matchCase, wildcards and regex, a `with` in small letters takes each match's first capital or all capitals"#),
         CommandSpec::new("edit.goto", "Go To", "Home › Editing › Find", goto)
             .key("Mod+Alt+G / F5")
             .params(r#"{"page"?: n, "pageBy"?: int (pages forward, negative back, from the caret's page), "bookmark"?: string (selects its text), "paragraph"?: n}; none opens Find and Replace on its Go To tab"#)
@@ -497,6 +497,7 @@ fn find_opts(f: &crate::session::FindState) -> find_pattern::Opts {
         suffix: f.match_suffix,
         ignore_punct: f.ignore_punct,
         ignore_space: f.ignore_space,
+        match_diacritics: f.compares_diacritics(),
         wildcards: f.wildcards,
         regex: f.regex,
         literal: f.literal,
@@ -514,9 +515,12 @@ pub(crate) fn search_full(s: &Session, story: StoryRef, with_rep: bool) -> Resul
     }
     let opts = find_opts(f);
     let c = find_pattern::compile(&f.query, &opts).map_err(CmdError::Params)?;
+    // Room for the longest plain query with every letter standing for its marked forms; a pattern
+    // the user wrote keeps the tighter limit.
+    let nfa_limit = if opts.wildcards || opts.regex { 1 << 20 } else { 1 << 25 };
     let re = meta::Regex::builder()
         .syntax(syntax::Config::new().case_insensitive(c.case_insensitive))
-        .configure(meta::Config::new().nfa_size_limit(Some(1 << 20)))
+        .configure(meta::Config::new().nfa_size_limit(Some(nfa_limit)))
         .build(&c.pattern)
         .map_err(|e| CmdError::Params(format!("bad pattern: {e}")))?;
     let pieces = with_rep.then(|| {
@@ -605,7 +609,7 @@ pub(crate) fn search_full(s: &Session, story: StoryRef, with_rep: bool) -> Resul
                     break;
                 }
                 input.set_start(next);
-                if m.is_empty() {
+                if m.is_empty() || hay.get(m.end()..input.end()).is_some_and(|rest| find_pattern::splits_letter(&opts, rest)) {
                     continue;
                 }
                 let (Some(a), Some(b)) = (pos_of(m.start(), false), pos_of(m.end(), true)) else { continue };
@@ -664,8 +668,28 @@ fn read_opts(s: &mut Session, v: &Value) {
     if let Some(b) = p::bool(v, "ignoreSpace") {
         s.find.ignore_space = b;
     }
+    read_diacritics(s, v, p::bool(v, "forReplace").unwrap_or(false));
     if let Some(t) = p::str(v, "with") {
         s.find.replace = t.to_string();
+    }
+}
+
+/// Whose search this is, Find's or Replace's, and whether it compares diacritics. Find keeps the
+/// choice for its next search, as it does the other options. Replace never does: a query without
+/// diacritics would rewrite other words ("ban" is not "bàn"), so it compares them unless this very
+/// call says not to. Find Next with nothing new goes on with the search as it is.
+fn read_diacritics(s: &mut Session, v: &Value, for_replace: bool) {
+    let given = p::bool(v, "matchDiacritics");
+    if for_replace {
+        s.find.for_replace = true;
+        s.find.replace_ignores_diacritics = given == Some(false);
+        return;
+    }
+    if given.is_some() || p::str(v, "text").is_some() {
+        s.find.for_replace = false;
+    }
+    if let Some(b) = given {
+        s.find.match_diacritics = b;
     }
 }
 
@@ -701,12 +725,13 @@ fn advanced_find(s: &mut Session, v: &Value) -> CmdResult {
     }
     read_opts(s, v);
     let within = match p::str(v, "in").unwrap_or("main") {
-        "main" => None,
+        "main" | "story" => None,
         "selection" if !s.sel.is_collapsed() => Some(s.sel.ordered()),
         "selection" => return Err(CmdError::Params("`in: selection` needs a selection".into())),
-        other => return Err(CmdError::Params(format!("`in` is main or selection, not `{other}`"))),
+        other => return Err(CmdError::Params(format!("`in` is main, selection or story, not `{other}`"))),
     };
-    let story = within.as_ref().map(|(a, _)| a.story).unwrap_or(StoryRef::Body);
+    let elsewhere = if p::str(v, "in") == Some("story") { s.sel.focus.story } else { StoryRef::Body };
+    let story = within.as_ref().map_or(elsewhere, |(a, _)| a.story);
     let mut found = search(s, story)?;
     if let Some((a, b)) = &within {
         found.retain(|(x, y)| x >= a && y <= b);
@@ -754,6 +779,7 @@ fn need_query(s: &Session, v: &Value) -> Result<(), CmdError> {
 fn replace(s: &mut Session, v: &Value) -> CmdResult {
     need_query(s, v)?;
     read_opts(s, v);
+    read_diacritics(s, v, true);
     let story = s.sel.focus.story;
     let results = search_full(s, story, true)?;
     let (a, b) = s.sel.ordered();
@@ -779,6 +805,7 @@ fn replace(s: &mut Session, v: &Value) -> CmdResult {
 fn replace_all(s: &mut Session, v: &Value) -> CmdResult {
     need_query(s, v)?;
     read_opts(s, v);
+    read_diacritics(s, v, true);
     let story = s.sel.focus.story;
     let results = search_full(s, story, true)?;
     let n = results.len();

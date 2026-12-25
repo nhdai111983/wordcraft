@@ -204,6 +204,9 @@ const ROWS: &[(&str, &str)] = &[
     ("Check for\nUpdates…", "Kiểm tra\nbản cập nhật…"),
     // The Proofing pane's link once the check is done.
     ("Check Again", "Soát lại"),
+    // Find and Replace: off, "nguyen" also finds "Nguyễn".
+    ("Match diacritics", "Phân biệt dấu"),
+    ("{count} matches", "{count} kết quả"),
     // The Font dialog's sample: Vietnamese letters with their marks, to judge a font by.
     ("AaBbYyZz", "AaBbCc Ăn Ở Đường"),
     // The app's own file browser, on a system with no file chooser portal to install.
