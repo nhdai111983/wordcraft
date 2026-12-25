@@ -31,6 +31,7 @@ fn a_damaged_file_opens_as_a_copy_and_is_never_written_over() {
     assert!(r["lost"].as_array().unwrap().contains(&json!({"part": "word/document.xml", "state": "partial"})), "{r}");
     assert!(s.doc.plain_text(StoryRef::Body).starts_with("Line 0 says 0\nLine 1 says 7919\n"));
     assert_eq!((s.path.as_ref(), s.dirty), (None, true));
+    assert!(s.disk_stamp.is_none(), "AutoSave has nothing to do with the damaged file");
     assert_eq!(s.documents()[0].title, "Report (Repaired)");
     assert_eq!(s.run("file.save", &json!({})).unwrap()["saved"], json!(false), "Save asks where to write");
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
