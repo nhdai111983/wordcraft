@@ -243,7 +243,22 @@ impl Numbering {
     }
     /// [`Numbering::add_list`], or an error, adding nothing, when list ids are all taken.
     pub fn try_add_list(&mut self, kind: ListKind) -> crate::Result<u32> {
-        self.try_add_levels(None, levels_for(kind))
+        match kind {
+            // Defined as one list of several levels.
+            ListKind::Outline | ListKind::Legal => self.try_add_levels(None, levels_for(kind)),
+            _ => self.try_add_simple_list(levels_for(kind)),
+        }
+    }
+    /// A new list from the Bullets or Numbering button: each level is a bullet or number of its
+    /// own, not a part of one multilevel definition, and the file says so (ECMA-376 Part 1,
+    /// 17.9.12 `w:multiLevelType`, `hybridMultilevel`). Returns the `num` id, as
+    /// [`Numbering::try_add_levels`] does.
+    pub fn try_add_simple_list(&mut self, levels: Vec<Level>) -> crate::Result<u32> {
+        let num = self.try_add_levels(None, levels)?;
+        if let Some(a) = self.abstracts.last_mut() {
+            a.multi_level_type = Some("hybridMultilevel".into());
+        }
+        Ok(num)
     }
     /// A new list definition (`name`, `levels`) and a `num` for it; returns the `num` id. Both ids
     /// are [`free_id`]s, so the largest ids a file can hold don't make them collide with its lists;
