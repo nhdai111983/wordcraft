@@ -74,6 +74,7 @@ pub(super) const PATTERNS: &[&str] = &[
     "{error}. This folder doesn't let Nexus Docs create the temporary file a safe save needs, so the existing file was left unchanged. Use Save As to save the document in another folder, or get write access to this folder, then save again.",
     "{error}. Nexus Docs can't create files in this folder. Use Save As to save the document in another folder, or allow Nexus Docs to use this folder in System Settings › Privacy & Security › Files and Folders, then save again.",
     "{error}. This folder doesn't let Nexus Docs create the temporary file a safe save needs, so the existing file was left unchanged. Use Save As to save the document in another folder, or allow Nexus Docs to use this folder in System Settings › Privacy & Security › Files and Folders, then save again.",
+    "{error}. The network share removed the old file and did not take the new one. A complete copy of the document was kept at `{path}`",
     "{error}; removing the incomplete new file also failed ({detail})",
     "recovery copy is in use or cannot be locked: {error}",
     // The clipboard and pictures.
@@ -123,6 +124,7 @@ fn system_reason(code: i64) -> Option<&'static str> {
             1 => "the operation isn't permitted",
             2 => "the file or folder can't be found",
             13 => "access is denied",
+            16 => "the file is being used by another program",
             17 => "a file with that name already exists",
             21 => "it is a folder, not a file",
             28 => "the disk is full",
@@ -305,33 +307,20 @@ fn split_path(s: &str) -> (Option<&str>, &str) {
 /// Whether `s` is already in the interface's language: it has letters English doesn't, outside
 /// quoted names and paths (`a style named \`Tiêu đề\``, `C:\Tờ trình.docx`).
 fn in_interface_language(s: &str) -> bool {
+    // Quotes first: a quoted path with spaces is several words, some without a slash.
     let mut quoted: Option<char> = None;
-    s.split_whitespace()
-        .filter(|word| !word.contains(['/', '\\']))
-        .flat_map(str::chars)
-        .filter(|c| {
-            let close = match quoted {
-                Some(q) => *c == q,
-                None => false,
-            };
-            if close {
-                quoted = None;
-                return false;
-            }
-            if quoted.is_none() {
-                quoted = match c {
-                    '`' => Some('`'),
-                    '“' => Some('”'),
-                    '"' => Some('"'),
-                    _ => None,
-                };
-                if quoted.is_some() {
-                    return false;
-                }
-            }
-            quoted.is_none()
-        })
-        .any(|c| c.is_alphabetic() && !c.is_ascii())
+    let mut plain = String::new();
+    for c in s.chars() {
+        match (quoted, c) {
+            (Some(close), c) if c == close => quoted = None,
+            (Some(_), _) => {}
+            (None, '`' | '"') => quoted = Some(c),
+            (None, '“') => quoted = Some('”'),
+            (None, c) => plain.push(c),
+        }
+    }
+    let mut words = plain.split_whitespace().filter(|word| !word.contains(['/', '\\']));
+    words.any(|word| word.chars().any(|c| c.is_alphabetic() && !c.is_ascii()))
 }
 
 /// `s` with its first letter in capitals.
@@ -478,6 +467,12 @@ mod tests {
             assert_eq!(shown.matches(path).count(), 1, "{shown:?}");
             assert!(!shown.contains("Use Save As") && !shown.contains("can't create"), "{shown:?}");
             assert!(shown.contains('5'), "the system's code stays: {shown:?}");
+            // A network share that lost the old file: where the copy is, spaces and marks and all.
+            let copy = "/mnt/Hồ sơ/Tờ trình.docx.tmp";
+            let shown = plain(&shown_error(&format!(
+                "{path}: Device or resource busy (os error 16). The network share removed the old file and did not take the new one. A complete copy of the document was kept at `{copy}`"
+            )));
+            assert!(shown.contains(copy) && shown.contains("Ổ mạng") && !shown.contains("removed"), "{shown:?}");
             // A failed open quoted by a sentence that names the file: the file once.
             let raw = format!("{path}: not a document Nexus Docs can open (not a valid zip package: invalid Zip archive)");
             let shown = plain(&shown_file_error(path, &raw));
