@@ -71,6 +71,24 @@ fn every_writer_keeps_the_password() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A template saved from a protected document keeps its password too.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_template_of_a_protected_document_keeps_the_password() {
+    let dir = std::env::temp_dir().join(format!("wordcraft-password-template-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut s = Session::new(Document::from_text("Secret"));
+    s.run("file.encrypt", &json!({"password": "fixture-pw"})).unwrap();
+    for (name, written) in [("plain", "plain.dotx"), ("macros.dotm", "macros.dotm")] {
+        s.run("file.saveTemplate", &json!({"path": dir.join(name).to_string_lossy()})).unwrap();
+        let path = dir.join(written);
+        assert!(wordcraft_docx::is_encrypted(&std::fs::read(&path).unwrap()), "{written} is in the clear");
+        let (doc, _) = crate::io::open_path_with(&path, Some("fixture-pw")).unwrap();
+        assert_eq!(doc.plain_text(StoryRef::Body), "Secret", "{written}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// #11786: a merge of a protected document to a format that can't be encrypted is refused.
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
