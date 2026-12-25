@@ -241,7 +241,7 @@ pub fn define_bullet(s: &mut Session, v: &Value) -> CmdResult {
             }
         }
     }
-    let num = Arc::make_mut(&mut s.doc.numbering).try_add_levels(None, levels)?;
+    let num = Arc::make_mut(&mut s.doc.numbering).try_add_simple_list(levels)?;
     super::para::fmt(s, &|pp| {
         let level = level_of(pp);
         pp.numbering = Some(NumRef { num, level });
@@ -284,6 +284,8 @@ fn define(s: &mut Session, v: &Value) -> CmdResult {
             let aid = s.doc.numbering.num(n).map(|x| x.abstract_id).ok_or_else(|| CmdError::Params("no such list".into()))?;
             if let Some(a) = Arc::make_mut(&mut s.doc.numbering).abstracts.iter_mut().find(|a| a.id == aid) {
                 a.levels = levels.clone();
+                // Its levels are now defined together.
+                a.multi_level_type = None;
                 if name.is_some() {
                     a.name = name;
                 }
