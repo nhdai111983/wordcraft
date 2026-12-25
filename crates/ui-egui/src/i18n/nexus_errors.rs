@@ -306,33 +306,30 @@ fn split_path(s: &str) -> (Option<&str>, &str) {
 /// Whether `s` is already in the interface's language: it has letters English doesn't, outside
 /// quoted names and paths (`a style named \`Tiêu đề\``, `C:\Tờ trình.docx`).
 fn in_interface_language(s: &str) -> bool {
+    // Quotes first, over the whole text: a quoted path can hold spaces (`/mnt/Hồ sơ/Tờ trình.docx`),
+    // so its words after the first space must not count as the interface's.
     let mut quoted: Option<char> = None;
-    s.split_whitespace()
-        .filter(|word| !word.contains(['/', '\\']))
-        .flat_map(str::chars)
-        .filter(|c| {
-            let close = match quoted {
-                Some(q) => *c == q,
-                None => false,
-            };
-            if close {
-                quoted = None;
-                return false;
+    let mut unquoted = String::with_capacity(s.len());
+    for c in s.chars() {
+        match quoted {
+            Some(q) => {
+                if c == q {
+                    quoted = None;
+                    unquoted.push(' ');
+                }
             }
-            if quoted.is_none() {
+            None => {
                 quoted = match c {
                     '`' => Some('`'),
                     '“' => Some('”'),
                     '"' => Some('"'),
                     _ => None,
                 };
-                if quoted.is_some() {
-                    return false;
-                }
+                unquoted.push(if quoted.is_some() { ' ' } else { c });
             }
-            quoted.is_none()
-        })
-        .any(|c| c.is_alphabetic() && !c.is_ascii())
+        }
+    }
+    unquoted.split_whitespace().filter(|word| !word.contains(['/', '\\'])).flat_map(str::chars).any(|c| c.is_alphabetic() && !c.is_ascii())
 }
 
 /// `s` with its first letter in capitals.
@@ -446,6 +443,10 @@ mod tests {
         assert_eq!(split_path(r"Không mở được C:\a.docx: lỗi").0, None, "a sentence that names a path isn't one");
         assert!(in_interface_language("chưa chọn gì"));
         assert!(!in_interface_language("a style named `Tiêu đề` already exists"));
+        assert!(
+            !in_interface_language("busy. A complete copy of the document was kept at `/mnt/Hồ sơ/Tờ trình.docx.tmp`"),
+            "a quoted path with spaces is a name, not the interface's words"
+        );
     }
 
     /// The errors a Vietnamese window used to show in English come out in Vietnamese: no
