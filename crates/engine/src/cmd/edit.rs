@@ -776,10 +776,17 @@ fn need_query(s: &Session, v: &Value) -> Result<(), CmdError> {
     Ok(())
 }
 
+/// Replace's options: those of Find, but its `matchDiacritics` is its own and never becomes Find's.
+fn read_replace_opts(s: &mut Session, v: &Value) {
+    let find_marks = s.find.match_diacritics;
+    read_opts(s, v);
+    s.find.match_diacritics = find_marks;
+    read_diacritics(s, v, true);
+}
+
 fn replace(s: &mut Session, v: &Value) -> CmdResult {
     need_query(s, v)?;
-    read_opts(s, v);
-    read_diacritics(s, v, true);
+    read_replace_opts(s, v);
     let story = s.sel.focus.story;
     let results = search_full(s, story, true)?;
     let (a, b) = s.sel.ordered();
@@ -804,8 +811,7 @@ fn replace(s: &mut Session, v: &Value) -> CmdResult {
 /// the replacement (`^p`) splits the paragraph.
 fn replace_all(s: &mut Session, v: &Value) -> CmdResult {
     need_query(s, v)?;
-    read_opts(s, v);
-    read_diacritics(s, v, true);
+    read_replace_opts(s, v);
     let story = s.sel.focus.story;
     let results = search_full(s, story, true)?;
     let n = results.len();

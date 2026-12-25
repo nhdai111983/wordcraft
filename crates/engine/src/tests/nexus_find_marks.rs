@@ -97,6 +97,16 @@ fn replace_compares_diacritics_unless_told_not_to() {
     assert_eq!(s.find.results.len(), 1, "what is shown is what would be replaced");
 }
 
+/// Replace's own `matchDiacritics` never becomes Find's: Find still ignores diacritics afterwards.
+#[test]
+fn replace_told_to_compare_diacritics_leaves_find_as_it_was() {
+    let mut s = doc_with("ban bàn bán bạn");
+    run(&mut s, "edit.replaceAll", json!({"text": "ban", "with": "x", "matchDiacritics": true}));
+    run(&mut s, "edit.undo", json!({}));
+    run(&mut s, "edit.replace", json!({"text": "ban", "with": "x", "matchDiacritics": true}));
+    assert_eq!(run(&mut s, "edit.find", json!({"text": "ban"}))["count"], 4, "Find's own choice");
+}
+
 /// Reading Highlight and Find Next show Replace's matches while the search is Replace's.
 #[test]
 fn a_search_for_replace_shows_what_replace_would_change() {
