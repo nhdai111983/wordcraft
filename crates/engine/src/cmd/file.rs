@@ -402,6 +402,18 @@ fn encrypt(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({"encrypted": s.password.is_some()}))
 }
 
+/// A merge to the file `name` while the document has a password: only the formats
+/// [`crate::io::can_encrypt`] names keep it, so any other is refused, writing nothing, instead of
+/// putting the document on disk in the clear. (Upstream's `file.save` uses it too, #7593.)
+pub fn check_keeps_password(s: &Session, name: &str) -> Result<(), String> {
+    if s.password.is_some() && !crate::io::can_encrypt(name) {
+        return Err(format!(
+            "`{name}` can't keep the document's password: only Word documents (.docx, .docm, .dotx, .dotm) and OpenDocument text files (.odt, .ott) can be saved with one. Remove the password (Encrypt with Password) or export a copy"
+        ));
+    }
+    Ok(())
+}
+
 /// Executes `file.save`: writes the document or text to disk, preserving exact file text for
 /// unedited Markdown files, and updating session path and dirty state.
 fn save(s: &mut Session, v: &Value) -> CmdResult {

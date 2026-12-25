@@ -491,6 +491,10 @@ const ROWS: &[(&str, &str)] = &[
         "`{name}` was changed or removed by another program after it was opened or saved here",
         "{name} đã bị chương trình khác sửa hoặc xóa sau khi được mở hoặc lưu ở đây",
     ),
+    (
+        "`{name}` can't keep the document's password: only Word documents (.docx, .docm, .dotx, .dotm) and OpenDocument text files (.odt, .ott) can be saved with one. Remove the password (Encrypt with Password) or export a copy",
+        "{name} không giữ được mật khẩu của tài liệu: chỉ tệp Word (.docx, .docm, .dotx, .dotm) và tệp văn bản OpenDocument (.odt, .ott) lưu được kèm mật khẩu. Hãy gỡ mật khẩu (Mã hóa bằng mật khẩu) hoặc xuất một bản sao",
+    ),
     ("not a valid zip package: {detail}", "tệp bị hỏng hoặc không phải tệp Word hợp lệ ({detail})"),
     ("missing part: {detail}", "tệp bị hỏng, thiếu phần {detail}"),
     ("malformed XML: {detail}", "tệp bị hỏng, nội dung XML sai ({detail})"),

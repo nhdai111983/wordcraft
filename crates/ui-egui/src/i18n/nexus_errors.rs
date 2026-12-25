@@ -63,6 +63,7 @@ pub(super) const PATTERNS: &[&str] = &[
     "unsupported format `.{ext}` (not a document or text file)",
     "can't save as `.{ext}`",
     "`{name}` was changed or removed by another program after it was opened or saved here",
+    "`{name}` can't keep the document's password: only Word documents (.docx, .docm, .dotx, .dotm) and OpenDocument text files (.odt, .ott) can be saved with one. Remove the password (Encrypt with Password) or export a copy",
     "not a valid zip package: {detail}",
     "missing part: {detail}",
     "malformed XML: {detail}",
@@ -307,33 +308,20 @@ fn split_path(s: &str) -> (Option<&str>, &str) {
 /// Whether `s` is already in the interface's language: it has letters English doesn't, outside
 /// quoted names and paths (`a style named \`Tiêu đề\``, `C:\Tờ trình.docx`).
 fn in_interface_language(s: &str) -> bool {
+    // Quotes first: a quoted path with spaces is several words, some without a slash.
     let mut quoted: Option<char> = None;
-    s.split_whitespace()
-        .filter(|word| !word.contains(['/', '\\']))
-        .flat_map(str::chars)
-        .filter(|c| {
-            let close = match quoted {
-                Some(q) => *c == q,
-                None => false,
-            };
-            if close {
-                quoted = None;
-                return false;
-            }
-            if quoted.is_none() {
-                quoted = match c {
-                    '`' => Some('`'),
-                    '“' => Some('”'),
-                    '"' => Some('"'),
-                    _ => None,
-                };
-                if quoted.is_some() {
-                    return false;
-                }
-            }
-            quoted.is_none()
-        })
-        .any(|c| c.is_alphabetic() && !c.is_ascii())
+    let mut plain = String::new();
+    for c in s.chars() {
+        match (quoted, c) {
+            (Some(close), c) if c == close => quoted = None,
+            (Some(_), _) => {}
+            (None, '`' | '"') => quoted = Some(c),
+            (None, '“') => quoted = Some('”'),
+            (None, c) => plain.push(c),
+        }
+    }
+    let mut words = plain.split_whitespace().filter(|word| !word.contains(['/', '\\']));
+    words.any(|word| word.chars().any(|c| c.is_alphabetic() && !c.is_ascii()))
 }
 
 /// `s` with its first letter in capitals.
@@ -506,6 +494,22 @@ mod tests {
         });
         // English keeps every text as it is.
         assert_eq!(shown_error("not available: edit.cut: nothing is selected"), "not available: edit.cut: nothing is selected");
+    }
+
+    /// A merge refused because the file can't keep the password: the file's name, Vietnamese too,
+    /// stays, and the rest is translated.
+    #[test]
+    fn a_password_a_file_cant_keep_shows_in_vietnamese() {
+        if !catalogs_embedded() {
+            return;
+        }
+        let mut s = wordcraft_engine::Session::new(wordcraft_doc::Document::new());
+        s.password = Some(wordcraft_engine::Password::new("fixture-pw"));
+        let raw = wordcraft_engine::cmd::file::check_keeps_password(&s, "Tờ trình.txt").unwrap_err();
+        in_vietnamese(|| {
+            let shown = plain(&shown_error(&format!("bad parameters: {raw}")));
+            assert!(shown.contains("Tờ trình.txt") && shown.contains("mật khẩu") && !shown.contains("can't"), "{shown:?}");
+        });
     }
 
     /// Every template has its Vietnamese row (else it would never be used), with its placeholders.
