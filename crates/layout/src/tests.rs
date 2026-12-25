@@ -16289,3 +16289,22 @@ fn header_text_covers_the_whole_band_of_centred_and_right_lines() {
         assert!(hit(x + left - 60.0), "{align:?}: beyond 40pt left of the band the picture is hit");
     }
 }
+
+/// A paragraph shorter than its drop cap leaves room for the whole letter: the next paragraph
+/// starts under it, not across it.
+#[test]
+fn the_next_paragraph_starts_below_a_short_paragraphs_drop_cap() {
+    crate::test_fonts();
+    let height = |drop: Option<u8>| {
+        let mut p = wordcraft_doc::Paragraph::with_text("Sổ tay", Default::default());
+        p.props.drop_cap = drop;
+        p.props.space_after = Some(0.0);
+        let mut d = Document::from_text("x");
+        d.body = vec![wordcraft_doc::para_block(p), wordcraft_doc::para_block(wordcraft_doc::Paragraph::with_text("Sau", Default::default()))];
+        let l = lay(&d);
+        let ys: Vec<f32> = l.pages[0].items.iter().filter_map(|i| if let Placed::Lines { y, .. } = i { Some(*y) } else { None }).collect();
+        ys[1] - ys[0]
+    };
+    let (plain, dropped) = (height(None), height(Some(3)));
+    assert!((dropped - 3.0 * plain).abs() < 1.0, "three lines of room: {dropped} against {plain} a line");
+}

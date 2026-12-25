@@ -34,6 +34,14 @@ pub const UPDATES: bool = false;
 /// Anyone can turn it back on; a saved choice is kept.
 pub const CARET_ANIMATION: bool = false;
 
+/// `advice` without the command id some findings end with for scripts ("… (table.altText)").
+pub(crate) fn without_command_id(advice: &str) -> &str {
+    match advice.trim_end().strip_suffix(')').and_then(|a| a.rsplit_once(" (")) {
+        Some((text, id)) if id.contains('.') && !id.contains(char::is_whitespace) => text,
+        _ => advice,
+    }
+}
+
 /// What Help › Check for Updates says while [`UPDATES`] is off.
 pub fn updates_message() -> &'static str {
     crate::i18n::nexus_text(

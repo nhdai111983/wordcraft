@@ -257,7 +257,10 @@ fn watermark(s: &mut Session, v: &Value) -> CmdResult {
         s.doc.settings.watermark = None;
         return sel_result(s);
     }
-    let mut wm = s.doc.settings.watermark.clone().unwrap_or_default();
+    let mut wm = s.doc.settings.watermark.clone().unwrap_or_else(|| {
+        let wm = Watermark::default();
+        Watermark { text: crate::nexus_vi::doc_text(crate::cmd::insert::caret_lang(s).as_deref(), &wm.text).to_string(), ..wm }
+    });
     if let Some(t) = p::str(v, "text") {
         wm.text = t.chars().take(200).collect();
     }

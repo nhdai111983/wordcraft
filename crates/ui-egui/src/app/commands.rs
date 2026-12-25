@@ -111,6 +111,14 @@ impl WordApp {
         {
             self.status(tl!(said).to_string());
         }
+        // NexusOffice: text that looks the same further on can't be selected with this stretch.
+        if id == "select.similar"
+            && let Ok(out) = &r
+            && let Some(n) = out.get("elsewhere").and_then(Value::as_u64).filter(|n| *n > 0)
+        {
+            let more = tl!("{n} more places look like this; change their style to change them all at once.");
+            self.status(crate::i18n::fmt(more, &[("n", &n.to_string())]));
+        }
         // NexusOffice: Convert Vietnamese Encoding says what it found, nothing included.
         if id == wordcraft_engine::cmd::nexus_vn_encoding::ID
             && let Ok(out) = &r
