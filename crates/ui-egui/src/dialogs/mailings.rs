@@ -235,7 +235,8 @@ pub(crate) fn recipient_list(
 ) -> bool {
     const CELL_W: f32 = 120.0;
     const X_W: f32 = 18.0;
-    const ROW_H: f32 = 24.0;
+    // A field and the gap under it: a lower row let the fields grow past it, each lower than the last.
+    const ROW_H: f32 = crate::theme::CONTROL_H + 4.0;
     const NUM_W: f32 = 34.0;
     // Each record's place in the merge (None: filtered out), when there is a filter or sort.
     // Text compares in the document's language, as `mailings.filterRecipients` does.

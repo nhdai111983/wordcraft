@@ -253,7 +253,7 @@ pub(super) fn manual_ui(app: &mut WordApp, ui: &mut Ui, f: &mut ManualForm) -> b
     ui.add_space(8.0);
     let mut close = false;
     ui.horizontal(|ui| {
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+        crate::rtl::button_row(ui, |ui| {
             if ui.add(crate::widgets::primary_button(ui, tl!("Yes"))).clicked() {
                 f.accept(app);
             }

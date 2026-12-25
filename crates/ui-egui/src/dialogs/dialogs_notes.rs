@@ -163,10 +163,9 @@ pub fn note_options(app: &mut WordApp, ui: &mut Ui, f: &mut NoteForm) -> bool {
     let (mut insert, mut apply, mut cancel) = (false, false, false);
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+        crate::rtl::button_row(ui, |ui| {
             let label = if f.endnote { "Insert Endnote" } else { "Insert Footnote" };
             let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-            // [Cancel] [Apply] [Insert], the default button at the far end.
             insert = ui.add(crate::widgets::primary_button(ui, tl!(label))).clicked() || enter;
             apply = ui.add(crate::widgets::dialog_button(tl!("Apply"))).clicked();
             cancel = ui.add(crate::widgets::dialog_button(tl!("Cancel"))).clicked();

@@ -161,6 +161,9 @@ impl ListForm {
     }
 }
 
+/// The height of a row of the level list.
+const LEVEL_ROW_H: f32 = 20.0;
+
 /// Define New Multilevel List. Returns true to close.
 pub fn define_list(app: &mut WordApp, ui: &mut Ui, f: &mut ListForm) -> bool {
     let unit = crate::options::unit();
@@ -174,6 +177,10 @@ pub fn define_list(app: &mut WordApp, ui: &mut Ui, f: &mut ListForm) -> bool {
     crate::rtl::horizontal_top(ui, |ui| {
         crate::rtl::vertical(ui, |ui| {
             ui.label(tl!("Click level to modify:"));
+            // Nine rows as high as the preview beside them: any higher pushes OK off a small screen.
+            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.spacing_mut().button_padding.y = 1.0;
+            ui.spacing_mut().interact_size.y = LEVEL_ROW_H;
             for i in 0..LEVELS {
                 if ui.selectable_label(f.level == i, format!("{}", i + 1)).clicked() {
                     f.level = i;

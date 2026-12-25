@@ -35,8 +35,9 @@ pub(crate) fn geometry(ctx: &egui::Context) -> Geometry {
 pub(crate) fn window<'a>(ctx: &egui::Context, w: egui::Window<'a>) -> egui::Window<'a> {
     let style = ctx.global_style();
     let m = style.spacing.window_margin;
-    let right = geometry(ctx).width as i8;
-    w.title_frame(egui::Frame::window(&style).inner_margin(Margin { right, ..m }))
+    // NexusOffice: the same room on both sides, so the title stands in the middle of the window.
+    let side = geometry(ctx).width as i8;
+    w.title_frame(egui::Frame::window(&style).inner_margin(Margin { left: side, right: side, ..m }))
         .frame(egui::Frame::window(&style).inner_margin(Margin::same(crate::theme::DIALOG_MARGIN)))
 }
 

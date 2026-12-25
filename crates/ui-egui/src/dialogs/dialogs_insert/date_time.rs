@@ -65,7 +65,7 @@ pub(super) fn dialog_language(saved: &str, caret: Option<&str>, interface: &str)
 }
 
 /// The pictures the dialog offers for `language`.
-fn formats_for(language: &str) -> &'static [&'static str] {
+pub(super) fn formats_for(language: &str) -> &'static [&'static str] {
     match language {
         "pt-BR" => PT_DATE_FORMATS,
         "vi-VN" => VI_DATE_FORMATS,
@@ -122,7 +122,7 @@ pub(super) fn date_time_ui(app: &mut WordApp, ui: &mut Ui, f: &mut DateTimeForm)
                     crate::widgets::compact_rows(ui);
                     for picture in f.formats() {
                         let sample = wordcraft_engine::cmd::insert::format_date_in(picture, Some(&f.language));
-                        if ui.selectable_label(f.format == *picture, sample).on_hover_text(*picture).clicked() {
+                        if crate::widgets::list_row(ui, f.format == *picture, sample).on_hover_text(*picture).clicked() {
                             f.format = (*picture).to_string();
                         }
                     }

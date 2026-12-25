@@ -203,7 +203,13 @@ pub(super) fn layout(app: &mut WordApp, ui: &mut Ui) {
                     r.cell(|ui| field_label(ui, "Before:", "spaceBefore", "Spacing Before", 8.0));
                     r.cell(|ui| {
                         if ui
-                            .add_sized(FIELD, egui::DragValue::new(&mut b).speed(1.0).range(0.0..=1584.0).suffix(format!(" {}", tl!("pt"))))
+                            .add_sized(
+                                FIELD,
+                                crate::nexus_vi::regional(egui::DragValue::new(&mut b))
+                                    .speed(1.0)
+                                    .range(0.0..=1584.0)
+                                    .suffix(format!(" {}", tl!("pt"))),
+                            )
                             .changed()
                         {
                             let _ = app.run("para.spacing", json!({"before": b}));
@@ -228,7 +234,13 @@ pub(super) fn layout(app: &mut WordApp, ui: &mut Ui) {
                     r.cell(|ui| field_label(ui, "After:", "spaceAfter", "Spacing After", 8.0));
                     r.cell(|ui| {
                         if ui
-                            .add_sized(FIELD, egui::DragValue::new(&mut a).speed(1.0).range(0.0..=1584.0).suffix(format!(" {}", tl!("pt"))))
+                            .add_sized(
+                                FIELD,
+                                crate::nexus_vi::regional(egui::DragValue::new(&mut a))
+                                    .speed(1.0)
+                                    .range(0.0..=1584.0)
+                                    .suffix(format!(" {}", tl!("pt"))),
+                            )
                             .changed()
                         {
                             let _ = app.run("para.spacing", json!({"after": a}));

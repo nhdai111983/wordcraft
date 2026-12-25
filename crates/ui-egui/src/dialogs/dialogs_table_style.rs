@@ -544,11 +544,11 @@ pub fn body(app: &mut WordApp, ui: &mut Ui, f: Form) -> bool {
             style.response.labelled_by(style_label.id);
             let width_label = ui.label(tl!("Width:"));
             let width = craft_ui::ComboBox::from_id_salt("tstyle_pen_width")
-                .selected_text(crate::i18n::fmt(tl!("{n} pt"), &[("n", &pen.width.to_string())]))
+                .selected_text(crate::i18n::fmt(tl!("{n} pt"), &[("n", &crate::nexus_vi::num(pen.width))]))
                 .width(70.0)
                 .show_ui(ui, |ui| {
                     for w in WIDTHS {
-                        ui.selectable_value(&mut pen.width, w, crate::i18n::fmt(tl!("{n} pt"), &[("n", &w.to_string())]));
+                        ui.selectable_value(&mut pen.width, w, crate::i18n::fmt(tl!("{n} pt"), &[("n", &crate::nexus_vi::num(w))]));
                     }
                 });
             width.response.labelled_by(width_label.id);

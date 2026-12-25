@@ -350,26 +350,25 @@ pub(crate) fn cancel_key_pressed(ui: &Ui) -> bool {
     ui.input(|i| i.key_pressed(egui::Key::Escape) || (cfg!(target_os = "macos") && i.modifiers.command && i.key_pressed(egui::Key::Period)))
 }
 
-/// Lays out an OK and a Cancel button right-to-left. NexusOffice: Cancel, then OK at the far end,
-/// on every platform and in every Nexus app (upstream follows the platform).
-/// Returns `(ok, cancel)` responses. Call inside a right-to-left layout.
+/// Draws an OK and a Cancel button. NexusOffice: OK, then Cancel, on every platform and in every
+/// Nexus app (upstream follows the platform). Returns `(ok, cancel)` responses. Call inside a
+/// [`crate::rtl::button_row`].
 pub(crate) fn ok_cancel_responses(ui: &mut Ui, draw_ok: impl FnOnce(&mut Ui) -> egui::Response, cancel: &str) -> (egui::Response, egui::Response) {
     let okb = draw_ok(ui);
     (okb, ui.add(crate::widgets::dialog_button(cancel)))
 }
 
-/// A dialog's last row: `add` draws its buttons from the far corner inwards, the main one first.
+/// A dialog's last row, in its middle: `add` draws its buttons, the main one first.
 pub(crate) fn button_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.add_space(8.0);
-    let far = crate::rtl::far_side(ui, egui::Align::Center);
-    ui.horizontal(|ui| ui.with_layout(far, add).inner).inner
+    crate::rtl::button_row(ui, add)
 }
 
 pub(crate) fn buttons(ui: &mut Ui, ok: &str) -> (bool, bool) {
     let mut r = (false, false);
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+        crate::rtl::button_row(ui, |ui| {
             // Enter and Escape belong to the Colors dialog while it is open above this one.
             let keys = !crate::colors::is_open(ui.ctx());
             let (okb, cancelb) = ok_cancel_responses(ui, |ui| ui.add(crate::widgets::primary_button(ui, ok)), tl!("Cancel"));
@@ -388,7 +387,7 @@ pub(crate) fn buttons(ui: &mut Ui, ok: &str) -> (bool, bool) {
 pub(super) fn close_button(ui: &mut Ui) -> bool {
     ui.add_space(8.0);
     let mut close = ui.input(|i| i.key_pressed(egui::Key::Escape));
-    ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+    crate::rtl::button_row(ui, |ui| {
         close |= ui.add(crate::widgets::primary_button(ui, tl!("Close"))).clicked();
     });
     close

@@ -181,7 +181,10 @@ fn font_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
             t.row(|r| {
                 let spacing_label = r.cell(|ui| ui.label(tl!("Spacing (pt):")));
                 r.cell(|ui| {
-                    let field = egui::DragValue::new(spacing).speed(0.1).range(-20.0..=20.0).min_size(vec2(FIELD_W, ui.spacing().interact_size.y));
+                    let field = crate::nexus_vi::regional(egui::DragValue::new(spacing))
+                        .speed(0.1)
+                        .range(-20.0..=20.0)
+                        .min_size(vec2(FIELD_W, ui.spacing().interact_size.y));
                     ui.add(field).labelled_by(spacing_label.id)
                 });
             });
@@ -200,7 +203,7 @@ fn font_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
                 r.cell(|ui| {
                     ui.horizontal(|ui| {
                         let enabled = *kern == Some(true);
-                        let field = egui::DragValue::new(kern_at)
+                        let field = crate::nexus_vi::regional(egui::DragValue::new(kern_at))
                             .speed(0.5)
                             .range(1.0..=1638.0)
                             .max_decimals(1)
@@ -533,7 +536,7 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     if !message.is_empty() {
         ui.label(egui::RichText::new(message.as_str()).weak());
     }
-    // Right to left from the corner: Find Next (Enter), Replace, Replace All, Close.
+    // Find Next (Enter), Replace, Replace All, Close.
     let mut close = false;
     super::chrome::button_row(ui, |ui| {
         if ui.add(crate::widgets::primary_button(ui, tl!("Find Next"))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
@@ -907,8 +910,8 @@ fn word_count_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     {
         *stats = v;
     }
-    let (ok, cancel) = buttons(ui, tl!("Close"));
-    ok || cancel
+    // Nothing to cancel here: Close alone, which Enter presses too.
+    super::chrome::close_button(ui) || ui.input(|i| i.key_pressed(egui::Key::Enter))
 }
 
 fn zoom_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
@@ -923,7 +926,7 @@ fn zoom_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     // Logarithmic like the status bar slider, and wide enough to aim: the default 100 pt
     // linear slider jumped from 100% to 480% within a short drag (issue #67).
     ui.spacing_mut().slider_width = 220.0;
-    crate::rtl::island(ui, |ui| ui.add(egui::Slider::new(percent, 10.0..=500.0).logarithmic(true).step_by(1.0).suffix("%")));
+    crate::rtl::island(ui, |ui| crate::widgets::slider(ui, egui::Slider::new(percent, 10.0..=500.0).logarithmic(true).step_by(1.0).suffix("%")));
     let mut fit = None;
     ui.horizontal(|ui| {
         if ui.button(tl!("Page width")).clicked() {
@@ -1084,7 +1087,7 @@ fn modify_style_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         });
         t.row(|r| {
             let size_label = r.cell(|ui| ui.label(tl!("Size:")));
-            r.cell(|ui| ui.add(egui::DragValue::new(size).range(1.0..=1638.0).speed(0.5)).labelled_by(size_label.id));
+            r.cell(|ui| ui.add(crate::nexus_vi::regional(egui::DragValue::new(size)).range(1.0..=1638.0).speed(0.5)).labelled_by(size_label.id));
         });
         t.row(|r| {
             let color_label = r.cell(|ui| ui.label(tl!("Color:")));
@@ -1094,8 +1097,8 @@ fn modify_style_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
             r.cell(|ui| ui.label(tl!("Space before/after:")));
             r.cell(|ui| {
                 ui.horizontal(|ui| {
-                    ui.add(egui::DragValue::new(before).range(0.0..=1584.0)).accessible_name(tl!("Space before"));
-                    ui.add(egui::DragValue::new(after).range(0.0..=1584.0)).accessible_name(tl!("Space after"));
+                    ui.add(crate::nexus_vi::regional(egui::DragValue::new(before)).range(0.0..=1584.0)).accessible_name(tl!("Space before"));
+                    ui.add(crate::nexus_vi::regional(egui::DragValue::new(after)).range(0.0..=1584.0)).accessible_name(tl!("Space after"));
                 });
             });
         });
@@ -1319,13 +1322,12 @@ fn save_changes_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     }
     ui.add_space(8.0);
     let buttons = ui.horizontal(|ui| {
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
-            let cancel = ui.button(tl!("Cancel"));
-            let dont_save = ui.button(tl!("Don't Save"));
+        crate::rtl::button_row(ui, |ui| {
             let save = ui.add(crate::widgets::primary_button(ui, tl!("Save")));
+            let dont_save = ui.add(dialog_button(tl!("Don't Save")));
+            let cancel = ui.add(dialog_button(tl!("Cancel")));
             [(cancel, "cancel"), (dont_save, "dontSave"), (save, "save")]
         })
-        .inner
     });
     let buttons = buttons.inner;
     // The keyboard alone answers, as in Word (#861): Save has focus when the prompt opens,
@@ -1516,7 +1518,7 @@ fn select_table_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         egui::ScrollArea::vertical().id_salt("select_table").max_height(220.0).show(ui, |ui| {
             crate::widgets::compact_rows(ui);
             for (i, name) in sheets.iter().enumerate() {
-                let r = ui.selectable_label(*selected == i, name.as_str());
+                let r = crate::widgets::list_row(ui, *selected == i, name.as_str());
                 if r.clicked() || r.double_clicked() {
                     *selected = i;
                 }
@@ -1679,8 +1681,8 @@ fn match_fields_dialog(ui: &mut Ui, d: &mut Dialog) -> bool {
             }
         });
     }
-    let (ok, cancel) = buttons(ui, tl!("Close"));
-    ok || cancel
+    // Nothing to cancel here: Close alone, which Enter presses too.
+    super::chrome::close_button(ui) || ui.input(|i| i.key_pressed(egui::Key::Enter))
 }
 
 /// Commands Search leaves out: they need a parameter it can't give (which Language pack), and
@@ -1704,6 +1706,6 @@ fn check_errors_dialog(ui: &mut Ui, d: &mut Dialog) -> bool {
     }
     ui.add_space(4.0);
     ui.label(egui::RichText::new(crate::i18n::fmt(tl!("Recipients: {count}"), &[("count", &records.to_string())])).weak());
-    let (ok, cancel) = buttons(ui, tl!("Close"));
-    ok || cancel
+    // Nothing to cancel here: Close alone, which Enter presses too.
+    super::chrome::close_button(ui) || ui.input(|i| i.key_pressed(egui::Key::Enter))
 }

@@ -87,7 +87,7 @@ pub(super) fn cross_ref_ui(app: &mut WordApp, ui: &mut Ui, f: &mut CrossRefForm)
                 ui.weak(tl!("Nothing of this type in the document."));
             }
             for (i, t) in f.targets.iter().enumerate() {
-                if ui.selectable_label(f.selected == Some(i), t).clicked() {
+                if crate::widgets::list_row(ui, f.selected == Some(i), t).clicked() {
                     f.selected = Some(i);
                 }
             }

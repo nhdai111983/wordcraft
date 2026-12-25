@@ -41,6 +41,8 @@ const ROWS: &[(&str, &str)] = &[
     ("Automatically as you type", "Tự động khi gõ"),
     ("Type a command, e.g. \"insert table\"", "Gõ tên lệnh, ví dụ \"chèn bảng\""),
     ("Hanging", "Treo"),
+    ("Tabs", "Mốc tab"),
+    ("Footnote and Endnote", "Tùy chọn chú thích"),
     ("Word sources", "Nguồn trích dẫn của Word"),
     ("Ink to Math", "Mực thành công thức"),
     ("Block Authors", "Khóa vùng theo tác giả"),

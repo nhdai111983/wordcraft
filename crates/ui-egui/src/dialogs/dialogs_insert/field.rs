@@ -152,6 +152,9 @@ pub fn field_kind(name: &str) -> FieldKind {
 pub struct FieldForm {
     pub category: String,
     pub name: String,
+    /// NexusOffice: the language of the dates offered, the one Date & Time opens in.
+    #[serde(skip)]
+    language: &'static str,
     /// `\@` picture for date fields.
     pub date_format: String,
     /// `\*` value for number fields (empty = none).
@@ -188,10 +191,13 @@ impl FieldForm {
         let mut bookmarks: Vec<String> = app.session.doc.bookmarks().into_iter().map(|(n, _)| n).filter(|n| !n.starts_with('_')).collect();
         bookmarks.sort();
         bookmarks.dedup();
+        let caret = wordcraft_engine::cmd::insert::caret_lang(&app.session);
+        let language = super::date_time::dialog_language("", caret.as_deref(), crate::i18n::current().code());
         let mut f = FieldForm {
+            language,
             category: FIELD_CATEGORIES.first().copied().unwrap_or("(All)").to_string(),
             name: "DATE".into(),
-            date_format: DATE_FORMATS.first().copied().unwrap_or("M/d/yyyy").to_string(),
+            date_format: super::date_time::formats_for(language).first().copied().unwrap_or("M/d/yyyy").to_string(),
             number_format: String::new(),
             text_format: String::new(),
             typed_text_formats: Vec::new(),
@@ -377,7 +383,7 @@ pub(super) fn field_ui(app: &mut WordApp, ui: &mut Ui, f: &mut FieldForm) -> boo
                 egui::ScrollArea::vertical().id_salt("field_names").max_height(230.0).auto_shrink([false, false]).show(ui, |ui| {
                     crate::widgets::compact_rows(ui);
                     for (name, cat, _) in FIELDS {
-                        if (f.category == "(All)" || f.category == *cat) && ui.selectable_label(f.name == *name, *name).clicked() {
+                        if (f.category == "(All)" || f.category == *cat) && crate::widgets::list_row(ui, f.name == *name, *name).clicked() {
                             picked = Some(*name);
                         }
                     }
@@ -433,9 +439,9 @@ fn field_options(ui: &mut Ui, f: &mut FieldForm, t: &Tokens) {
             egui::Frame::new().stroke(Stroke::new(1.0, t.border)).inner_margin(2.0).show(ui, |ui| {
                 egui::ScrollArea::vertical().id_salt("field_dates").max_height(170.0).auto_shrink([false, false]).show(ui, |ui| {
                     crate::widgets::compact_rows(ui);
-                    for pic in DATE_FORMATS {
-                        let sample = wordcraft_engine::cmd::insert::format_date(pic);
-                        if ui.selectable_label(f.date_format == *pic, sample).on_hover_text(*pic).clicked() {
+                    for pic in super::date_time::formats_for(f.language) {
+                        let sample = wordcraft_engine::cmd::insert::format_date_in(pic, Some(f.language));
+                        if crate::widgets::list_row(ui, f.date_format == *pic, sample).on_hover_text(*pic).clicked() {
                             f.date_format = (*pic).to_string();
                         }
                     }
@@ -477,7 +483,7 @@ fn field_options(ui: &mut Ui, f: &mut FieldForm, t: &Tokens) {
             if !f.merge_fields.is_empty() {
                 ui.horizontal_wrapped(|ui| {
                     for m in f.merge_fields.clone() {
-                        if ui.selectable_label(f.target == m, &m).clicked() {
+                        if crate::widgets::list_row(ui, f.target == m, &m).clicked() {
                             f.target = m;
                         }
                     }

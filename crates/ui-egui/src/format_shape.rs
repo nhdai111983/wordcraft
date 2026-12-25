@@ -142,7 +142,7 @@ fn solid(app: &mut WordApp, ui: &mut Ui, theme: &[Rgb], color: Rgb, transparency
 fn percent(ui: &mut Ui, label: &str, v: &mut f32) -> Option<Response> {
     ui.horizontal(|ui| {
         let label = ui.label(label);
-        let s = ui.add(egui::Slider::new(v, 0.0..=100.0).suffix("%").fixed_decimals(0)).labelled_by(label.id);
+        let s = crate::widgets::slider(ui, egui::Slider::new(v, 0.0..=100.0).suffix("%").fixed_decimals(0)).labelled_by(label.id);
         (s.changed()).then_some(s)
     })
     .inner
@@ -262,7 +262,9 @@ fn gradient(app: &mut WordApp, ui: &mut Ui, theme: &[Rgb], g: &Gradient) {
             // Not `clamp_existing_to_range`: egui would clamp a document's 359.95° to 359.9° and
             // report it as a change, rewriting the fill unasked.
             let mut a = angle;
-            let r = ui.add(egui::DragValue::new(&mut a).range(0.0..=359.9).clamp_existing_to_range(false).suffix("°").speed(1.0));
+            let r = ui.add(
+                crate::nexus_vi::regional(egui::DragValue::new(&mut a)).range(0.0..=359.9).clamp_existing_to_range(false).suffix("°").speed(1.0),
+            );
             if r.changed() {
                 apply(app, ui, Some(&with(g, |g| g.kind = GradientKind::Linear { angle: a, scaled })), Some(&r));
             }

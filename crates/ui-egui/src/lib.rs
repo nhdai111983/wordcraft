@@ -58,6 +58,7 @@ mod local_time;
 pub mod md_source;
 pub mod mini_toolbar;
 pub mod nexus;
+mod nexus_button_row;
 mod nexus_repaired;
 pub mod nexus_save_prompt;
 mod nexus_screen_clip;

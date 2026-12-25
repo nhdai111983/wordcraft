@@ -644,11 +644,11 @@ fn lines(ui: &mut Ui, id: &str, l: &mut LineForm, theme: &[Rgb], fill: Option<Rg
             color_menu(ui, theme, &mut l.color);
             ui.label(tl!("Width:"));
             craft_ui::ComboBox::from_id_salt((id, "width"))
-                .selected_text(crate::i18n::fmt(tl!("{n} pt"), &[("n", &l.width.to_string())]))
+                .selected_text(crate::i18n::fmt(tl!("{n} pt"), &[("n", &crate::nexus_vi::num(l.width))]))
                 .width(120.0)
                 .show_ui(ui, |ui| {
                     for w in WIDTHS {
-                        ui.selectable_value(&mut l.width, w, crate::i18n::fmt(tl!("{n} pt"), &[("n", &w.to_string())]));
+                        ui.selectable_value(&mut l.width, w, crate::i18n::fmt(tl!("{n} pt"), &[("n", &crate::nexus_vi::num(w))]));
                     }
                 });
         });

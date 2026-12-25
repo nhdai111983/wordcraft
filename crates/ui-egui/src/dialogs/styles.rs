@@ -43,7 +43,7 @@ pub(super) fn manage_styles(app: &mut WordApp, ui: &mut Ui, alphabetical: &mut b
                 if hidden {
                     name = name.weak();
                 }
-                let r = ui.selectable_label(*selected == id, name);
+                let r = crate::widgets::list_row(ui, *selected == id, name);
                 // Bring the selection into view once, when it changes (opening, New Style…).
                 if *selected == id && ui.data(|d| d.get_temp::<String>(shown)).as_deref() != Some(id.as_str()) {
                     r.scroll_to_me(Some(egui::Align::Center));
