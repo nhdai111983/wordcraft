@@ -406,7 +406,9 @@ fn strip(app: &mut WordApp, ui: &mut Ui, t: &Tokens, user_tabs: &[wordcraft_engi
     egui::Panel::top("ribbon")
         .exact_size(STRIP_H)
         .frame(
-            egui::Frame::NONE.fill(t.ribbon).inner_margin(egui::Margin { left: 12, right: 8, top: 3, bottom: 3 }).stroke(Stroke::new(1.0, t.border)),
+            // The frame's border takes a point on each side, and the panel's line one below: these
+            // margins leave the content its whole `COMPACT_H`.
+            egui::Frame::NONE.fill(t.ribbon).inner_margin(egui::Margin { left: 12, right: 8, top: 2, bottom: 1 }).stroke(Stroke::new(1.0, t.border)),
         )
         .show(ui, |ui| {
             // No document open (#1129): every command is greyed out but Help's.
@@ -950,6 +952,59 @@ mod tests {
         let mut h = harness((1440.0, 900.0), "en", |a| a.session.author = "Nguyễn Hữu Đại".into());
         click_id(&mut h, more_button_id());
         assert!(h.query_by_label_contains("Nguyễn Hữu Đại").is_some());
+    }
+
+    /// The strip's rows, inside its border: it stands under the tab row, whose File button is on
+    /// that row's middle line.
+    fn strip_rows(h: &H) -> std::ops::RangeInclusive<f32> {
+        let top = h.ctx.read_response(file_button_id()).expect("File is drawn").rect.center().y + BAR_H / 2.0;
+        top + 1.0..=top + STRIP_H - 1.0
+    }
+
+    /// The bordered shapes (fields, buttons that are on, tiles) of the strip that its clip cuts at
+    /// the top or the bottom.
+    fn cut_borders(h: &H) -> Vec<String> {
+        fn walk(s: &egui::Shape, clip: Rect, out: &mut Vec<String>) {
+            match s {
+                egui::Shape::Rect(r) if r.stroke.width > 0.0 && r.stroke.color.a() > 0 && r.rect.width() < 600.0 => {
+                    if clip.intersects(r.rect) && (r.rect.min.y < clip.min.y - 0.01 || r.rect.max.y > clip.max.y + 0.01) {
+                        out.push(format!("{:?} in {clip:?}", r.rect));
+                    }
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, clip, out)),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        let rows = strip_rows(h);
+        for s in &h.output().shapes {
+            if rows.contains(&s.clip_rect.min.y) && rows.contains(&s.clip_rect.max.y) {
+                walk(&s.shape, s.clip_rect, &mut out);
+            }
+        }
+        out
+    }
+
+    const TABS: [&str; 11] = ["Home", "Insert", "Draw", "Design", "Layout", "References", "Mailings", "Review", "View", "Developer", "Help"];
+
+    /// A large button that is on (Draw › Select) had no bottom edge, and the second row of
+    /// Layout's fields lost its bottom where the interface font is taller (Windows): every
+    /// bordered control is whole on every tab, in the interface font and in a taller one.
+    #[test]
+    fn no_border_on_the_strip_is_cut() {
+        for taller in [0.0, 3.0] {
+            let mut h = harness((1600.0, 900.0), "vi", |_| {});
+            h.ctx.all_styles_mut(|s| {
+                for font in s.text_styles.values_mut() {
+                    font.size += taller;
+                }
+            });
+            for tab in TABS {
+                h.state_mut().ui.tab = tab.into();
+                h.run_steps(30);
+                assert_eq!(cut_borders(&h), Vec::<String>::new(), "{tab}, text {taller} pt taller");
+            }
+        }
     }
 
     #[test]
