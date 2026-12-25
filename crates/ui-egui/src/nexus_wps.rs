@@ -1007,6 +1007,30 @@ mod tests {
         }
     }
 
+    /// Layout's indent and spacing fields: two rows, whole, one under the other, their icons on
+    /// each row's middle line.
+    #[test]
+    fn layout_fields_stand_in_two_whole_rows() {
+        for taller in [0.0, 3.0] {
+            let mut h = harness((1600.0, 900.0), "vi", |a| a.ui.tab = "Layout".into());
+            h.ctx.all_styles_mut(|s| {
+                for font in s.text_styles.values_mut() {
+                    font.size += taller;
+                }
+            });
+            h.run_steps(10);
+            let fields: Vec<Rect> = h
+                .query_all_by_role(egui::accesskit::Role::SpinButton)
+                .map(|n| n.rect())
+                .filter(|r| r.center().y < strip_rows(&h).end().max(0.0))
+                .collect();
+            assert_eq!(fields.len(), 4, "{fields:?}");
+            let (top, bottom) = (fields[0], fields[2]);
+            assert!(strip_rows(&h).contains(&top.min.y) && strip_rows(&h).contains(&bottom.max.y), "{fields:?}");
+            assert!(bottom.min.y >= top.max.y + 1.0 && top.min.x == bottom.min.x, "rows apart, columns shared: {fields:?}");
+        }
+    }
+
     #[test]
     fn groups_fit_from_the_first_and_unknown_widths_are_drawn() {
         assert_eq!(fit_groups(&[], 100.0), usize::MAX);
