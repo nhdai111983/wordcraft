@@ -27,15 +27,15 @@ fn a_script_overwrites_and_is_told_unless_it_asks_to_be_refused() {
     assert_eq!(s.run("file.save", &json!({})).unwrap()["changedOnDisk"], json!(false), "that version is ours");
     assert!(s.run("file.save", &json!({"whenChanged": "x"})).is_err());
 
-    // A new time on the same bytes, as a sync client sets it, is no change, to AutoSave either.
+    // A new time on the same bytes, as a sync client sets it, is no change.
     let time = |seconds: u64| {
         let later = std::time::SystemTime::now() + std::time::Duration::from_secs(seconds);
         std::fs::File::options().write(true).open(&path).unwrap().set_modified(later).unwrap();
     };
     time(5);
-    s.run("file.save", &json!({"ifUnchanged": true})).expect("nobody changed it");
+    assert_eq!(s.run("file.save", &json!({"whenChanged": "refuse"})).unwrap()["saved"], json!(true));
 
-    // The same size but other content is a change; AutoSave agrees with Save about it.
+    // The same size but other content is a change, to Save and to AutoSave.
     let mut other = std::fs::read(&path).unwrap();
     let last = other.len() - 1;
     other[last] ^= 1;

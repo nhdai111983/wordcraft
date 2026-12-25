@@ -851,19 +851,31 @@ pub fn package_title(path: &std::path::Path, max_file: u64, max_part: u64) -> Op
 /// content, so AutoSave costs no read of the file.
 ///
 /// NexusOffice: a network or synchronised folder may set the time of a file nobody changed, so a
-/// stamp also carries a hash of the bytes read or written. It is looked at only when the time
-/// differs ([`same_on_disk`]).
+/// stamp also carries a hash of the bytes read or written. The user's Save looks at it when only
+/// the time differs ([`changed_on_disk`]), before it asks about a change; AutoSave doesn't.
 #[derive(Clone, Copy, Debug)]
 pub struct FileStamp {
     len: u64,
     modified: Option<std::time::SystemTime>,
     content: Option<u64>,
+    /// For a checked save: the user's, which may also write a file that is gone ([`FileStamp::or_gone`]).
+    or_gone: bool,
 }
 
-impl FileStamp {
-    /// Same size and time; the content isn't compared.
-    fn looks_like(&self, other: &FileStamp) -> bool {
+/// Same size and time: how two files look, not what is in them.
+impl PartialEq for FileStamp {
+    fn eq(&self, other: &FileStamp) -> bool {
         self.len == other.len && self.modified == other.modified
+    }
+}
+
+impl Eq for FileStamp {}
+
+impl FileStamp {
+    /// For the user's Save: written unless [`changed_on_disk`]. Without it, AutoSave's stricter rule:
+    /// only over a file that looks the same.
+    pub fn or_gone(self) -> FileStamp {
+        FileStamp { or_gone: true, ..self }
     }
 
     /// The stamp of a file whose bytes hashed to `content` ([`content_hash`]).
@@ -888,19 +900,14 @@ pub fn file_version(path: &std::path::Path) -> Option<FileStamp> {
     Some(stamp.with_content(read_regular_file(path, MAX_DOCUMENT).map(|bytes| content_hash(&bytes))))
 }
 
-/// Is the file at `path` still the one `stamp` was taken of, its content if not its time?
-#[cfg(not(target_arch = "wasm32"))]
-pub fn same_on_disk(path: &std::path::Path, stamp: &FileStamp) -> bool {
-    let Some(now) = file_stamp(path) else { return false };
-    let same_content = || read_regular_file(path, MAX_DOCUMENT).is_some_and(|bytes| Some(content_hash(&bytes)) == stamp.content);
-    now.looks_like(stamp) || (now.len == stamp.len && stamp.content.is_some() && same_content())
-}
-
-/// Did another program change the file at `path` since `stamp`? A file that is gone wasn't changed:
-/// writing it again loses nothing.
+/// Did another program change the file at `path` since `stamp`? Not when only its time changed. A
+/// file that is gone wasn't changed either: writing it again loses nothing. One that can't be looked
+/// at isn't reported here: the write looks again and fails with the reason.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn changed_on_disk(path: &std::path::Path, stamp: &FileStamp) -> bool {
-    !matches!(path.try_exists(), Ok(false)) && !same_on_disk(path, stamp)
+    let Some(now) = file_stamp(path) else { return false };
+    let same_content = || read_regular_file(path, MAX_DOCUMENT).is_some_and(|bytes| Some(content_hash(&bytes)) == stamp.content);
+    now != *stamp && !(now.len == stamp.len && stamp.content.is_some() && same_content())
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -909,21 +916,8 @@ pub fn file_version(_path: &std::path::Path) -> Option<FileStamp> {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn same_on_disk(_path: &std::path::Path, _stamp: &FileStamp) -> bool {
-    true
-}
-
-#[cfg(target_arch = "wasm32")]
 pub fn changed_on_disk(_path: &std::path::Path, _stamp: &FileStamp) -> bool {
     false
-}
-
-/// What a file must still be for a checked save to write over it ([`save_path_checked`]).
-#[derive(Clone, Copy, Debug)]
-pub struct Expected {
-    pub stamp: FileStamp,
-    /// A file that is gone may be written again (Save), or may not (AutoSave).
-    pub or_gone: bool,
 }
 
 /// The [`FileStamp`] of the file at `path`, `None` when there is none (or it can't be looked at).
@@ -935,7 +929,7 @@ pub fn file_stamp(path: &std::path::Path) -> Option<FileStamp> {
 impl FileStamp {
     #[cfg(not(target_arch = "wasm32"))]
     fn of(meta: &std::fs::Metadata) -> FileStamp {
-        FileStamp { len: meta.len(), modified: meta.modified().ok(), content: None }
+        FileStamp { len: meta.len(), modified: meta.modified().ok(), content: None, or_gone: false }
     }
 }
 
@@ -955,11 +949,12 @@ impl std::error::Error for ChangedOnDisk {}
 /// `unchanged`, only while the file at `path` still has that stamp, checked once the new bytes
 /// are ready, just before they replace it (AutoSave, #7069): otherwise nothing is written.
 #[cfg(not(target_arch = "wasm32"))]
-fn write_checked(path: &std::path::Path, bytes: &[u8], unchanged: Option<Expected>) -> Result<FileStamp, String> {
+fn write_checked(path: &std::path::Path, bytes: &[u8], unchanged: Option<FileStamp>) -> Result<FileStamp, String> {
     let name = || path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy()).to_string();
     let check = || match unchanged {
-        Some(Expected { stamp, or_gone: true }) if changed_on_disk(path, &stamp) => Err(std::io::Error::other(ChangedOnDisk(name()))),
-        Some(Expected { stamp, or_gone: false }) if !same_on_disk(path, &stamp) => Err(std::io::Error::other(ChangedOnDisk(name()))),
+        Some(stamp) if if stamp.or_gone { changed_on_disk(path, &stamp) } else { file_stamp(path) != Some(stamp) } => {
+            Err(std::io::Error::other(ChangedOnDisk(name())))
+        }
         _ => Ok(()),
     };
     match safe_save::write_checked(path, bytes, check) {
@@ -1049,7 +1044,7 @@ pub fn save_path_checked(
     doc: &Document,
     password: Option<&str>,
     opts: &ExportOptions,
-    unchanged: Option<Expected>,
+    unchanged: Option<FileStamp>,
 ) -> Result<FileStamp, String> {
     crate::file_access::check_write(&path.to_string_lossy())?;
     let bytes = save_bytes_with(&path.to_string_lossy(), doc, password, opts)?;
@@ -1071,7 +1066,7 @@ pub fn save_text_path(path: &std::path::Path, text: &str) -> Result<(), String> 
 /// [`save_text_path`], returning the written file's stamp; with `unchanged`, writing only over a
 /// file that still has that stamp (see [`write_checked`]).
 #[cfg(not(target_arch = "wasm32"))]
-pub fn save_text_path_checked(path: &std::path::Path, text: &str, unchanged: Option<Expected>) -> Result<FileStamp, String> {
+pub fn save_text_path_checked(path: &std::path::Path, text: &str, unchanged: Option<FileStamp>) -> Result<FileStamp, String> {
     crate::file_access::check_write(&path.to_string_lossy())?;
     write_checked(path, text.as_bytes(), unchanged)
 }
@@ -1083,7 +1078,7 @@ pub fn save_text_path(path: &std::path::Path, _text: &str) -> Result<(), String>
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn save_text_path_checked(path: &std::path::Path, _text: &str, _unchanged: Option<Expected>) -> Result<FileStamp, String> {
+pub fn save_text_path_checked(path: &std::path::Path, _text: &str, _unchanged: Option<FileStamp>) -> Result<FileStamp, String> {
     Err(format!("{}: files are saved through the browser on the web", path.display()))
 }
 
@@ -1093,7 +1088,7 @@ pub fn save_path_checked(
     _doc: &Document,
     _password: Option<&str>,
     _opts: &ExportOptions,
-    _unchanged: Option<Expected>,
+    _unchanged: Option<FileStamp>,
 ) -> Result<FileStamp, String> {
     Err(format!("{}: files are saved through the browser on the web", path.display()))
 }

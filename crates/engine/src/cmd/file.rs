@@ -498,7 +498,7 @@ fn save(s: &mut Session, v: &Value) -> CmdResult {
     }
     if own_conditional
         && let Some(stamp) = unchanged
-        && !crate::io::same_on_disk(&path, &stamp)
+        && crate::io::file_stamp(&path) != Some(stamp)
     {
         return Err(CmdError::Failed(format!("`{}` was changed or removed by another program after it was opened or saved here", name())));
     }
@@ -538,7 +538,7 @@ fn save(s: &mut Session, v: &Value) -> CmdResult {
     let copy = super::insert::saved_copy(s);
     // A Markdown file's own text goes back as it is while it still says what the document holds;
     // once it doesn't (an edit in the formatted view), the document is written out again.
-    let unchanged = unchanged.map(|stamp| crate::io::Expected { stamp, or_gone: !own_conditional });
+    let unchanged = if own_conditional { unchanged } else { unchanged.map(crate::io::FileStamp::or_gone) };
     let exact = super::md_source::text_to_save(s, &path, opts.markup);
     let rewritten = exact.is_none() && !s.md_file.is_empty() && super::md_source::is_markdown_file(&path);
     let written = match &exact {
