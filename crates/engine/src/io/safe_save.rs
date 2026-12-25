@@ -6,6 +6,10 @@
 //! the error says to use Save As to another folder or to give WordCraft access to this one. Only
 //! a destination that doesn't exist yet, so has no previous version to lose, is created directly;
 //! a failed direct write removes it again.
+//!
+//! The replacement is one rename, never a write in place and never by moving the old file away
+//! first, so a refused save leaves the original. If a network share deleted the original before it
+//! refused, the temporary file is the only copy and is kept.
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -171,6 +175,59 @@ fn explain(e: io::Error) -> io::Error {
     e
 }
 
+/// How often, and after how long, a replacement is tried again while the file is busy.
+const BUSY_RETRIES: u32 = 4;
+const BUSY_WAIT: std::time::Duration = std::time::Duration::from_millis(120);
+
+/// A file in use for the moment: EBUSY from a Samba share on Linux or macOS, a sharing or lock
+/// violation on Windows (a virus scanner or a backup reading the file).
+fn is_busy(e: &io::Error) -> bool {
+    e.kind() == io::ErrorKind::ResourceBusy || (cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33)))
+}
+
+/// Whether the file at `path` is gone. For a moment the system can go on listing a file that a
+/// network share has already deleted, so a listed file is opened too (upstream #4931).
+fn is_gone(path: &Path) -> bool {
+    let missing = |e: io::Error| e.kind() == io::ErrorKind::NotFound;
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_file() => {
+            let mut options = OpenOptions::new();
+            options.read(true);
+            // Never wait for a pipe, or follow a link, that took the file's place in between.
+            #[cfg(unix)]
+            std::os::unix::fs::OpenOptionsExt::custom_flags(&mut options, libc::O_NOFOLLOW | libc::O_NONBLOCK);
+            options.open(path).err().is_some_and(missing)
+        }
+        Ok(_) => false,
+        Err(e) => missing(e),
+    }
+}
+
+/// What a replacement asks of the file system, so that tests can play a failing network share.
+trait Share {
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
+    fn link(&self, from: &Path, to: &Path) -> io::Result<()>;
+    fn is_gone(&self, path: &Path) -> bool;
+    fn wait(&self);
+}
+
+struct RealShare;
+
+impl Share for RealShare {
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::rename(from, to)
+    }
+    fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::hard_link(from, to)
+    }
+    fn is_gone(&self, path: &Path) -> bool {
+        is_gone(path)
+    }
+    fn wait(&self) {
+        std::thread::sleep(BUSY_WAIT);
+    }
+}
+
 struct Temporary {
     path: PathBuf,
     file: Option<File>,
@@ -211,12 +268,51 @@ impl Temporary {
         self.file.as_mut().ok_or_else(|| io::Error::other("save temporary file is closed"))
     }
 
-    fn commit(mut self, destination: &Path) -> io::Result<()> {
+    fn commit(self, destination: &Path) -> io::Result<()> {
+        self.commit_with(destination, &RealShare)
+    }
+
+    /// Puts the file in place. A replacement refused because the file is busy is tried again for a
+    /// moment. Some network shares delete the old file and only then fail (upstream #4931): the
+    /// temporary file is the only copy left, so it goes in the empty place or, if it can't, is
+    /// kept where it is and the error names it.
+    fn commit_with(mut self, destination: &Path, share: &impl Share) -> io::Result<()> {
         // Close before replacement, including on Windows.
         drop(self.file.take());
-        fs::rename(&self.path, destination)?;
+        let replacing = !share.is_gone(destination);
+        let mut tries = 0;
+        let refused = loop {
+            match share.rename(&self.path, destination) {
+                Ok(()) => {
+                    self.committed = true;
+                    return Ok(());
+                }
+                Err(e) if is_busy(&e) && tries < BUSY_RETRIES && !share.is_gone(destination) => {
+                    tries += 1;
+                    share.wait();
+                }
+                Err(e) => break e,
+            }
+        };
+        if !(replacing && share.is_gone(destination)) || is_gone(&self.path) {
+            return Err(refused);
+        }
+        // From here on the old file is gone: never remove this copy.
         self.committed = true;
-        Ok(())
+        // A link is refused when a file is there, so another program's new file is safe.
+        match share.link(&self.path, destination) {
+            Ok(()) => {
+                let _ = fs::remove_file(&self.path);
+                Ok(())
+            }
+            Err(_) => Err(io::Error::new(
+                refused.kind(),
+                Guided(format!(
+                    "{refused}. The network share removed the old file and did not take the new one. A complete copy of the document was kept at `{}`",
+                    self.path.display()
+                )),
+            )),
+        }
     }
 }
 
@@ -269,6 +365,102 @@ mod tests {
             assert_eq!(fs::read(&path).unwrap(), b"Original bytes.");
             assert_eq!(fs::read_dir(&d.0).unwrap().count(), 1);
         }
+    }
+
+    /// A share that refuses to replace the file `refusals` times with EBUSY, and may delete the
+    /// old one while it does.
+    struct BusyShare {
+        refusals: std::cell::Cell<u32>,
+        deletes: bool,
+        /// The share can link a file (put it in place only where there is none).
+        links: bool,
+        waits: std::cell::Cell<u32>,
+    }
+
+    impl Share for BusyShare {
+        fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+            let left = self.refusals.get();
+            if left == 0 {
+                return fs::rename(from, to);
+            }
+            self.refusals.set(left - 1);
+            if self.deletes {
+                fs::remove_file(to)?;
+            }
+            Err(io::Error::from(io::ErrorKind::ResourceBusy))
+        }
+        fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
+            if self.links { fs::hard_link(from, to) } else { Err(io::Error::from(io::ErrorKind::Unsupported)) }
+        }
+        fn is_gone(&self, path: &Path) -> bool {
+            is_gone(path)
+        }
+        fn wait(&self) {
+            self.waits.set(self.waits.get() + 1);
+        }
+    }
+
+    /// Saves "Edited." over "Original." on that share: the result, what the file holds (if there is
+    /// one), and the other files left beside it.
+    fn save_on(share: &BusyShare) -> (io::Result<()>, Option<Vec<u8>>, Vec<Vec<u8>>, String) {
+        let d = Scratch::new();
+        let path = d.target();
+        fs::write(&path, b"Original.").unwrap();
+        let mut temp = Temporary::create(&path, true).unwrap();
+        temp.file().unwrap().write_all(b"Edited.").unwrap();
+        let name = temp.path.display().to_string();
+        let saved = temp.commit_with(&path, share);
+        let left = fs::read_dir(&d.0).unwrap().map(|e| e.unwrap().path()).filter(|p| *p != path).map(|p| fs::read(p).unwrap()).collect();
+        (saved, fs::read(&path).ok(), left, name)
+    }
+
+    fn busy(refusals: u32, deletes: bool, links: bool) -> BusyShare {
+        BusyShare { refusals: refusals.into(), deletes, links, waits: 0.into() }
+    }
+
+    /// Upstream #4931: a file that is busy for a moment takes the save; one that stays busy keeps
+    /// the original, and the temporary file is removed.
+    #[test]
+    fn a_busy_file_is_tried_again_and_otherwise_left_alone() {
+        let share = busy(2, false, true);
+        let (saved, file, left, _) = save_on(&share);
+        assert!(saved.is_ok() && left.is_empty(), "{saved:?}");
+        assert_eq!((file.as_deref(), share.waits.get()), (Some(&b"Edited."[..]), 2));
+
+        let share = busy(u32::MAX, false, true);
+        let (saved, file, left, _) = save_on(&share);
+        assert_eq!(saved.map_err(|e| e.kind()), Err(io::ErrorKind::ResourceBusy));
+        assert_eq!(file.as_deref(), Some(&b"Original."[..]));
+        assert!(left.is_empty() && share.waits.get() <= BUSY_RETRIES, "it gives up, and cleans up");
+    }
+
+    /// Upstream #4931: the share deleted the old file and then failed, so the temporary file is the
+    /// only copy. It takes the file's place, or is kept and named.
+    #[test]
+    fn the_only_copy_left_is_never_removed() {
+        let (saved, file, left, _) = save_on(&busy(1, true, true));
+        assert!(saved.is_ok(), "{saved:?}");
+        assert_eq!((file.as_deref(), left.len()), (Some(&b"Edited."[..]), 0));
+
+        let (saved, file, left, name) = save_on(&busy(1, true, false));
+        let err = saved.unwrap_err();
+        assert_eq!((file, left), (None, vec![b"Edited.".to_vec()]), "the copy is kept");
+        assert!(err.to_string().contains(&name), "and the error says where: {err}");
+    }
+
+    #[test]
+    fn only_a_missing_file_is_gone() {
+        let d = Scratch::new();
+        assert!(is_gone(&d.target()));
+        assert!(!is_gone(&d.0));
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink("nowhere", d.target()).unwrap();
+            assert!(!is_gone(&d.target()), "a link to nothing is still there");
+            fs::remove_file(d.target()).unwrap();
+        }
+        fs::write(d.target(), b"Here.").unwrap();
+        assert!(!is_gone(&d.target()));
     }
 
     #[test]

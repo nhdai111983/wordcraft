@@ -510,6 +510,10 @@ const ROWS: &[(&str, &str)] = &[
         "{error}. This folder doesn't let Nexus Docs create the temporary file a safe save needs, so the existing file was left unchanged. Use Save As to save the document in another folder, or allow Nexus Docs to use this folder in System Settings › Privacy & Security › Files and Folders, then save again.",
         "{error}. Thư mục này không cho Nexus Docs tạo tệp tạm cần cho việc lưu an toàn nên tệp hiện có được giữ nguyên. Hãy dùng Lưu thành để lưu vào thư mục khác, hoặc cho phép Nexus Docs dùng thư mục này trong System Settings › Privacy & Security › Files and Folders rồi lưu lại.",
     ),
+    (
+        "{error}. The network share removed the old file and did not take the new one. A complete copy of the document was kept at `{path}`",
+        "{error}. Ổ mạng đã xóa tệp cũ nhưng không nhận tệp mới. Bản đầy đủ của tài liệu được giữ ở {path}",
+    ),
     ("{error}; removing the incomplete new file also failed ({detail})", "{error}; xóa tệp mới đang dở cũng không được ({detail})"),
     ("recovery copy is in use or cannot be locked: {error}", "bản khôi phục đang được dùng hoặc không khóa được: {error}"),
     (
