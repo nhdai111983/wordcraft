@@ -167,6 +167,7 @@ impl WordApp {
             // App-wide.
             session: _,
             screen_clip: _,
+            split: _,
             services: _,
             printing: _,
             print_feedback_seen: _,

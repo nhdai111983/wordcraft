@@ -68,6 +68,7 @@ pub mod nexus_save_prompt;
 mod nexus_screen_clip;
 mod nexus_search;
 mod nexus_selection_pane;
+mod nexus_split;
 pub mod nexus_toolbar;
 pub mod nexus_vi;
 pub mod nexus_wps;
@@ -684,6 +685,8 @@ pub struct WordApp {
     /// so a window can tell a new result from one it already said even when the text is the same.
     print_gen: u64,
     pub canvas: canvas::CanvasState,
+    /// NexusOffice: View › Split.
+    pub(crate) split: Option<nexus_split::Split>,
     /// Content control frames, check boxes and lists on the page.
     pub controls: content_controls::ControlUi,
     pub dialog: Option<dialogs::Dialog>,

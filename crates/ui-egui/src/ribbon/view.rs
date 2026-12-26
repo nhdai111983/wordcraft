@@ -122,11 +122,13 @@ pub(super) fn view(app: &mut WordApp, ui: &mut Ui) {
     });
     group(ui, "Window", None, app, |ui, app| {
         // NexusOffice: only where the app has windows of its own. Inside Nexus Offices a document is
-        // a tab, and New Window, Arrange All, Side by Side and Switch Windows did nothing. There is
-        // no Split: nothing draws a split page yet.
+        // a tab, and New Window, Arrange All, Side by Side and Switch Windows did nothing.
         if app.windows.native() {
             window_buttons(ui, app);
         }
+        let split = crate::nexus_split::on(app);
+        let resp = big_toggle(ui, app, "split", "Split", "view.split", split);
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, split, tl!("Split")));
         // The Full Screen button carries its name for assistive technology (and for the
         // regression test that clicks it): big buttons are otherwise drawn unlabeled. Its
         // enabled state is the command's own, as every other ribbon control reports: the
