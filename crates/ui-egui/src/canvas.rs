@@ -100,7 +100,10 @@ const TEXTURE_KEEP_SCREENS: f32 = 3.0;
 /// wide as the [`SCROLLBAR`] room the pages leave, so they neither cover nor move the pages.
 fn canvas_scroll_style() -> egui::style::ScrollStyle {
     let solid = egui::style::ScrollStyle::solid();
-    egui::style::ScrollStyle { bar_width: SCROLLBAR - solid.bar_inner_margin - solid.bar_outer_margin, ..solid }
+    // NexusOffice: no fade at the edges. egui paints it in the panel's colour over what scrolls, which
+    // is a dark smear over a white page in the dark look.
+    let fade = egui::style::ScrollFadeStyle { strength: 0.0, ..solid.fade };
+    egui::style::ScrollStyle { bar_width: SCROLLBAR - solid.bar_inner_margin - solid.bar_outer_margin, fade, ..solid }
 }
 
 /// The document's scroll bar thumb (#5746): egui paints a solid bar's track in
