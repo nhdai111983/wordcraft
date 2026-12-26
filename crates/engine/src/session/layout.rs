@@ -78,7 +78,9 @@ impl Session {
             output_page_refs: false,
             bookmark_error: None,
         };
-        let l = Arc::new(wordcraft_layout::layout(&self.doc, &mut self.cache, &opts));
+        // Display for Review › Original lays out a copy as it was before the changes.
+        let original = self.original_copy();
+        let l = Arc::new(wordcraft_layout::layout(original.as_deref().unwrap_or(&self.doc), &mut self.cache, &opts));
         let [newest, _] = std::mem::take(&mut self.layout);
         self.layout =
             [Some((rev, width, height, mode, spacing, l.clone(), self.view.proofing, outline, deleted, self.view.numeral, typing, shown)), newest];
@@ -103,6 +105,7 @@ impl Session {
     /// After a successful command: a `text.*` edit at the caret records the word being typed;
     /// any other caret move ends it.
     pub(super) fn note_typing(&mut self, id: &str, before: Option<&Document>, sel_before: &Selection) {
+        self.show_tracked_edit(before);
         let at = &self.sel.focus;
         let edited = || before.is_some_and(|d| d.para_at(at).map(|p| &p.text) != self.doc.para_at(at).map(|p| &p.text));
         if id.starts_with("text.") && edited() {
@@ -168,16 +171,17 @@ impl Session {
     /// area with the comments in balloons. Fields Word fills in for output show their fresh
     /// results ([`crate::cmd::references::output_fields`]).
     pub fn export_layout_with(&self, markup: bool) -> Arc<DocLayout> {
-        let out = crate::cmd::references::output_fields(&self.doc);
-        self.export_layout_of(out.as_ref().unwrap_or(&self.doc), markup)
+        self.output(markup).layout
     }
 
-    /// [`Session::export_layout_with`] of `doc`, this document as it is output.
-    pub(crate) fn export_layout_of(&self, doc: &Document, markup: bool) -> Arc<DocLayout> {
+    /// [`Session::export_layout_with`] of `doc`, this document as it is output: with `marks`, tracked
+    /// deletions keep their place; with `balloons` too, the comments stand beside the pages.
+    pub(crate) fn export_layout_of(&self, doc: &Document, marks: bool, balloons: bool) -> Arc<DocLayout> {
         let (fn_name, fn_path) = self.resolved_filenames();
         let opts = LayoutOptions {
             view: ViewMode::Print,
-            comment_balloons: markup && self.prefs.markup.comments,
+            hide_deleted: !marks,
+            comment_balloons: balloons && self.prefs.markup.comments,
             numeral: self.view.numeral.resolve(SYSTEM_LOCALE.get().map(String::as_str)),
             filename: Some(Arc::from(fn_name.as_str())),
             filepath: Some(Arc::from(fn_path.as_str())),

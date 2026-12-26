@@ -51,6 +51,7 @@ pub(crate) use language::PROOFING_LANGUAGES;
 pub(crate) use language::all_languages;
 #[cfg(test)]
 use language::language_checks;
+pub(crate) use language::mi_check;
 #[cfg(test)]
 pub(crate) use language::short_languages;
 pub(crate) use language::sort_key;

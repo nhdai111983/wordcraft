@@ -30,7 +30,8 @@ fn export(s: &mut Session, v: &Value) -> CmdResult {
         return Err(CmdError::Params(format!("{ID}: the path must end in .png or .jpg")));
     }
     let wanted = p::f32(v, "scale").unwrap_or(1.5).clamp(0.1, 4.0);
-    let layout = s.export_layout_with(false);
+    let out = s.picture_output(false);
+    let layout = &out.layout;
     let pages = &layout.pages;
     if pages.is_empty() {
         return Err(CmdError::Failed("the document has no pages".into()));
@@ -49,8 +50,8 @@ fn export(s: &mut Session, v: &Value) -> CmdResult {
     if !(scale.is_finite() && scale >= 0.05) {
         return Err(CmdError::Failed("the document is too long for one picture; export a PDF instead".into()));
     }
-    let opts = wordcraft_render::RenderOptions { display: crate::strict::png_display(), ..Default::default() };
-    let rendered: Vec<wordcraft_render::Rendered> = pages.iter().map(|pg| wordcraft_render::render_page(&s.doc, pg, scale, &opts)).collect();
+    let opts = wordcraft_render::RenderOptions { display: out.display.clone(), ..Default::default() };
+    let rendered: Vec<wordcraft_render::Rendered> = pages.iter().map(|pg| wordcraft_render::render_page(&out.doc, pg, scale, &opts)).collect();
     let width = rendered.iter().map(|r| r.width).max().unwrap_or(1);
     let gap = (GAP * scale).round() as u32;
     let height = rendered.iter().map(|r| r.height).sum::<u32>() + gap * (rendered.len() as u32 - 1);

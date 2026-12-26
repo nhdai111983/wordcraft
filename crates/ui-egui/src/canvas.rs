@@ -1163,7 +1163,7 @@ fn render_page_texture(app: &mut WordApp, ui: &Ui, r: PageRender<'_>) {
     // object or Insert › Table previews a table: those draw the page whole.
     let frame = {
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        (view, scale_px.to_bits(), page.w.to_bits(), page.h.to_bits(), app.session.view.show_markup).hash(&mut h);
+        (view, scale_px.to_bits(), page.w.to_bits(), page.h.to_bits(), app.session.review_view()).hash(&mut h);
         h.finish()
     };
     let prints = page_prints(page);
@@ -1185,7 +1185,7 @@ fn render_page_texture(app: &mut WordApp, ui: &Ui, r: PageRender<'_>) {
     if let Some((y0_px, h_px)) = band
         && let Some((k, showed, tex)) = app.canvas.textures.get_mut(&i)
     {
-        let img = wordcraft_render::render_band(&app.session.doc, page, scale_px, y0_px, h_px, opts);
+        let img = wordcraft_render::render_band(app.session.page_document(), page, scale_px, y0_px, h_px, opts);
         if img.width as usize == tex.size()[0] && img.height == h_px {
             tex.set_partial([0, y0_px as usize], page_image(&img), egui::TextureOptions::LINEAR);
             *k = key;

@@ -63,6 +63,7 @@ mod nexus_changes_pane;
 mod nexus_file_changed;
 mod nexus_para_sort;
 mod nexus_repaired;
+mod nexus_review_view;
 pub mod nexus_save_prompt;
 mod nexus_screen_clip;
 mod nexus_search;
