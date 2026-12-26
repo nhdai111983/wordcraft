@@ -73,6 +73,7 @@ mod nexus_split;
 pub mod nexus_toolbar;
 pub mod nexus_vi;
 pub mod nexus_wps;
+mod nexus_zoom;
 pub mod objects;
 pub mod options;
 pub mod panes;
