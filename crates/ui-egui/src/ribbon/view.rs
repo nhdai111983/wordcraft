@@ -1,4 +1,4 @@
-use super::common::stack;
+use super::common::{row_gap, stack};
 use super::{Ui, WordApp, big, big_toggle, group, json, menu_button, small, vec2};
 
 /// Draws the View tab's Views, Immersive, Page Movement, Show, Zoom, Dark Mode, Window and Macros
@@ -208,7 +208,7 @@ pub(super) fn outlining(app: &mut WordApp, ui: &mut Ui) {
                     crate::widgets::ButtonAction::new("outline.demoteToBody", json!({}), false),
                 );
             });
-            ui.add_space(3.0);
+            row_gap(ui, 3.0);
             crate::widgets::row(ui, |ui| {
                 small(ui, app, "outlineUp", None, "Move Up", crate::widgets::ButtonAction::new("outline.moveUp", json!({}), false));
                 small(ui, app, "outlineDown", None, "Move Down", crate::widgets::ButtonAction::new("outline.moveDown", json!({}), false));
@@ -233,7 +233,7 @@ pub(super) fn outlining(app: &mut WordApp, ui: &mut Ui) {
                     let _ = app.run("outline.showLevel", json!({ "level": l }));
                 }
             });
-            ui.add_space(3.0);
+            row_gap(ui, 3.0);
             crate::widgets::check_row(ui, |ui| {
                 let mut f = !o.hide_formatting;
                 if ui.checkbox(&mut f, tl!("Show Text Formatting")).changed() {

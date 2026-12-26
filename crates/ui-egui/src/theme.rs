@@ -445,20 +445,20 @@ impl Tokens {
             canvas: Color32::from_rgb(0xE9, 0xED, 0xF2),
             panel: Color32::from_rgb(0xF8, 0xFA, 0xFC),
             border: Color32::from_rgb(0xE2, 0xE8, 0xF0),
-            border_strong: Color32::from_rgb(0xC8, 0xCD, 0xD4),
-            text: Color32::from_rgb(0x24, 0x24, 0x24),
-            text_dim: Color32::from_rgb(0x61, 0x61, 0x61),
-            text_disabled: Color32::from_rgb(0xA8, 0xA8, 0xA8),
-            icon: Color32::from_rgb(0x42, 0x42, 0x42),
-            hover: Color32::from_rgb(0xEC, 0xEF, 0xF2),
-            pressed: Color32::from_rgb(0xDE, 0xE3, 0xE8),
+            border_strong: Color32::from_rgb(0xCB, 0xD5, 0xE1),
+            text: Color32::from_rgb(0x1E, 0x29, 0x3B),
+            text_dim: Color32::from_rgb(0x47, 0x55, 0x69),
+            text_disabled: Color32::from_rgb(0xA3, 0xAD, 0xBA),
+            icon: Color32::from_rgb(0x33, 0x41, 0x55),
+            hover: Color32::from_rgb(0xEE, 0xF2, 0xF6),
+            pressed: Color32::from_rgb(0xE2, 0xE8, 0xF0),
             checked: Color32::from_rgb(0xE0, 0xE7, 0xFF),
             accent: APP_COLOR,
             nav: APP_COLOR,
             accent_text: APP_INK,
             on_accent: Color32::WHITE,
             input: Color32::WHITE,
-            input_border: Color32::from_rgb(0x8A, 0x8A, 0x8A),
+            input_border: Color32::from_rgb(0x7D, 0x8D, 0xA3),
             group_label: Color32::from_rgb(0x70, 0x70, 0x70),
             ruler: Color32::from_rgb(0xFF, 0xFF, 0xFF),
             ruler_margin: Color32::from_rgb(0xD4, 0xD4, 0xD4),
@@ -1040,6 +1040,9 @@ pub fn apply(ctx: &egui::Context, appearance: Appearance) {
         s.spacing.button_padding = egui::vec2(8.0, 3.0);
         s.spacing.interact_size = egui::vec2(24.0, 22.0);
         s.spacing.menu_margin = egui::Margin::same(6);
+        // NexusOffice: a thin rail and a round handle, as in every NexusOffice app.
+        s.visuals.handle_shape = egui::style::HandleShape::Circle;
+        s.spacing.slider_rail_height = 4.0;
         s.text_styles.insert(egui::TextStyle::Body, regular(12.5));
         s.text_styles.insert(egui::TextStyle::Button, regular(12.5));
         s.text_styles.insert(egui::TextStyle::Small, regular(10.5));

@@ -1309,7 +1309,8 @@ fn paint_view_and_tables(pen: &Pen, name: &str) -> bool {
         }
         // A triangle filling most of its box: it is drawn at 9–12 pt beside combos and split
         // buttons, where a smaller one shrank to a dot (#535).
-        "dropdown" => pen.fill(&[(3.0, 7.0), (17.0, 7.0), (10.0, 14.0)], c),
+        // NexusOffice: an open chevron, the marker of every NexusOffice app.
+        "dropdown" => pen.line_c(&[(3.5, 7.0), (10.0, 13.5), (16.5, 7.0)], c),
         // NexusOffice WPS layout: the File (Tệp) button's three bars.
         "hamburger" => {
             for y in [5.5, 10.0, 14.5] {
