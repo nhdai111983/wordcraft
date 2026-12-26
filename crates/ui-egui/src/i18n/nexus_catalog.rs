@@ -12,6 +12,15 @@ use std::sync::LazyLock;
 
 /// (English key, Vietnamese).
 const ROWS: &[(&str, &str)] = &[
+    // Display for Review and Set Numbering Value (2026-12-26).
+    ("Simple Markup", "Đánh dấu đơn giản"),
+    ("Continue Numbering", "Đánh số tiếp"),
+    ("Set Numbering Value", "Đặt số bắt đầu"),
+    ("Set Numbering Value…", "Đặt số bắt đầu…"),
+    ("Start new list", "Bắt đầu danh sách mới"),
+    ("Continue from previous list", "Đánh số tiếp danh sách trước"),
+    ("Set value to:", "Bắt đầu từ:"),
+    ("no list of this kind above to go on from", "phía trên không có danh sách cùng kiểu để đánh số tiếp"),
     (
         "{n} more places look like this; change their style to change them all at once.",
         "Còn {n} chỗ khác giống định dạng này; sửa kiểu để đổi tất cả cùng lúc.",

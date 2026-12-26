@@ -31,7 +31,9 @@ pub(crate) mod nexus_case;
 pub mod nexus_decree30;
 pub mod nexus_long_image;
 pub mod nexus_merge;
+pub mod nexus_numbering;
 pub(crate) mod nexus_objects;
+pub mod nexus_review_view;
 pub mod nexus_split;
 pub mod nexus_templates;
 pub mod nexus_vn_encoding;
@@ -122,6 +124,7 @@ pub fn registry() -> Registry {
     v.extend(nexus_templates::specs());
     v.extend(nexus_split::specs());
     v.extend(nexus_merge::specs());
+    v.extend(nexus_numbering::specs());
     v.extend(nexus_long_image::specs());
     Registry::new(v)
 }

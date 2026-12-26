@@ -559,7 +559,7 @@ fn same_proofing(a: &str, b: &str) -> bool {
 }
 
 /// A menu item with a check mark when `checked` (the current choice of several).
-pub(super) fn mi_check(ui: &mut Ui, app: &mut WordApp, label: &str, checked: bool, id: &str, params: Value) {
+pub(crate) fn mi_check(ui: &mut Ui, app: &mut WordApp, label: &str, checked: bool, id: &str, params: Value) {
     // A vector mark needs no font glyph; the empty atom keeps labels aligned.
     let mark = egui::Atom::paint(vec2(14.0, 14.0), move |ui, args| {
         if checked {

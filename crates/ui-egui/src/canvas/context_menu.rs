@@ -126,6 +126,10 @@ pub(super) fn context_menu(app: &mut WordApp, ui: &mut Ui) {
     if app.canvas.context_issue.is_none() && !crate::ribbon::has_picture_selected(&app.session) {
         item(ui, app, "Bullets", "para.bullets", json!({}));
         item(ui, app, "Numbering", "para.numbering", json!({}));
+        if wordcraft_engine::cmd::nexus_numbering::state(&app.session).is_some() {
+            item(ui, app, "Restart at 1", "para.restartNumbering", json!({}));
+            crate::dialogs::nexus_numbering_value::menu_items(ui, app);
+        }
         ui.menu_button(tl!("Styles"), |ui| {
             for (label, id) in
                 [("Normal", "Normal"), ("Title", "Title"), ("Heading 1", "Heading1"), ("Heading 2", "Heading2"), ("Heading 3", "Heading3")]

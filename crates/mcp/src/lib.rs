@@ -82,7 +82,11 @@ fn answer_on(session: &mut Session, method: &str, params: Value) -> Result<Value
             let scale = params.get("scale").and_then(Value::as_f64).unwrap_or(1.0).clamp(0.1, 4.0) as f32;
             let l = session.layout();
             let pg = l.pages.get(page).ok_or_else(|| format!("no page {}", page.saturating_add(1)))?;
-            let img = wordcraft_render::render_page(&session.doc, pg, scale, &Default::default());
+            // As the view shows it (Display for Review).
+            let mut opts = wordcraft_render::RenderOptions::default();
+            opts.display.markup = session.view.show_markup;
+            opts.display.change_bars = session.shows_simple_markup();
+            let img = wordcraft_render::render_page(session.page_document(), pg, scale, &opts);
             let png = img.to_png();
             Ok(json!({"png": wordcraft_engine::cmd::insert::base64_encode(&png), "width": img.width, "height": img.height, "pages": l.pages.len()}))
         }

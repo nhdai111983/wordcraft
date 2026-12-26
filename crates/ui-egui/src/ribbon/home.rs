@@ -274,6 +274,7 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
                         }
                         ui.separator();
                         mi(ui, app, "Restart at 1", "para.restartNumbering", json!({}));
+                        crate::dialogs::nexus_numbering_value::menu_items(ui, app);
                         mi(ui, app, "None", "para.numbering", json!({"off": true}));
                     },
                 );

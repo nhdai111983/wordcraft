@@ -64,14 +64,13 @@ pub(super) fn review(app: &mut WordApp, ui: &mut Ui) {
                 app,
                 crate::widgets::MenuButtonOptions::new(
                     "markup",
-                    Some(if app.session.view.show_markup { "All Markup" } else { "No Markup" }),
+                    Some(crate::nexus_review_view::label(&app.session)),
                     "Display for Review",
                     false,
                     "review.markup",
                 ),
                 |ui, app| {
-                    mi(ui, app, "All Markup", "review.markup", json!({"value": "all"}));
-                    mi(ui, app, "No Markup", "review.markup", json!({"value": "noMarkup"}));
+                    crate::nexus_review_view::items(ui, app);
                 },
             );
             small(
