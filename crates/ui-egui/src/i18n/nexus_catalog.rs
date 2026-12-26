@@ -788,6 +788,13 @@ const ROWS: &[(&str, &str)] = &[
     ("Table has no alternative text", "Bảng chưa có văn bản thay thế"),
     ("Table has no header row", "Bảng chưa có hàng tiêu đề"),
     ("Table has merged cells, which screen readers can lose track of", "Bảng có ô gộp, trình đọc màn hình có thể đọc lẫn"),
+    // Lưu khi tệp đã bị chương trình khác sửa (nexus_file_changed.rs).
+    ("File Changed", "Tệp đã thay đổi"),
+    ("“{name}” was changed by another program after you opened it.", "Tệp «{name}» đã bị chương trình khác sửa sau khi bạn mở."),
+    ("Overwriting it loses those changes.", "Ghi đè sẽ làm mất những thay đổi đó."),
+    ("Save under Another Name…", "Lưu tên khác…"),
+    ("Overwrite", "Ghi đè"),
+    ("{name} (my copy)", "{name} (bản của tôi)"),
     // Mở tệp .docx hỏng (nexus_repaired.rs).
     ("Damaged File", "Tệp hỏng"),
     ("{name} (Repaired)", "{name} (đã sửa)"),

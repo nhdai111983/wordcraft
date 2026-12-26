@@ -6,6 +6,9 @@ pub(crate) enum PromptSave {
     Saved,
     /// Not saved (a format that doesn't keep everything); the command is cancelled.
     NotSaved,
+    /// Another program changed the file: nothing is written until the user answers, and the
+    /// answer runs the command (`nexus_file_changed`).
+    Asked,
     /// Web: the browser's save picker finishes later; its ticket ([`async_saves`]).
     Later(u64),
 }

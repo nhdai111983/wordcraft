@@ -414,6 +414,10 @@ pub(crate) fn go_to_page(app: &mut WordApp, id: &str) {
         }
         "save" => {
             let r = app.run("file.save", json!({}));
+            // The question about a changed file is open, over the document.
+            if r.as_ref().is_ok_and(|v| v["pending"] == "fileChanged") {
+                return;
+            }
             if r.is_ok_and(|v| v.get("saved").and_then(serde_json::Value::as_bool) == Some(true) || v.get("downloaded").is_some()) {
                 app.ui.backstage = false;
                 app.canvas.want_focus = true;

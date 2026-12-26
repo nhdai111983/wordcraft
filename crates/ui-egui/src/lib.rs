@@ -60,6 +60,7 @@ pub mod mini_toolbar;
 pub mod nexus;
 mod nexus_button_row;
 mod nexus_changes_pane;
+mod nexus_file_changed;
 mod nexus_para_sort;
 mod nexus_repaired;
 pub mod nexus_save_prompt;
@@ -923,6 +924,8 @@ pub(crate) fn rust_sources(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     files
 }
 
+#[cfg(test)]
+mod nexus_file_changed_tests;
 #[cfg(test)]
 mod nexus_save_prompt_tests;
 #[cfg(test)]

@@ -218,6 +218,8 @@ pub struct Opened {
     /// say so and must not let a plain Save write over the file.
     pub repaired: bool,
     pub lost: Vec<wordcraft_docx::repair::Loss>,
+    /// The hash of the file's bytes, when it was read from a path.
+    pub content: Option<u64>,
 }
 
 /// NexusOffice: [`open_bytes_in`], which also opens what can be read of a damaged Word package
@@ -243,10 +245,10 @@ pub fn open_bytes_repairing(name: &str, bytes: &[u8], password: Option<&str>, re
     if damaged && let Some((mut doc, lost)) = wordcraft_docx::repair::repair(bytes, &docx_options(None)) {
         opened(&mut doc);
         load_embedded_fonts(&doc);
-        return Ok(Opened { doc, encrypted: false, repaired: true, lost });
+        return Ok(Opened { doc, encrypted: false, repaired: true, lost, content: None });
     }
     let (doc, encrypted) = read?;
-    Ok(Opened { doc, encrypted, repaired: damaged, lost })
+    Ok(Opened { doc, encrypted, repaired: damaged, lost, content: None })
 }
 
 /// Load the fonts `doc` embeds (#1171) for this run, in memory only: text set in a font that isn't
@@ -530,28 +532,35 @@ pub fn open_path_with(path: &std::path::Path, password: Option<&str>) -> Result<
 /// [`open_path_with`] in `region` (see [`open_bytes_in`]).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn open_path_in(path: &std::path::Path, password: Option<&str>, region: &wordcraft_geom::Region) -> Result<(Document, bool), String> {
-    let bytes = read_document(path)?;
+    open_read(path, &read_document(path)?, password, region)
+}
+
+/// [`open_path_in`] for the file's `bytes`, already read.
+#[cfg(not(target_arch = "wasm32"))]
+fn open_read(path: &std::path::Path, bytes: &[u8], password: Option<&str>, region: &wordcraft_geom::Region) -> Result<(Document, bool), String> {
     let name = path.to_string_lossy();
     if matches!(ext_of(&name).as_str(), "html" | "htm" | "xhtml") {
         // Pictures referenced by a relative path load from beside the HTML file.
         let images = LocalImages::new(path.parent().unwrap_or(std::path::Path::new("")));
-        let html = wordcraft_formats::html::decode(&bytes);
+        let html = wordcraft_formats::html::decode(bytes);
         let mut doc = wordcraft_formats::html::import_on(&html, &|src| images.load(src), &region_page(region));
         fit_pictures(&mut doc);
         opened(&mut doc);
         return Ok((doc, false));
     }
-    open_bytes_in(&name, &bytes, password, region)
+    open_bytes_in(&name, bytes, password, region)
 }
 
 /// [`open_path_in`], repairing a damaged Word package as [`open_bytes_repairing`] does.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn open_path_repairing(path: &std::path::Path, password: Option<&str>, region: &wordcraft_geom::Region) -> Result<Opened, String> {
     let name = path.to_string_lossy();
+    let bytes = read_document(path)?;
+    let content = Some(content_hash(&bytes));
     if is_word_package(&ext_of(&name)) {
-        return open_bytes_repairing(&name, &read_document(path)?, password, region);
+        return open_bytes_repairing(&name, &bytes, password, region).map(|opened| Opened { content, ..opened });
     }
-    open_path_in(path, password, region).map(|(doc, encrypted)| Opened { doc, encrypted, repaired: false, lost: Vec::new() })
+    open_read(path, &bytes, password, region).map(|(doc, encrypted)| Opened { doc, encrypted, repaired: false, lost: Vec::new(), content })
 }
 
 /// Largest document file opened by path.
@@ -840,10 +849,101 @@ pub fn package_title(path: &std::path::Path, max_file: u64, max_part: u64) -> Op
 /// saved the file with the file's stamp now before AutoSave writes over it (#7069). A writer
 /// that keeps both (same size, and the modified time set back) goes unseen: the check reads no
 /// content, so AutoSave costs no read of the file.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+///
+/// NexusOffice: a network or synchronised folder may set the time of a file nobody changed, so a
+/// stamp also carries a hash of the bytes read or written. The user's Save looks at it when only
+/// the time differs ([`changed_on_disk`]), before it asks about a change; AutoSave doesn't.
+///
+/// It can be written out and read back: the NexusOffice window hands it, with the document, to the
+/// process a tab moves to, so Save there still sees a change made before the move.
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FileStamp {
     len: u64,
+    #[serde(default, with = "since_1970")]
     modified: Option<std::time::SystemTime>,
+    content: Option<u64>,
+    /// For a checked save: the user's, which may also write a file that is gone ([`FileStamp::or_gone`]).
+    #[serde(skip)]
+    or_gone: bool,
+}
+
+/// A [`FileStamp`]'s time as the seconds and nanoseconds since 1970. A time before that (or one
+/// this system can't hold) is left out: the content then tells whether the file changed.
+mod since_1970 {
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(time: &Option<SystemTime>, to: S) -> Result<S::Ok, S::Error> {
+        time.and_then(|t| t.duration_since(UNIX_EPOCH).ok()).serialize(to)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Option<SystemTime>, D::Error> {
+        Ok(Option::<Duration>::deserialize(from)?.and_then(|since| UNIX_EPOCH.checked_add(since)))
+    }
+}
+
+/// Same size and time: how two files look, not what is in them.
+impl PartialEq for FileStamp {
+    fn eq(&self, other: &FileStamp) -> bool {
+        self.len == other.len && self.modified == other.modified
+    }
+}
+
+impl Eq for FileStamp {}
+
+impl FileStamp {
+    /// For the user's Save: written unless [`changed_on_disk`]. Without it, AutoSave's stricter rule:
+    /// only over a file that looks the same.
+    pub fn or_gone(self) -> FileStamp {
+        FileStamp { or_gone: true, ..self }
+    }
+
+    /// The stamp of a file whose bytes hashed to `content` ([`content_hash`]).
+    pub fn with_content(self, content: Option<u64>) -> FileStamp {
+        FileStamp { content, ..self }
+    }
+}
+
+/// A hash of a file's bytes, to tell whether they are the same. Not for security.
+///
+/// The seed is fixed, so every process of one build gives the same bytes the same hash. The
+/// NexusOffice window relies on that: a [`FileStamp`] made in one process is compared in another
+/// when a tab moves to its own window. Never seed it at random. Another build may hash
+/// differently, so don't keep a hash in a file.
+pub fn content_hash(bytes: &[u8]) -> u64 {
+    use std::hash::{BuildHasher, Hasher};
+    let mut hasher = foldhash::quality::FixedState::with_seed(0).build_hasher();
+    hasher.write(bytes);
+    hasher.finish()
+}
+
+/// The [`FileStamp`] of the file at `path` with its content's hash.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn file_version(path: &std::path::Path) -> Option<FileStamp> {
+    // The time first: a file changed while it is read then no longer matches.
+    let stamp = file_stamp(path)?;
+    Some(stamp.with_content(read_regular_file(path, MAX_DOCUMENT).map(|bytes| content_hash(&bytes))))
+}
+
+/// Did another program change the file at `path` since `stamp`? Not when only its time changed. A
+/// file that is gone wasn't changed either: writing it again loses nothing. One that can't be looked
+/// at isn't reported here: the write looks again and fails with the reason.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn changed_on_disk(path: &std::path::Path, stamp: &FileStamp) -> bool {
+    let Some(now) = file_stamp(path) else { return false };
+    let same_content = || read_regular_file(path, MAX_DOCUMENT).is_some_and(|bytes| Some(content_hash(&bytes)) == stamp.content);
+    now != *stamp && !(now.len == stamp.len && stamp.content.is_some() && same_content())
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn file_version(_path: &std::path::Path) -> Option<FileStamp> {
+    None
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn changed_on_disk(_path: &std::path::Path, _stamp: &FileStamp) -> bool {
+    false
 }
 
 /// The [`FileStamp`] of the file at `path`, `None` when there is none (or it can't be looked at).
@@ -855,7 +955,7 @@ pub fn file_stamp(path: &std::path::Path) -> Option<FileStamp> {
 impl FileStamp {
     #[cfg(not(target_arch = "wasm32"))]
     fn of(meta: &std::fs::Metadata) -> FileStamp {
-        FileStamp { len: meta.len(), modified: meta.modified().ok() }
+        FileStamp { len: meta.len(), modified: meta.modified().ok(), content: None, or_gone: false }
     }
 }
 
@@ -878,11 +978,13 @@ impl std::error::Error for ChangedOnDisk {}
 fn write_checked(path: &std::path::Path, bytes: &[u8], unchanged: Option<FileStamp>) -> Result<FileStamp, String> {
     let name = || path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy()).to_string();
     let check = || match unchanged {
-        Some(stamp) if file_stamp(path) != Some(stamp) => Err(std::io::Error::other(ChangedOnDisk(name()))),
+        Some(stamp) if if stamp.or_gone { changed_on_disk(path, &stamp) } else { file_stamp(path) != Some(stamp) } => {
+            Err(std::io::Error::other(ChangedOnDisk(name())))
+        }
         _ => Ok(()),
     };
     match safe_save::write_checked(path, bytes, check) {
-        Ok(meta) => Ok(FileStamp::of(&meta)),
+        Ok(meta) => Ok(FileStamp::of(&meta).with_content(Some(content_hash(bytes)))),
         Err(e) if e.get_ref().is_some_and(|inner| inner.is::<ChangedOnDisk>()) => Err(e.to_string()),
         Err(e) => Err(format!("{}: {e}", path.display())),
     }
