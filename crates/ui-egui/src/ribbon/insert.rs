@@ -92,6 +92,8 @@ pub(super) fn insert(app: &mut WordApp, ui: &mut Ui) {
     group(ui, "Illustrations", None, app, |ui, app| {
         big(ui, app, "picture", "Pictures", "insert.picture", json!({}), false);
         menu_button(ui, app, crate::widgets::MenuButtonOptions::new("shapes", Some("Shapes"), "Shapes", true, "insert.shape"), |ui, app| {
+            // NexusOffice: as wide as its longest row, not the default menu width with a blank right half.
+            ui.set_max_width(260.0);
             shape_gallery(ui, app);
             ui.separator();
             mi_icon(ui, app, "canvas", "New Drawing Canvas", "insert.canvas", json!({}));
