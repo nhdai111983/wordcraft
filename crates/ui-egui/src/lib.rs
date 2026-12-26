@@ -60,6 +60,7 @@ pub mod mini_toolbar;
 pub mod nexus;
 mod nexus_button_row;
 mod nexus_changes_pane;
+mod nexus_combo;
 mod nexus_file_changed;
 mod nexus_para_sort;
 mod nexus_repaired;

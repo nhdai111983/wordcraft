@@ -133,6 +133,7 @@ pub(super) fn date_time_ui(app: &mut WordApp, ui: &mut Ui, f: &mut DateTimeForm)
         ui.vertical(|ui| {
             ui.label(tl!("Language"));
             craft_ui::ComboBox::from_id_salt("date_time_lang")
+                .icon(crate::nexus_combo::chevron)
                 .selected_text(match f.language.as_str() {
                     "pt-BR" => tl!("Portuguese (Brazil)"),
                     "vi-VN" => tl!("Vietnamese"),

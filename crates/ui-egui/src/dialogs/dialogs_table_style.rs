@@ -478,14 +478,18 @@ pub fn body(app: &mut WordApp, ui: &mut Ui, f: Form) -> bool {
         t.row(|r| {
             let base_label = r.cell(|ui| ui.label(tl!("Style based on:")));
             r.cell(|ui| {
-                let base = craft_ui::ComboBox::from_id_salt("tstyle_base").width(200.0).selected_text(base_name).show_ui(ui, |ui| {
-                    for (sid, sname) in &styles {
-                        if ui.selectable_label(sid == based_on, sname).clicked() && sid != based_on {
-                            *based_on = sid.clone();
-                            rebased = true;
+                let base = craft_ui::ComboBox::from_id_salt("tstyle_base")
+                    .icon(crate::nexus_combo::chevron)
+                    .width(200.0)
+                    .selected_text(base_name)
+                    .show_ui(ui, |ui| {
+                        for (sid, sname) in &styles {
+                            if ui.selectable_label(sid == based_on, sname).clicked() && sid != based_on {
+                                *based_on = sid.clone();
+                                rebased = true;
+                            }
                         }
-                    }
-                });
+                    });
                 base.response.labelled_by(base_label.id);
             });
         });
@@ -493,6 +497,7 @@ pub fn body(app: &mut WordApp, ui: &mut Ui, f: Form) -> bool {
             let region_label = r.cell(|ui| ui.label(tl!("Apply formatting to:")));
             r.cell(|ui| {
                 let part = craft_ui::ComboBox::from_id_salt("tstyle_region")
+                    .icon(crate::nexus_combo::chevron)
                     .width(200.0)
                     .selected_text(tl!(PARTS.get(*region).map_or("Whole Table", |(_, l)| *l)))
                     .show_ui(ui, |ui| {
@@ -536,14 +541,19 @@ pub fn body(app: &mut WordApp, ui: &mut Ui, f: Form) -> bool {
         ui.horizontal(|ui| {
             let current = LINE_STYLES.iter().find(|(s, _)| *s == pen.style).map_or("Single", |(_, n)| *n);
             let style_label = ui.label(tl!("Style:"));
-            let style = craft_ui::ComboBox::from_id_salt("tstyle_pen_style").selected_text(tl!(current)).width(90.0).show_ui(ui, |ui| {
-                for (s, n) in LINE_STYLES {
-                    ui.selectable_value(&mut pen.style, s, tl!(n));
-                }
-            });
+            let style = craft_ui::ComboBox::from_id_salt("tstyle_pen_style")
+                .icon(crate::nexus_combo::chevron)
+                .selected_text(tl!(current))
+                .width(90.0)
+                .show_ui(ui, |ui| {
+                    for (s, n) in LINE_STYLES {
+                        ui.selectable_value(&mut pen.style, s, tl!(n));
+                    }
+                });
             style.response.labelled_by(style_label.id);
             let width_label = ui.label(tl!("Width:"));
             let width = craft_ui::ComboBox::from_id_salt("tstyle_pen_width")
+                .icon(crate::nexus_combo::chevron)
                 .selected_text(crate::i18n::fmt(tl!("{n} pt"), &[("n", &crate::nexus_vi::num(pen.width))]))
                 .width(70.0)
                 .show_ui(ui, |ui| {
@@ -575,7 +585,7 @@ pub fn body(app: &mut WordApp, ui: &mut Ui, f: Form) -> bool {
             });
             ui.add_space(12.0);
             ui.label(tl!("Alignment:"));
-            crate::rtl::grid(ui, egui::Grid::new("tstyle_align").spacing(vec2(1.0, 1.0)), |ui| {
+            crate::rtl::grid(ui, egui::Grid::new("tstyle_align").min_col_width(0.0).spacing(vec2(4.0, 4.0)), |ui| {
                 for (i, ((n, v, h), tip)) in CELL_ALIGNS.iter().zip(ALIGN_TIPS).enumerate() {
                     let on = r.align == *n;
                     if align_button(ui, (*v, *h), on, tl!(tip)).clicked() {
