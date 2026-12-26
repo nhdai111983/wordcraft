@@ -58,6 +58,7 @@ mod local_time;
 pub mod md_source;
 pub mod mini_toolbar;
 pub mod nexus;
+mod nexus_file_changed;
 mod nexus_repaired;
 pub mod nexus_save_prompt;
 mod nexus_screen_clip;
@@ -919,6 +920,8 @@ pub(crate) fn rust_sources(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     files
 }
 
+#[cfg(test)]
+mod nexus_file_changed_tests;
 #[cfg(test)]
 mod nexus_save_prompt_tests;
 #[cfg(test)]

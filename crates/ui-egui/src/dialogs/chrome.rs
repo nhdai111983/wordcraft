@@ -241,6 +241,7 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
         Dialog::SaveChanges { .. } => "WordCraft",
         Dialog::DiscardRecovery { .. } => "Discard recovery copy",
         Dialog::Repaired { .. } => "Damaged File",
+        Dialog::FileChanged { .. } => "File Changed",
         Dialog::RecipientList { .. } => "Recipient List",
         Dialog::SelectTable { .. } => "Select Table",
         Dialog::InsertMergeField { .. } => "Insert Merge Field",
@@ -298,6 +299,13 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
         ctx.input_mut(|i| i.events = events);
     }
     if let Some(shown) = &shown {
+        if let Dialog::FileChanged { name, .. } = &d {
+            let question = crate::nexus_file_changed::question(name);
+            ctx.accesskit_node_builder(shown.response.id, |node| {
+                node.set_role(egui::accesskit::Role::AlertDialog);
+                node.set_description(question);
+            });
+        }
         if let Dialog::SaveChanges { name, message, .. } = &d {
             let question = crate::i18n::fmt(tl!("Do you want to save changes to {name}?"), &[("name", name)]);
             let mut description = tl!("Your changes will be lost if you don't save them.").to_string();

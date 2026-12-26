@@ -430,7 +430,11 @@ impl WordApp {
 
     /// Ask where to save, save there, then do `after`.
     pub(crate) fn save_as(&mut self, after: AfterSave) -> Asked {
-        let name = self.default_save_name();
+        self.save_as_named(self.default_save_name(), after)
+    }
+
+    /// [`Self::save_as`], suggesting `name`.
+    pub(crate) fn save_as_named(&mut self, name: String, after: AfterSave) -> Asked {
         // Start in the open file's folder (#4143); a document never saved has none. A path opened
         // as `one.docx` has an empty parent, so it's made absolute first.
         let dir =

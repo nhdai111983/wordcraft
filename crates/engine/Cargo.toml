@@ -36,6 +36,9 @@ regex-automata = { workspace = true }
 image = { workspace = true }
 zeroize = { workspace = true }
 
+# NexusOffice: tells whether a file whose time changed still has the same bytes (io.rs). Zlib, already in Cargo.lock.
+foldhash = { version = "0.2", default-features = false }
+
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 # The browser clock for `now_iso` (`SystemTime::now()` panics on wasm32-unknown-unknown).
 js-sys = "0.3"
