@@ -1,5 +1,5 @@
 use super::arrange::{align_menu, rotate_menu, rotation_field, wrap_menu};
-use super::common::{mi, size_field, stack, weight_menu};
+use super::common::{mi, row_gap, size_field, stack, weight_menu};
 use super::language::mi_check;
 use super::{Target, Ui, WordApp, big, group, json, menu_button, small, vec2};
 
@@ -155,7 +155,7 @@ pub(super) fn shape_format(app: &mut WordApp, ui: &mut Ui) {
                     }
                 }
             });
-            ui.add_space(2.0);
+            row_gap(ui, 2.0);
             crate::widgets::row(ui, |ui| rotation_field(ui, app));
         });
     });
