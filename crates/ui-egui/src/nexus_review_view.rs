@@ -23,3 +23,52 @@ pub(crate) fn items(ui: &mut egui::Ui, app: &mut WordApp) {
         mi_check(ui, app, name, value == now, "review.markup", json!({"value": value}));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use egui_kittest::kittest::Queryable;
+
+    use super::*;
+
+    fn harness(a: WordApp) -> egui_kittest::Harness<'static, WordApp> {
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1760.0, 900.0)).build_ui_state(
+            |ui, app: &mut WordApp| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+            },
+            a,
+        );
+        h.run_steps(12);
+        h
+    }
+
+    fn app(setup: impl FnOnce(&mut wordcraft_engine::Session)) -> WordApp {
+        let mut s = wordcraft_engine::Session::new(wordcraft_doc::Document::default());
+        setup(&mut s);
+        let mut a = WordApp::new(s, crate::Services::default());
+        a.wps = true;
+        a.embedded = true;
+        a.ui.language = "vi".into();
+        a
+    }
+
+    /// Review › Display for Review: a person picks "Bản gốc" and the button names that view; the
+    /// document's text is untouched.
+    #[test]
+    fn the_menu_changes_the_view_and_the_button_names_it() {
+        let mut a = app(|s| {
+            s.run("text.insert", &json!({"text": "Hợp đồng"})).unwrap();
+        });
+        a.ui.tab = "Review".into();
+        let mut h = harness(a);
+        let before = h.state().session.doc.clone();
+        h.get_by_label("Hiển thị để xem lại").click();
+        h.run_steps(4);
+        h.get_by_label("Bản gốc").click();
+        h.run_steps(4);
+        assert_eq!(h.state().session.review_view(), "original");
+        assert_eq!(label(&h.state().session), "Original", "the button names the view");
+        assert_eq!(h.state().session.doc, before);
+    }
+}

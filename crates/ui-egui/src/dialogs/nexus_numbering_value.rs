@@ -53,3 +53,61 @@ pub(crate) fn body(app: &mut WordApp, ui: &mut Ui, f: &mut NumberingValueForm) -
     }
     ok || cancel
 }
+
+#[cfg(test)]
+mod tests {
+    use egui_kittest::kittest::Queryable;
+
+    use super::*;
+
+    fn harness(a: WordApp) -> egui_kittest::Harness<'static, WordApp> {
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1760.0, 900.0)).build_ui_state(
+            |ui, app: &mut WordApp| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+            },
+            a,
+        );
+        h.run_steps(12);
+        h
+    }
+
+    fn app(setup: impl FnOnce(&mut wordcraft_engine::Session)) -> WordApp {
+        let mut s = wordcraft_engine::Session::new(wordcraft_doc::Document::default());
+        setup(&mut s);
+        let mut a = WordApp::new(s, crate::Services::default());
+        a.wps = true;
+        a.embedded = true;
+        a.ui.language = "vi".into();
+        a
+    }
+
+    /// Set Numbering Value: the dialog opens on the caret's own number, and OK renumbers from the
+    /// one typed.
+    #[test]
+    fn ok_renumbers_the_list_from_the_value_typed() {
+        let a = app(|s| {
+            s.run("text.insert", &json!({"text": "Điều khoản"})).unwrap();
+            s.run("para.numbering", &json!({})).unwrap();
+        });
+        let mut h = harness(a);
+        h.state_mut().run("ui.dialog", json!({"name": "numberingValue"})).unwrap();
+        h.run_steps(4);
+        let form = NumberingValueForm::read(h.state()).unwrap();
+        assert_eq!((form.value, form.can_go_on), (1, false));
+        let field = h.get_by_role(egui::accesskit::Role::SpinButton);
+        field.focus();
+        h.run_steps(2);
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        h.event(egui::Event::Text("7".into()));
+        h.run_steps(2);
+        h.key_press(egui::Key::Enter);
+        h.run_steps(2);
+        if let Some(ok) = h.query_by_label("OK") {
+            ok.click();
+        }
+        h.run_steps(4);
+        assert_eq!(NumberingValueForm::read(h.state()).unwrap().value, 7);
+    }
+}
