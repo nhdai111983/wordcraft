@@ -323,6 +323,9 @@ const ROWS: &[(&str, &str)] = &[
     ("Remove Leading Spaces in the Whole Document", "Xóa khoảng trắng đầu dòng trong toàn tài liệu"),
     ("Remove Line Breaks", "Xóa ngắt dòng"),
     ("Separate Paragraphs", "Tách đoạn"),
+    // View › Split (2026-12-26).
+    ("Split bar", "Thanh tách"),
+    ("Drag to resize; double-click to remove the split", "Kéo để chia lại; bấm đúp để bỏ tách"),
     ("Split Lines into Paragraphs", "Tách dòng thành đoạn"),
     ("Delete Previous Sentence", "Xóa câu trước"),
     ("Document background", "Nền tài liệu"),
