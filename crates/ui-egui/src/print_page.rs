@@ -90,7 +90,7 @@ const ORIENTATIONS: [(&str, &str); 3] = [("auto", "Auto orientation"), ("portrai
 fn choice(ui: &mut Ui, salt: &str, current: &mut String, items: &[(&str, &str)], label: &egui::Response) -> bool {
     let shown = items.iter().find(|(id, _)| *id == current.as_str()).map_or("", |(_, l)| *l);
     let mut changed = false;
-    let combo = craft_ui::ComboBox::from_id_salt(salt).width(260.0).selected_text(tl!(shown)).show_ui(ui, |ui| {
+    let combo = craft_ui::ComboBox::from_id_salt(salt).icon(crate::nexus_combo::chevron).width(260.0).selected_text(tl!(shown)).show_ui(ui, |ui| {
         for (id, item) in items {
             if ui.selectable_label(current == id, tl!(item)).clicked() && current != id {
                 *current = (*id).to_string();
@@ -106,7 +106,7 @@ fn choice(ui: &mut Ui, salt: &str, current: &mut String, items: &[(&str, &str)],
 fn choice_named(ui: &mut Ui, salt: &str, current: &mut String, items: &[(&str, &str)], name: &str) -> bool {
     let shown = items.iter().find(|(id, _)| *id == current.as_str()).map_or("", |(_, l)| *l);
     let mut changed = false;
-    let combo = craft_ui::ComboBox::from_id_salt(salt).width(260.0).selected_text(tl!(shown)).show_ui(ui, |ui| {
+    let combo = craft_ui::ComboBox::from_id_salt(salt).icon(crate::nexus_combo::chevron).width(260.0).selected_text(tl!(shown)).show_ui(ui, |ui| {
         for (id, item) in items {
             if ui.selectable_label(current == id, tl!(item)).clicked() && current != id {
                 *current = (*id).to_string();
@@ -122,11 +122,11 @@ fn choice_named(ui: &mut Ui, salt: &str, current: &mut String, items: &[(&str, &
 /// Markup, the file name and path FILENAME fields show (#6282: Save As and Rename change them
 /// without an edit), and the font database generation the app has seen (#6283:
 /// `WordApp::watch_fonts` moves it when fonts are added or removed).
-type LayoutKey = (u64, bool, (String, String), u64);
+type LayoutKey = (u64, bool, (String, String), u64, &'static str);
 
 /// The [`LayoutKey`] now.
 fn layout_key(app: &WordApp) -> LayoutKey {
-    (app.session.rev(), app.session.prefs.print_markup, app.session.resolved_filenames(), app.font_generation)
+    (app.session.rev(), app.session.prefs.print_markup, app.session.resolved_filenames(), app.font_generation, app.session.review_view())
 }
 
 /// The output layout, kept while what it is made from ([`LayoutKey`]) is unchanged.
@@ -164,7 +164,8 @@ fn page_texture(app: &WordApp, ctx: &egui::Context, lay: &Arc<DocLayout>, page: 
     {
         return Some(t);
     }
-    let img = wordcraft_render::render_page(&app.session.doc, pg, scale, &Default::default());
+    let markup = app.session.prefs.print_markup;
+    let img = app.session.render_output_page(pg, scale, markup);
     let color = egui::ColorImage::from_rgba_unmultiplied([img.width as usize, img.height as usize], &img.to_straight());
     let tex = ctx.load_texture("print_page_preview", color, egui::TextureOptions::LINEAR);
     let key: TextureKey = (Arc::downgrade(lay), page, scale.to_bits());

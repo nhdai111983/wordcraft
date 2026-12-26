@@ -42,7 +42,7 @@ pub(super) fn envelopes_ui(app: &mut WordApp, ui: &mut Ui, f: &mut EnvelopeForm)
     ui.horizontal(|ui| {
         ui.label(tl!("Envelope size:"));
         let label = |i: usize| ENVELOPE_SIZES.get(i).map(|(n, w, h)| envelope_label(n, *w, *h)).unwrap_or_default();
-        craft_ui::ComboBox::from_id_salt("env_size").selected_text(label(f.size)).width(220.0).show_ui(ui, |ui| {
+        craft_ui::ComboBox::from_id_salt("env_size").icon(crate::nexus_combo::chevron).selected_text(label(f.size)).width(220.0).show_ui(ui, |ui| {
             for i in 0..ENVELOPE_SIZES.len() {
                 ui.selectable_value(&mut f.size, i, label(i));
             }
@@ -52,7 +52,7 @@ pub(super) fn envelopes_ui(app: &mut WordApp, ui: &mut Ui, f: &mut EnvelopeForm)
     ui.add_space(8.0);
     let (mut add, mut new, mut cancel) = (false, false, false);
     ui.horizontal(|ui| {
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+        crate::rtl::button_row(ui, |ui| {
             add = ui.add_enabled(ready, crate::widgets::primary_button(ui, tl!("Add to Document"))).clicked();
             new = ui.add_enabled(ready, egui::Button::new(tl!("New Document"))).clicked();
             cancel = ui.add(crate::widgets::dialog_button(tl!("Cancel"))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
@@ -144,7 +144,7 @@ pub(super) fn product_label(i: usize) -> String {
     let (columns, rows) = (p.cols.to_string(), p.rows.to_string());
     crate::i18n::fmt(
         tl!("{kind}, {columns} × {rows}, {size} ({paper})"),
-        &[("kind", kind), ("columns", &columns), ("rows", &rows), ("size", &size), ("paper", tl!(p.paper))],
+        &[("kind", kind), ("columns", &columns), ("rows", &rows), ("size", &size), ("paper", p.paper)],
     )
 }
 
@@ -159,11 +159,15 @@ pub(super) fn labels_ui(app: &mut WordApp, ui: &mut Ui, f: &mut LabelsForm) -> b
     });
     ui.horizontal(|ui| {
         ui.label(tl!("Label:"));
-        craft_ui::ComboBox::from_id_salt("label_product").selected_text(product_label(f.product)).width(300.0).show_ui(ui, |ui| {
-            for i in 0..LABEL_PRODUCTS.len() {
-                ui.selectable_value(&mut f.product, i, product_label(i));
-            }
-        });
+        craft_ui::ComboBox::from_id_salt("label_product")
+            .icon(crate::nexus_combo::chevron)
+            .selected_text(product_label(f.product))
+            .width(300.0)
+            .show_ui(ui, |ui| {
+                for i in 0..LABEL_PRODUCTS.len() {
+                    ui.selectable_value(&mut f.product, i, product_label(i));
+                }
+            });
     });
     let (rows, cols) = LABEL_PRODUCTS.get(f.product).map_or((1, 1), |p| (p.rows, p.cols));
     crate::widgets::section(ui, tl!("Print"), |ui| {

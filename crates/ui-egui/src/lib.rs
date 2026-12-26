@@ -58,14 +58,22 @@ mod local_time;
 pub mod md_source;
 pub mod mini_toolbar;
 pub mod nexus;
+mod nexus_button_row;
+mod nexus_changes_pane;
+mod nexus_combo;
 mod nexus_file_changed;
+mod nexus_para_sort;
 mod nexus_repaired;
+mod nexus_review_view;
 pub mod nexus_save_prompt;
 mod nexus_screen_clip;
 mod nexus_search;
+mod nexus_selection_pane;
+mod nexus_split;
 pub mod nexus_toolbar;
 pub mod nexus_vi;
 pub mod nexus_wps;
+mod nexus_zoom;
 pub mod objects;
 pub mod options;
 pub mod panes;
@@ -679,6 +687,8 @@ pub struct WordApp {
     /// so a window can tell a new result from one it already said even when the text is the same.
     print_gen: u64,
     pub canvas: canvas::CanvasState,
+    /// NexusOffice: View › Split.
+    pub(crate) split: Option<nexus_split::Split>,
     /// Content control frames, check boxes and lists on the page.
     pub controls: content_controls::ControlUi,
     pub dialog: Option<dialogs::Dialog>,

@@ -1,6 +1,5 @@
 use super::{
-    CharProps, CmdError, CmdResult, InlineObject, NoteKind, Paragraph, PartKind, Pos, Selection, Session, StoryRef, Value, delete_selection, json, p,
-    para_block,
+    CharProps, CmdError, CmdResult, InlineObject, NoteKind, Paragraph, PartKind, Pos, Selection, Session, StoryRef, Value, json, p, para_block,
 };
 
 pub(super) fn note(s: &mut Session, v: &Value, kind: NoteKind) -> CmdResult {
@@ -21,7 +20,7 @@ pub(super) fn note(s: &mut Session, v: &Value, kind: NoteKind) -> CmdResult {
     let len = para.len();
     para.insert_text(len, &format!(" {text}"), &CharProps::default())?;
     s.doc.set_story(StoryRef::Part(id), vec![para_block(para)])?;
-    let at = delete_selection(s)?;
+    let at = crate::cmd::nexus_objects::after_selection(s)?;
     s.doc.insert_object(&at, InlineObject::NoteRef { kind, id, custom }, &CharProps { style: Some(refstyle.into()), ..Default::default() })?;
     // Like Word, the caret moves into the new note.
     s.sel = Selection::caret(s.doc.end_of(StoryRef::Part(id)));

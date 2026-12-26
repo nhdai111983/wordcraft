@@ -445,20 +445,20 @@ impl Tokens {
             canvas: Color32::from_rgb(0xE9, 0xED, 0xF2),
             panel: Color32::from_rgb(0xF8, 0xFA, 0xFC),
             border: Color32::from_rgb(0xE2, 0xE8, 0xF0),
-            border_strong: Color32::from_rgb(0xC8, 0xCD, 0xD4),
-            text: Color32::from_rgb(0x24, 0x24, 0x24),
-            text_dim: Color32::from_rgb(0x61, 0x61, 0x61),
-            text_disabled: Color32::from_rgb(0xA8, 0xA8, 0xA8),
-            icon: Color32::from_rgb(0x42, 0x42, 0x42),
-            hover: Color32::from_rgb(0xEC, 0xEF, 0xF2),
-            pressed: Color32::from_rgb(0xDE, 0xE3, 0xE8),
+            border_strong: Color32::from_rgb(0xCB, 0xD5, 0xE1),
+            text: Color32::from_rgb(0x1E, 0x29, 0x3B),
+            text_dim: Color32::from_rgb(0x47, 0x55, 0x69),
+            text_disabled: Color32::from_rgb(0xA3, 0xAD, 0xBA),
+            icon: Color32::from_rgb(0x33, 0x41, 0x55),
+            hover: Color32::from_rgb(0xEE, 0xF2, 0xF6),
+            pressed: Color32::from_rgb(0xE2, 0xE8, 0xF0),
             checked: Color32::from_rgb(0xE0, 0xE7, 0xFF),
             accent: APP_COLOR,
             nav: APP_COLOR,
             accent_text: APP_INK,
             on_accent: Color32::WHITE,
             input: Color32::WHITE,
-            input_border: Color32::from_rgb(0x8A, 0x8A, 0x8A),
+            input_border: Color32::from_rgb(0x7D, 0x8D, 0xA3),
             group_label: Color32::from_rgb(0x70, 0x70, 0x70),
             ruler: Color32::from_rgb(0xFF, 0xFF, 0xFF),
             ruler_margin: Color32::from_rgb(0xD4, 0xD4, 0xD4),
@@ -1006,13 +1006,18 @@ pub const CONTROL_H: f32 = 24.0;
 /// Space between a dialog's edge and its contents.
 pub const DIALOG_MARGIN: i8 = 12;
 
+/// The least width of a number box in a dialog: "-1.584,00 pt" fits, and so do both columns of the
+/// Paragraph dialog.
+const NUMBER_W: f32 = 72.0;
+
 /// Gives `ui` the control metrics of dialogs, the File pages and the side panes ([`CONTROL_H`]).
 /// The padding centres a line of interface text in that height: egui lays a field's text from its
 /// top edge, so a field taller than its padded line would show the text above the middle. The
 /// ribbon keeps its own, tighter rows.
 pub fn roomy_controls(ui: &mut egui::Ui) {
     let s = ui.spacing_mut();
-    s.interact_size.y = CONTROL_H;
+    // NexusOffice: number boxes at least this wide, so those in a column end at one edge.
+    s.interact_size = egui::vec2(NUMBER_W, CONTROL_H);
     s.button_padding.y = 4.0;
 }
 
@@ -1035,10 +1040,13 @@ pub fn apply(ctx: &egui::Context, appearance: Appearance) {
         s.spacing.button_padding = egui::vec2(8.0, 3.0);
         s.spacing.interact_size = egui::vec2(24.0, 22.0);
         s.spacing.menu_margin = egui::Margin::same(6);
+        // NexusOffice: a thin rail and a round handle, as in every NexusOffice app.
+        s.visuals.handle_shape = egui::style::HandleShape::Circle;
+        s.spacing.slider_rail_height = 4.0;
         s.text_styles.insert(egui::TextStyle::Body, regular(12.5));
         s.text_styles.insert(egui::TextStyle::Button, regular(12.5));
         s.text_styles.insert(egui::TextStyle::Small, regular(10.5));
-        s.text_styles.insert(egui::TextStyle::Heading, semibold(17.0));
+        s.text_styles.insert(egui::TextStyle::Heading, semibold(16.0));
         s.interaction.tooltip_delay = 0.45;
     });
     ctx.options_mut(|o| {
@@ -1077,8 +1085,9 @@ fn visuals(t: &Tokens) -> Visuals {
     v.extreme_bg_color = t.input;
     v.faint_bg_color = t.panel;
     v.window_stroke = Stroke::new(1.0, t.border_strong);
-    v.window_corner_radius = CornerRadius::same(8);
-    v.menu_corner_radius = CornerRadius::same(6);
+    // NexusOffice: windows, menus, buttons and fields are rounded as in the suite's other apps.
+    v.window_corner_radius = CornerRadius::same(12);
+    v.menu_corner_radius = CornerRadius::same(8);
     v.selection.bg_fill = t.selection;
     v.selection.stroke = Stroke::new(1.0, t.accent);
     v.hyperlink_color = t.accent_text;
@@ -1088,18 +1097,20 @@ fn visuals(t: &Tokens) -> Visuals {
     v.widgets.inactive.weak_bg_fill = t.input;
     v.widgets.inactive.bg_stroke = Stroke::new(1.0, t.input_border);
     v.widgets.inactive.fg_stroke = Stroke::new(1.0, t.text);
-    v.widgets.inactive.corner_radius = CornerRadius::same(4);
+    v.widgets.inactive.corner_radius = CornerRadius::same(5);
     v.widgets.hovered.bg_fill = t.hover;
     v.widgets.hovered.weak_bg_fill = t.hover;
     v.widgets.hovered.bg_stroke = Stroke::new(1.0, t.border_strong);
     v.widgets.hovered.fg_stroke = Stroke::new(1.0, t.text);
-    v.widgets.hovered.corner_radius = CornerRadius::same(4);
+    v.widgets.hovered.corner_radius = CornerRadius::same(5);
     v.widgets.active.bg_fill = t.pressed;
     v.widgets.active.weak_bg_fill = t.pressed;
     v.widgets.active.fg_stroke = Stroke::new(1.0, t.text);
-    v.widgets.active.corner_radius = CornerRadius::same(4);
+    v.widgets.active.corner_radius = CornerRadius::same(5);
     v.widgets.open.bg_fill = t.pressed;
-    v.widgets.open.weak_bg_fill = t.pressed;
+    // The fill of a dialog's title bar too.
+    v.widgets.open.weak_bg_fill = t.hover;
+    v.widgets.open.corner_radius = CornerRadius::same(5);
     v.popup_shadow = egui::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if t.dark { 120 } else { 40 }) };
     v.window_shadow = egui::Shadow { offset: [0, 8], blur: 28, spread: 0, color: Color32::from_black_alpha(if t.dark { 140 } else { 50 }) };
     v

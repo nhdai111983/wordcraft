@@ -1309,7 +1309,8 @@ fn paint_view_and_tables(pen: &Pen, name: &str) -> bool {
         }
         // A triangle filling most of its box: it is drawn at 9–12 pt beside combos and split
         // buttons, where a smaller one shrank to a dot (#535).
-        "dropdown" => pen.fill(&[(3.0, 7.0), (17.0, 7.0), (10.0, 14.0)], c),
+        // NexusOffice: an open chevron, the marker of every NexusOffice app.
+        "dropdown" => pen.line_c(&[(3.5, 7.0), (10.0, 13.5), (16.5, 7.0)], c),
         // NexusOffice WPS layout: the File (Tệp) button's three bars.
         "hamburger" => {
             for y in [5.5, 10.0, 14.5] {
@@ -1649,15 +1650,31 @@ fn shape(pen: &Pen, kind: &str) -> bool {
             pen.p.add(Shape::ellipse_stroke(center, radius, pen.stroke(c)));
         }
         "triangle" => solid(&[(10.0, 3.5), (17.0, 16.5), (3.0, 16.5)]),
+        "rightTriangle" => solid(&[(4.0, 3.5), (16.5, 16.5), (4.0, 16.5)]),
+        "frame" => {
+            pen.fill(&[(3.0, 4.0), (17.0, 4.0), (17.0, 16.0), (3.0, 16.0)], tint);
+            pen.closed(&[(3.0, 4.0), (17.0, 4.0), (17.0, 16.0), (3.0, 16.0)], c);
+            pen.closed(&[(5.5, 6.5), (14.5, 6.5), (14.5, 13.5), (5.5, 13.5)], c);
+        }
+        "flowchartOr" => {
+            let (center, radius) = (pen.pt(10.0, 10.0), vec2(6.5, 6.5) * pen.s());
+            pen.p.add(Shape::ellipse_filled(center, radius, tint));
+            pen.p.add(Shape::ellipse_stroke(center, radius, pen.stroke(c)));
+            pen.line(&[(3.5, 10.0), (16.5, 10.0)]);
+            pen.line(&[(10.0, 3.5), (10.0, 16.5)]);
+        }
         "diamond" => solid(&[(10.0, 3.0), (17.0, 10.0), (10.0, 17.0), (3.0, 10.0)]),
         "line" => pen.line(&[(4.0, 16.0), (16.0, 4.0)]),
         // The block arrow the tile inserts (#6768), from the outline the document draws it with.
-        "arrow" => {
-            let (x0, y0, w, h) = (3.0, 5.0, 14.0, 10.0);
-            let pts: Vec<(f32, f32)> = wordcraft_doc::wrap::arrow_outline(wordcraft_doc::para::ShapeKind::Arrow, w, h)
-                .iter()
-                .map(|&(u, v)| (x0 + u * w, y0 + v * h))
-                .collect();
+        "arrow" | "arrowLeft" | "arrowUp" | "arrowDown" => {
+            use wordcraft_doc::para::ShapeKind;
+            let (way, (x0, y0, w, h)) = match kind {
+                "arrowLeft" => (ShapeKind::ArrowLeft, (3.0, 5.0, 14.0, 10.0)),
+                "arrowUp" => (ShapeKind::ArrowUp, (5.0, 3.0, 10.0, 14.0)),
+                "arrowDown" => (ShapeKind::ArrowDown, (5.0, 3.0, 10.0, 14.0)),
+                _ => (ShapeKind::Arrow, (3.0, 5.0, 14.0, 10.0)),
+            };
+            let pts: Vec<(f32, f32)> = wordcraft_doc::wrap::arrow_outline(way, w, h).iter().map(|&(u, v)| (x0 + u * w, y0 + v * h)).collect();
             // Concave: the shaft and the head are tinted apart, then the outline.
             if let [tail_top, neck_top, barb_top, tip, barb_bottom, neck_bottom, tail_bottom] = pts[..] {
                 pen.fill(&[tail_top, neck_top, neck_bottom, tail_bottom], tint);

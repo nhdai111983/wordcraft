@@ -80,6 +80,8 @@ pub(crate) enum AfterPick {
     ForDialog,
     /// Put the picked document into the Compare dialog (original or revised, #412).
     ComparePath { revised: bool },
+    /// NexusOffice: put the picked document's text at the caret (Insert › Object).
+    InsertFile,
 }
 
 /// What to do once Save As has written the document.
@@ -260,6 +262,10 @@ impl WordApp {
                     return Ok(json!({"cancelled": true}));
                 };
                 self.insert_or_change_picture(json!({"path": path}))
+            }
+            AfterPick::InsertFile => {
+                let Some(path) = picked else { return Ok(json!({"cancelled": true})) };
+                self.run("insert.textFromFile", json!({"path": path}))
             }
             AfterPick::Font => {
                 let Some(path) = picked else { return Ok(json!({"cancelled": true})) };

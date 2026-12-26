@@ -184,11 +184,15 @@ pub(super) fn mark_ui(app: &mut WordApp, ui: &mut Ui, f: &mut MarkForm) -> Next 
                 ui.add_enabled_ui(!f.bookmarks.is_empty(), |ui| ui.radio_value(&mut f.option, "range".to_string(), tl!("Pages of bookmark:"))).inner;
             ui.add_enabled_ui(f.option == "range", |ui| {
                 let opts: Vec<(String, &str)> = f.bookmarks.iter().map(|b| (b.clone(), b.as_str())).collect();
-                let combo = craft_ui::ComboBox::from_id_salt("xe_bm").selected_text(f.bookmark.clone()).width(140.0).show_ui(ui, |ui| {
-                    for (v, l) in &opts {
-                        ui.selectable_value(&mut f.bookmark, v.clone(), *l);
-                    }
-                });
+                let combo = craft_ui::ComboBox::from_id_salt("xe_bm")
+                    .icon(crate::nexus_combo::chevron)
+                    .selected_text(f.bookmark.clone())
+                    .width(140.0)
+                    .show_ui(ui, |ui| {
+                        for (v, l) in &opts {
+                            ui.selectable_value(&mut f.bookmark, v.clone(), *l);
+                        }
+                    });
                 combo.response.labelled_by(bookmark_label.id);
             });
         });
@@ -205,7 +209,7 @@ pub(super) fn mark_ui(app: &mut WordApp, ui: &mut Ui, f: &mut MarkForm) -> Next 
     let mut close = false;
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+        crate::rtl::button_row(ui, |ui| {
             let can = !f.entry.trim().is_empty();
             if ui.add_enabled(can, crate::widgets::primary_button(ui, tl!("Mark"))).clicked() {
                 f.message = match app.run("references.markEntry", f.params(false)) {

@@ -151,6 +151,25 @@ impl Pane {
     }
 }
 
+/// NexusOffice: the pane's title at the size and weight of the other editors' (14, semibold), over
+/// the 12 pt one the shared title bar draws and offers no setting for. Only paint: the bar keeps
+/// its drag, its menu and its accessible name. `ui` is the pane's body, [`host::BODY_MARGIN`]
+/// inside the pane and under the bar.
+fn nexus_title(ui: &Ui, title: &str) {
+    if crate::rtl::on() {
+        return;
+    }
+    let body = ui.max_rect().expand(f32::from(host::BODY_MARGIN));
+    let height = craft_ui::panes::TITLE_BAR_HEIGHT;
+    // The menu button and the × keep the last two squares of the bar.
+    let bar = egui::Rect::from_min_max(egui::pos2(body.left(), body.top() - height), egui::pos2(body.right() - height * 2.0, body.top())).shrink(2.0);
+    let t = Tokens::get(ui.ctx());
+    // A painter of its own: the body's clips to the body.
+    let painter = egui::Painter::new(ui.ctx().clone(), ui.layer_id(), bar);
+    painter.rect_filled(bar, 0.0, ui.visuals().extreme_bg_color);
+    painter.text(egui::pos2(body.left() + 10.0, bar.center().y), egui::Align2::LEFT_CENTER, title, semibold(14.0), t.text);
+}
+
 impl PaneContent<Pane> for Content<'_> {
     fn title(&self, pane: &Pane) -> String {
         tl!(pane.title()).into()
@@ -158,6 +177,7 @@ impl PaneContent<Pane> for Content<'_> {
 
     fn body(&mut self, ui: &mut Ui, pane: &Pane) {
         let app = &mut *self.app;
+        nexus_title(ui, tl!(pane.title()));
         crate::rtl::root(ui, |ui| match pane {
             Pane::SmartArtText => crate::dialogs_smart_art::text_pane(app, ui),
             Pane::Navigation => nav(app, ui),

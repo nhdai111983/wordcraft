@@ -512,7 +512,7 @@ fn body(ui: &mut Ui, d: &mut ColorsDialog) -> Option<bool> {
     let mut out = None;
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+        crate::rtl::button_row(ui, |ui| {
             let (okb, cancelb) = crate::dialogs::ok_cancel_responses(ui, |ui| ui.add(crate::widgets::primary_button(ui, tl!("OK"))), tl!("Cancel"));
             if cancelb.clicked() {
                 out = Some(false);
@@ -675,6 +675,7 @@ fn custom(ui: &mut Ui, d: &mut ColorsDialog) {
             r.cell(|ui| ui.label(tl!("Color model:")));
             r.cell(|ui| {
                 craft_ui::ComboBox::from_id_salt("colors_model")
+                    .icon(crate::nexus_combo::chevron)
                     .selected_text(match d.model {
                         Model::Rgb => "RGB",
                         Model::Hsl => "HSL",

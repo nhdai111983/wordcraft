@@ -235,7 +235,8 @@ pub(crate) fn recipient_list(
 ) -> bool {
     const CELL_W: f32 = 120.0;
     const X_W: f32 = 18.0;
-    const ROW_H: f32 = 24.0;
+    // A field and the gap under it: a lower row let the fields grow past it, each lower than the last.
+    const ROW_H: f32 = crate::theme::CONTROL_H + 4.0;
     const NUM_W: f32 = 34.0;
     // Each record's place in the merge (None: filtered out), when there is a filter or sort.
     // Text compares in the document's language, as `mailings.filterRecipients` does.
@@ -423,7 +424,7 @@ fn recipient_filter(ui: &mut Ui, fields: &[String], filter: &mut RecipientFilter
     let names: Vec<String> = fields.iter().map(|f| f.trim().to_string()).filter(|f| !f.is_empty()).collect();
     let field_combo = |ui: &mut Ui, id: (&str, usize), value: &mut String, none: bool| {
         let shown = if value.is_empty() { tl!("(none)").to_string() } else { value.clone() };
-        craft_ui::ComboBox::from_id_salt(id).width(130.0).selected_text(shown).show_ui(ui, |ui| {
+        craft_ui::ComboBox::from_id_salt(id).icon(crate::nexus_combo::chevron).width(130.0).selected_text(shown).show_ui(ui, |ui| {
             if none {
                 ui.selectable_value(value, String::new(), tl!("(none)"));
             }
@@ -446,22 +447,27 @@ fn recipient_filter(ui: &mut Ui, fields: &[String], filter: &mut RecipientFilter
                     if i == 0 {
                         ui.label("");
                     } else {
-                        craft_ui::ComboBox::from_id_salt(("rf_join", i)).width(60.0).selected_text(tl!(if rule.or { "Or" } else { "And" })).show_ui(
-                            ui,
-                            |ui| {
+                        craft_ui::ComboBox::from_id_salt(("rf_join", i))
+                            .icon(crate::nexus_combo::chevron)
+                            .width(60.0)
+                            .selected_text(tl!(if rule.or { "Or" } else { "And" }))
+                            .show_ui(ui, |ui| {
                                 ui.selectable_value(&mut rule.or, false, tl!("And"));
                                 ui.selectable_value(&mut rule.or, true, tl!("Or"));
-                            },
-                        );
+                            });
                     }
                 });
                 r.cell(|ui| field_combo(ui, ("rf_field", i), &mut rule.field, false));
                 r.cell(|ui| {
-                    craft_ui::ComboBox::from_id_salt(("rf_op", i)).width(150.0).selected_text(tl!(rule.op.label())).show_ui(ui, |ui| {
-                        for op in FilterOp::ALL {
-                            ui.selectable_value(&mut rule.op, op, tl!(op.label()));
-                        }
-                    });
+                    craft_ui::ComboBox::from_id_salt(("rf_op", i))
+                        .icon(crate::nexus_combo::chevron)
+                        .width(150.0)
+                        .selected_text(tl!(rule.op.label()))
+                        .show_ui(ui, |ui| {
+                            for op in FilterOp::ALL {
+                                ui.selectable_value(&mut rule.op, op, tl!(op.label()));
+                            }
+                        });
                 });
                 r.cell(|ui| ui.add_enabled(rule.op.has_value(), egui::TextEdit::singleline(&mut rule.value).desired_width(130.0)));
                 r.cell(|ui| {
@@ -494,6 +500,7 @@ fn recipient_filter(ui: &mut Ui, fields: &[String], filter: &mut RecipientFilter
                 r.cell(|ui| {
                     ui.add_enabled_ui(!field.is_empty(), |ui| {
                         craft_ui::ComboBox::from_id_salt(("rs_dir", i))
+                            .icon(crate::nexus_combo::chevron)
                             .width(110.0)
                             .selected_text(tl!(if *desc { "Descending" } else { "Ascending" }))
                             .show_ui(ui, |ui| {

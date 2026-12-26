@@ -16,7 +16,7 @@ pub use buttons::{
     BIG_ICON_Y, BIG_LABEL_Y, BigLayout, ButtonAction, COMPACT_H, CONTENT_H, DROPDOWN, LABEL_H, LABEL_LINE_H, LABEL_PITCH, MenuButtonOptions, big,
     big_layout, big_toggle, content_h, enabled, label_line, menu_button, menu_enabled, small, split, split_labeled,
 };
-pub(crate) use buttons::{bg, run_from_ribbon};
+pub(crate) use buttons::{bg, run_from_ribbon, small_h};
 pub use combo::{
     ADD_FONT, COMBO_INSET, COMBO_PREVIEW_ROW_H, DrawnState, FontComboOptions, LOAD_SYSTEM_FONTS, color_grid, combo, combo_hint, combo_list,
     drawn_state, font_combo, font_combo_with_recent, font_combo_with_recent_hint, font_matches,
@@ -28,7 +28,7 @@ pub(crate) use groups::collapsed_width;
 pub use groups::{command_icon, command_menu, customize_menu_items, group, group_titled, row};
 pub use icon_buttons::{
     CheckColumns, Form, check_row, compact_rows, dialog_button, dialog_tabs, icon_button, icon_menu_item, icon_only_button, icon_text_button,
-    icon_text_button_width, icon_text_menu_button, primary_button, section,
+    icon_text_button_width, icon_text_menu_button, list_row, primary_button, section, slider,
 };
 #[cfg(test)]
 use tooltip::show_hint;

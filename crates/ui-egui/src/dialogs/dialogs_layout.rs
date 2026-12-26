@@ -53,6 +53,9 @@ pub enum LayoutDialog {
     Labels(LabelsForm),
     Formula(FormulaForm),
     Sort(SortForm),
+    ParaSort(crate::nexus_para_sort::ParaSortForm),
+    SelectionPane,
+    ReviewingPane,
     SplitCells(SplitCellsForm),
     TextToTable(TextToTableForm),
     TableToText(TableToTextForm),
@@ -71,6 +74,9 @@ impl LayoutDialog {
             LayoutDialog::Labels(_) => "labels",
             LayoutDialog::Formula(_) => "tableFormula",
             LayoutDialog::Sort(_) => "tableSort",
+            LayoutDialog::ParaSort(_) => "paraSort",
+            LayoutDialog::SelectionPane => "selectionPane",
+            LayoutDialog::ReviewingPane => "reviewingPane",
             LayoutDialog::SplitCells(_) => "splitCells",
             LayoutDialog::TextToTable(_) => "textToTable",
             LayoutDialog::TableToText(_) => "tableToText",
@@ -89,7 +95,9 @@ impl LayoutDialog {
             LayoutDialog::Envelopes(_) => "Envelopes",
             LayoutDialog::Labels(_) => "Labels",
             LayoutDialog::Formula(_) => "Formula",
-            LayoutDialog::Sort(_) => "Sort",
+            LayoutDialog::Sort(_) | LayoutDialog::ParaSort(_) => "Sort",
+            LayoutDialog::SelectionPane => "Selection Pane",
+            LayoutDialog::ReviewingPane => "Reviewing Pane",
             LayoutDialog::SplitCells(_) => "Split Cells",
             LayoutDialog::TextToTable(_) => "Convert Text to Table",
             LayoutDialog::TableToText(_) => "Convert to Text",
@@ -110,6 +118,13 @@ pub fn open(name: &str, app: &mut WordApp) -> Option<LayoutDialog> {
         "labels" => LayoutDialog::Labels(LabelsForm::read(app)),
         "tableFormula" => LayoutDialog::Formula(FormulaForm::read(app)?),
         "tableSort" => LayoutDialog::Sort(SortForm::read(app)?),
+        // Home › Sort in a table sorts its rows, as in Word.
+        "selectionPane" => LayoutDialog::SelectionPane,
+        "reviewingPane" => LayoutDialog::ReviewingPane,
+        "paraSort" => match SortForm::read(app) {
+            Some(table) => LayoutDialog::Sort(table),
+            None => LayoutDialog::ParaSort(crate::nexus_para_sort::ParaSortForm::read(app)),
+        },
         "splitCells" => LayoutDialog::SplitCells(SplitCellsForm::read(app)?),
         "textToTable" => LayoutDialog::TextToTable(TextToTableForm::read(app)?),
         "tableToText" => LayoutDialog::TableToText(TableToTextForm::read(app)?),
@@ -130,6 +145,9 @@ pub fn body(app: &mut WordApp, ui: &mut Ui, d: &mut LayoutDialog) -> bool {
         LayoutDialog::Labels(f) => labels_ui(app, ui, f),
         LayoutDialog::Formula(f) => formula_ui(app, ui, f),
         LayoutDialog::Sort(f) => sort_ui(app, ui, f),
+        LayoutDialog::ParaSort(f) => f.ui(app, ui),
+        LayoutDialog::SelectionPane => crate::nexus_selection_pane::ui(app, ui),
+        LayoutDialog::ReviewingPane => crate::nexus_changes_pane::ui(app, ui),
         LayoutDialog::SplitCells(f) => split_cells_ui(app, ui, f),
         LayoutDialog::TextToTable(f) => text_to_table_ui(app, ui, f),
         LayoutDialog::TableToText(f) => table_to_text_ui(app, ui, f),
@@ -139,11 +157,11 @@ pub fn body(app: &mut WordApp, ui: &mut Ui, d: &mut LayoutDialog) -> bool {
 }
 
 /// The accent button and Cancel; returns (ok, cancel).
-fn buttons(ui: &mut Ui, ok: &str, ok_enabled: bool) -> (bool, bool) {
+pub(crate) fn buttons(ui: &mut Ui, ok: &str, ok_enabled: bool) -> (bool, bool) {
     let mut r = (false, false);
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+        crate::rtl::button_row(ui, |ui| {
             let (okb, cancelb) =
                 crate::dialogs::ok_cancel_responses(ui, |ui| ui.add_enabled(ok_enabled, crate::widgets::primary_button(ui, tl!(ok))), tl!("Cancel"));
             if cancelb.clicked() || crate::dialogs::cancel_key_pressed(ui) {

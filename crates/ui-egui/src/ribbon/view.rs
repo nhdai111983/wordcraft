@@ -1,4 +1,4 @@
-use super::common::stack;
+use super::common::{row_gap, stack};
 use super::{Ui, WordApp, big, big_toggle, group, json, menu_button, small, vec2};
 
 /// Draws the View tab's Views, Immersive, Page Movement, Show, Zoom, Dark Mode, Window and Macros
@@ -121,39 +121,21 @@ pub(super) fn view(app: &mut WordApp, ui: &mut Ui) {
         );
     });
     group(ui, "Window", None, app, |ui, app| {
-        big(ui, app, "newWindow", "New\nWindow", "view.newWindow", json!({}), false);
-        big(ui, app, "arrangeAll", "Arrange\nAll", "view.arrangeAll", json!({}), false);
-        big(ui, app, "split", "Split", "view.split", json!({}), false);
-        // Across the app's windows (#322; `windows`).
-        let w = app.session.windows.clone();
-        stack(ui, |ui| {
-            if w.side_by_side.is_none() && w.others.len() > 1 {
-                menu_button(
-                    ui,
-                    app,
-                    crate::widgets::MenuButtonOptions::new("sideBySide", Some("View Side by Side"), "View Side by Side", false, "view.sideBySide"),
-                    |ui, app| window_list(ui, app, &w.others, "view.sideBySide"),
-                );
-            } else {
-                let action = crate::widgets::ButtonAction::toggle("view.sideBySide", json!({}), w.side_by_side.is_some());
-                small(ui, app, "sideBySide", Some("View Side by Side"), "View Side by Side", action);
-            }
-            let action = crate::widgets::ButtonAction::toggle("view.syncScroll", json!({}), w.sync_scroll);
-            small(ui, app, "syncScroll", Some("Synchronous Scrolling"), "Synchronous Scrolling", action);
-        });
-        menu_button(
-            ui,
-            app,
-            crate::widgets::MenuButtonOptions::new("switchWindows", Some("Switch\nWindows"), "Switch Windows", true, "view.switchWindows"),
-            crate::documents::switch_windows_menu,
-        );
+        // NexusOffice: only where the app has windows of its own. Inside Nexus Offices a document is
+        // a tab, and New Window, Arrange All, Side by Side and Switch Windows did nothing.
+        if app.windows.native() {
+            window_buttons(ui, app);
+        }
+        let split = crate::nexus_split::on(app);
+        let resp = big_toggle(ui, app, "split", "Split", "view.split", split);
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, split, tl!("Split")));
         // The Full Screen button carries its name for assistive technology (and for the
         // regression test that clicks it): big buttons are otherwise drawn unlabeled. Its
         // enabled state is the command's own, as every other ribbon control reports: the
         // browser has no full screen to ask for, and says so (#662).
         let on = crate::widgets::enabled(app, "view.fullScreen");
         let resp = big_toggle(ui, app, "fullScreen", "Full\nScreen", "view.fullScreen", v.full_screen);
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, on, v.full_screen, "Full Screen"));
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, on, v.full_screen, tl!("Full Screen")));
     });
     group(ui, "Macros", None, app, |ui, app| {
         big(ui, app, "macros", "Macros", "tools.macros", json!({}), false);
@@ -161,6 +143,35 @@ pub(super) fn view(app: &mut WordApp, ui: &mut Ui) {
     group(ui, "Templates", None, app, |ui, app| {
         big(ui, app, "documentTemplate", "Templates", "tools.templates", json!({}), false);
     });
+}
+
+/// View › Window's buttons across the app's own windows.
+fn window_buttons(ui: &mut Ui, app: &mut WordApp) {
+    big(ui, app, "newWindow", "New\nWindow", "view.newWindow", json!({}), false);
+    big(ui, app, "arrangeAll", "Arrange\nAll", "view.arrangeAll", json!({}), false);
+    // Across the app's windows (#322; `windows`).
+    let w = app.session.windows.clone();
+    stack(ui, |ui| {
+        if w.side_by_side.is_none() && w.others.len() > 1 {
+            menu_button(
+                ui,
+                app,
+                crate::widgets::MenuButtonOptions::new("sideBySide", Some("View Side by Side"), "View Side by Side", false, "view.sideBySide"),
+                |ui, app| window_list(ui, app, &w.others, "view.sideBySide"),
+            );
+        } else {
+            let action = crate::widgets::ButtonAction::toggle("view.sideBySide", json!({}), w.side_by_side.is_some());
+            small(ui, app, "sideBySide", Some("View Side by Side"), "View Side by Side", action);
+        }
+        let action = crate::widgets::ButtonAction::toggle("view.syncScroll", json!({}), w.sync_scroll);
+        small(ui, app, "syncScroll", Some("Synchronous Scrolling"), "Synchronous Scrolling", action);
+    });
+    menu_button(
+        ui,
+        app,
+        crate::widgets::MenuButtonOptions::new("switchWindows", Some("Switch\nWindows"), "Switch Windows", true, "view.switchWindows"),
+        crate::documents::switch_windows_menu,
+    );
 }
 
 /// The Outlining tab (Outline view): outline levels, moving, expanding and collapsing, what is
@@ -199,7 +210,7 @@ pub(super) fn outlining(app: &mut WordApp, ui: &mut Ui) {
                     crate::widgets::ButtonAction::new("outline.demoteToBody", json!({}), false),
                 );
             });
-            ui.add_space(3.0);
+            row_gap(ui, 3.0);
             crate::widgets::row(ui, |ui| {
                 small(ui, app, "outlineUp", None, "Move Up", crate::widgets::ButtonAction::new("outline.moveUp", json!({}), false));
                 small(ui, app, "outlineDown", None, "Move Down", crate::widgets::ButtonAction::new("outline.moveDown", json!({}), false));
@@ -210,14 +221,21 @@ pub(super) fn outlining(app: &mut WordApp, ui: &mut Ui) {
                 let mut shown: Vec<String> = vec![tl!("All Levels").to_string()];
                 shown.extend((1..BODY).map(name));
                 let current = shown.get(usize::from(o.show_level)).cloned().unwrap_or_default();
-                if let Some(v) = crate::widgets::combo_hint(ui, "outlineShowLevel", 90.0, &current, &shown, None, tl!("Show Level"))
+                // Room of its own: the row above set how wide this one may be, and "Mọi cấp" was cut.
+                let room = vec2(122.0, ui.spacing().interact_size.y);
+                let picked = ui
+                    .allocate_ui_with_layout(room, *ui.layout(), |ui| {
+                        crate::widgets::combo_hint(ui, "outlineShowLevel", 104.0, &current, &shown, None, tl!("Show Level"))
+                    })
+                    .inner;
+                if let Some(v) = picked
                     && let Some(i) = shown.iter().position(|x| *x == v)
                 {
                     let l = if i == 0 { json!("all") } else { json!(i) };
                     let _ = app.run("outline.showLevel", json!({ "level": l }));
                 }
             });
-            ui.add_space(3.0);
+            row_gap(ui, 3.0);
             crate::widgets::check_row(ui, |ui| {
                 let mut f = !o.hide_formatting;
                 if ui.checkbox(&mut f, tl!("Show Text Formatting")).changed() {

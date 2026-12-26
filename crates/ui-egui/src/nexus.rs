@@ -10,7 +10,7 @@ use crate::theme::semibold;
 /// The product name shown in the window title, the title bar and About.
 pub const APP_NAME: &str = "Nexus Docs";
 /// The suite the app belongs to.
-pub const SUITE_NAME: &str = "NexusOffice";
+pub const SUITE_NAME: &str = "Nexus Offices";
 /// The publisher.
 pub const PUBLISHER: &str = "SonnyTech";
 /// Desktop app id (Wayland app id, X11 WM_CLASS, macOS bundle id, Linux desktop file).
@@ -45,22 +45,22 @@ pub(crate) fn without_command_id(advice: &str) -> &str {
 /// What Help › Check for Updates says while [`UPDATES`] is off.
 pub fn updates_message() -> &'static str {
     crate::i18n::nexus_text(
-        "New versions of Nexus Docs come with the NexusOffice installer.",
-        "Phiên bản mới của Nexus Docs được cập nhật qua bộ cài NexusOffice.",
+        "New versions of Nexus Docs come with the Nexus Offices installer.",
+        "Phiên bản mới của Nexus Docs được cập nhật qua bộ cài Nexus Offices.",
     )
 }
 
 /// The About page's one-line description and suite sentence (English, Vietnamese).
 pub const ABOUT_LINE: (&str, &str) = (
-    "A free, open-source word processor.\nPart of the NexusOffice suite by SonnyTech.",
-    "Trình soạn thảo văn bản miễn phí, mã nguồn mở.\nThuộc bộ ứng dụng văn phòng NexusOffice của SonnyTech.",
+    "A free, open-source word processor.\nPart of the Nexus Offices suite by SonnyTech.",
+    "Trình soạn thảo văn bản miễn phí, mã nguồn mở.\nThuộc bộ ứng dụng văn phòng Nexus Offices của SonnyTech.",
 );
 
 /// The About page's attribution to upstream, which the MIT/Apache licences and ArtCraft's brand
 /// licence ask for (text only, no logo, no endorsement implied). Never branded.
 pub const ATTRIBUTION: (&str, &str) = (
-    "NexusOffice is developed from the open-source apps of ArtCraft (MIT/Apache-2.0 licences). Nexus Docs is based on WordCraft.",
-    "NexusOffice được phát triển dựa trên các ứng dụng mã nguồn mở của ArtCraft (giấy phép MIT/Apache-2.0). Nexus Docs dựa trên WordCraft.",
+    "Nexus Offices is developed from the open-source apps of ArtCraft (MIT/Apache-2.0 licences). Nexus Docs is based on WordCraft.",
+    "Nexus Offices được phát triển dựa trên các ứng dụng mã nguồn mở của ArtCraft (giấy phép MIT/Apache-2.0). Nexus Docs dựa trên WordCraft.",
 );
 /// Upstream's copyright notice, kept as upstream wrote it (an existing catalog key, looked up
 /// without branding).
@@ -104,13 +104,13 @@ mod tests {
     #[test]
     fn names_follow_the_branding_table() {
         assert_eq!(APP_NAME, "Nexus Docs");
-        assert_eq!(SUITE_NAME, "NexusOffice");
+        assert_eq!(SUITE_NAME, "Nexus Offices");
         assert_eq!(PUBLISHER, "SonnyTech");
         assert_eq!(APP_ID, "vn.sonnytech.nexus.docs");
         assert!(COMMUNITY_URL.is_none(), "upstream's community links stay hidden");
         assert_eq!(SOURCE_URL, "https://github.com/sonnytech-vn/wordcraft");
-        assert!(ABOUT_LINE.0.ends_with("Part of the NexusOffice suite by SonnyTech."));
-        assert!(ABOUT_LINE.1.ends_with("Thuộc bộ ứng dụng văn phòng NexusOffice của SonnyTech."));
+        assert!(ABOUT_LINE.0.ends_with("Part of the Nexus Offices suite by SonnyTech."));
+        assert!(ABOUT_LINE.1.ends_with("Thuộc bộ ứng dụng văn phòng Nexus Offices của SonnyTech."));
     }
 
     /// A new Nexus Docs window starts with the caret animation off, and a settings file saved

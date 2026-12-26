@@ -208,6 +208,7 @@ pub(super) fn goto_body(app: &mut WordApp, ui: &mut Ui, what: &mut GoToWhat, tar
             GoToWhat::Bookmark => {
                 let label = ui.label(tl!("Enter bookmark name:"));
                 craft_ui::ComboBox::from_id_salt("goto_bookmark")
+                    .icon(crate::nexus_combo::chevron)
                     .width(width)
                     .selected_text(target.as_str())
                     .show_ui(ui, |ui| {

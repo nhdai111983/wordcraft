@@ -1,4 +1,4 @@
-use super::common::{mi, mi_text, stack};
+use super::common::{mi, mi_text, row_gap, stack};
 use super::underline::underline_menu;
 use super::{Remember, Stroke, Target, Tokens, Ui, Value, WordApp, big, group, json, menu_button, small, split, vec2};
 
@@ -117,7 +117,7 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
                 small(ui, app, "clear", None, "Clear All Formatting", crate::widgets::ButtonAction::new("format.clear", json!({}), false));
                 small(ui, app, "phonetic", None, "Phonetic Guide", crate::widgets::ButtonAction::new("format.phonetic", json!({}), false));
             });
-            ui.add_space(3.0);
+            row_gap(ui, 3.0);
             crate::widgets::row(ui, |ui| {
                 small(ui, app, "bold", None, "Bold", crate::widgets::ButtonAction::toggle("format.bold", json!({}), flag("bold")));
                 small(ui, app, "italic", None, "Italic", crate::widgets::ButtonAction::toggle("format.italic", json!({}), flag("italic")));
@@ -173,8 +173,8 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
                     ui.menu_button(tl!("Text Outline"), |ui| crate::wordart_menus::outline_menu(ui, app, &theme, outline));
                     crate::wordart_menus::effects_menu(ui, app, &theme, false);
                     ui.separator();
-                    mi(ui, app, "Outline", "format.outline", json!({}));
-                    mi(ui, app, "Shadow", "format.shadow", json!({}));
+                    mi(ui, app, "Hollow letters", "format.outline", json!({}));
+                    mi(ui, app, "Simple shadow", "format.shadow", json!({}));
                     mi(ui, app, "Small Caps", "format.smallCaps", json!({}));
                     mi(ui, app, "All Caps", "format.allCaps", json!({}));
                     mi(ui, app, "Double Strikethrough", "format.doubleStrikethrough", json!({}));
@@ -274,6 +274,7 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
                         }
                         ui.separator();
                         mi(ui, app, "Restart at 1", "para.restartNumbering", json!({}));
+                        crate::dialogs::nexus_numbering_value::menu_items(ui, app);
                         mi(ui, app, "None", "para.numbering", json!({"off": true}));
                     },
                 );
@@ -320,7 +321,7 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
                 let marks = app.session.view.marks;
                 small(ui, app, "pilcrow", None, "Show/Hide ¶", crate::widgets::ButtonAction::toggle("view.marks", json!({}), marks));
             });
-            ui.add_space(3.0);
+            row_gap(ui, 3.0);
             crate::widgets::row(ui, |ui| {
                 use wordcraft_doc::Align as A;
                 small(ui, app, "alignLeft", None, "Align Left", crate::widgets::ButtonAction::toggle("para.alignLeft", json!({}), align == A::Left));

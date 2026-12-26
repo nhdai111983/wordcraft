@@ -1,6 +1,6 @@
 use super::{
     Block, CharProps, CmdError, CmdResult, Counters, FieldCode, InlineObject, LevelSuffix, NumFormat, OBJ, Paragraph, Path, Pos, Selection, Session,
-    StoryRef, TabAlign, TabLeader, TabStop, Value, delete_selection, p, page_at, page_formats, page_text, sel_result,
+    StoryRef, TabAlign, TabLeader, TabStop, Value, p, page_at, page_formats, page_text, sel_result,
 };
 
 /// A table-of-contents title is a heading, not document body: longer titles are rejected
@@ -423,7 +423,13 @@ pub(super) fn insert_toc(s: &mut Session, v: &Value) -> CmdResult {
             s.sel = Selection::caret(Pos { story: StoryRef::Body, path: Path::top(start), off: 0 });
             s.sel.focus.clone()
         }
-        None => delete_selection(s)?,
+        // NexusOffice: above the selected text, which it used to delete (a heading that belongs in it).
+        None => {
+            let start = s.sel.ordered().0;
+            crate::cmd::nexus_objects::after_selection(s)?;
+            s.sel = Selection::caret(start.clone());
+            start
+        }
     };
     if at.story != StoryRef::Body || at.path.depth() > 0 {
         return Err(CmdError::Failed("a table of contents goes in the main text".into()));

@@ -5,9 +5,11 @@ use super::{CaptureSlot, Sender, Value, WordApp, json};
 /// MCP server's `ui.render`).
 pub(super) fn render_png(session: &wordcraft_engine::Session, page: u64, scale: f32) -> Result<Value, String> {
     let page = usize::try_from(page.max(1)).unwrap_or(usize::MAX).saturating_sub(1);
-    let l = session.export_layout();
+    let out = session.picture_output(false);
+    let l = &out.layout;
     let pg = l.pages.get(page).ok_or_else(|| format!("no page {}", page.saturating_add(1)))?;
-    let img = wordcraft_render::render_page(&session.doc, pg, scale.clamp(0.1, 8.0), &Default::default());
+    let display = wordcraft_layout::display::DisplayOptions { dim_header: true, ..out.display };
+    let img = wordcraft_render::render_page(&out.doc, pg, scale.clamp(0.1, 8.0), &wordcraft_render::RenderOptions { display, ..Default::default() });
     let png = img.to_png();
     Ok(json!({"png": wordcraft_engine::cmd::insert::base64_encode(&png), "width": img.width, "height": img.height, "pages": l.pages.len()}))
 }

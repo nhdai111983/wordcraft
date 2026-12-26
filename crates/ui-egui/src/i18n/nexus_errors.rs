@@ -102,6 +102,21 @@ pub(super) const PATTERNS: &[&str] = &[
     "a table can't have more than {n} columns",
     "a table can have at most {n} rows",
     "can't split into {n} rows: the table would get too many rows",
+    // Limits, and functions in field codes.
+    "at most {n} tab stops",
+    "at most {n} sort keys",
+    "at most {n} filter rules",
+    "a diagram holds at most {n} items",
+    "a phonetic guide covers at most {n} characters",
+    "a style name has 1 to {n} characters",
+    "the document has more than {n} paragraphs",
+    "no heading of level {n} to split at",
+    "too many objects to group (at most {n})",
+    "the pen gallery holds at most {n} pens",
+    "page {n} already has {total} ink strokes",
+    "{name} takes no arguments",
+    "{name} takes one argument",
+    "{name} has no numbers to test",
 ];
 
 /// System errors by their code (`… (os error 5)`): the code's meaning differs between Windows
@@ -494,6 +509,40 @@ mod tests {
         });
         // English keeps every text as it is.
         assert_eq!(shown_error("not available: edit.cut: nothing is selected"), "not available: edit.cut: nothing is selected");
+    }
+
+    /// Every reason in the engine's sources for a command that failed or isn't available has its
+    /// Vietnamese, so none shows in English. Reasons with values in them are [`PATTERNS`]' own.
+    #[test]
+    fn every_reason_a_command_gives_is_translated() {
+        if !catalogs_embedded() {
+            return;
+        }
+        let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/src")];
+        let mut reasons = std::collections::BTreeSet::new();
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    dirs.push(path);
+                    continue;
+                }
+                let source = std::fs::read_to_string(&path).unwrap_or_default();
+                for kind in ["Error::Failed(\"", "Error::Disabled(\""] {
+                    for call in source.split(kind).skip(1) {
+                        let why = call.split('"').next().unwrap_or_default();
+                        if !why.contains(['`', '{', '\\']) {
+                            reasons.insert(why.to_string());
+                        }
+                    }
+                }
+            }
+        }
+        assert!(reasons.len() > 100, "the engine's reasons were found: {}", reasons.len());
+        in_vietnamese(|| {
+            let english: Vec<&String> = reasons.iter().filter(|r| plain(&shown_error(r)).contains(r.as_str())).collect();
+            assert!(english.is_empty(), "no Vietnamese for {english:#?}");
+        });
     }
 
     /// A merge refused because the file can't keep the password: the file's name, Vietnamese too,

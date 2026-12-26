@@ -1149,9 +1149,10 @@ mod tests {
         // The dialog shows the same list, and a tag none of them has besides.
         assert_eq!(crate::ribbon::language_list("bg-BG"), all);
         assert!(crate::ribbon::language_list("xx-YY").iter().any(|(t, _)| t == "xx-YY"));
-        // The short list: the built-in sixteen, then the installed Bulgarian.
+        // The short list: Vietnamese (NexusOffice), the built-in sixteen, then the installed Bulgarian.
         let short = crate::ribbon::short_languages();
-        assert_eq!(short.len(), crate::ribbon::PROOFING_LANGUAGES.len() + 1);
+        assert_eq!(short.first().map(|(t, _)| t.as_str()), Some("vi-VN"));
+        assert_eq!(short.len(), crate::ribbon::PROOFING_LANGUAGES.len() + 2);
         assert_eq!(short.last().map(|(t, n)| (t.as_str(), n.as_str())), Some(("bg-BG", "Bulgarian")));
         // Choosing it marks the text with the tag its pack proofs.
         let mut a = WordApp::new(wordcraft_engine::Session::new(wordcraft_doc::Document::new()), crate::Services::default());

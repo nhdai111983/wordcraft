@@ -175,11 +175,14 @@ pub(super) fn source_ui(app: &mut WordApp, ui: &mut Ui, f: &mut SourceForm) -> N
             let kind_label = r.cell(|ui| ui.label(tl!("Source type:")));
             r.cell(|ui| {
                 let shown = SOURCE_TYPES.iter().find(|(k, ..)| *k == f.source.kind).map(|(_, l, _)| tl!(l).to_string()).unwrap_or_default();
-                let combo = craft_ui::ComboBox::from_id_salt("src_kind").selected_text(shown).width(200.0).show_ui(ui, |ui| {
-                    for (k, l, _) in SOURCE_TYPES {
-                        ui.selectable_value(&mut f.source.kind, k.to_string(), tl!(l));
-                    }
-                });
+                let combo = craft_ui::ComboBox::from_id_salt("src_kind").icon(crate::nexus_combo::chevron).selected_text(shown).width(200.0).show_ui(
+                    ui,
+                    |ui| {
+                        for (k, l, _) in SOURCE_TYPES {
+                            ui.selectable_value(&mut f.source.kind, k.to_string(), tl!(l));
+                        }
+                    },
+                );
                 combo.response.labelled_by(kind_label.id);
             });
         });
@@ -249,7 +252,7 @@ pub(super) fn sources_ui(app: &mut WordApp, ui: &mut Ui, selected: &mut Option<u
                 ui.label(egui::RichText::new(tl!("No sources yet.")).color(t.text_dim));
             }
             for (i, l) in list.iter().enumerate() {
-                if ui.selectable_label(*selected == Some(i), l).clicked() {
+                if crate::widgets::list_row(ui, *selected == Some(i), l).clicked() {
                     *selected = Some(i);
                 }
             }
@@ -294,8 +297,8 @@ pub(super) fn sources_ui(app: &mut WordApp, ui: &mut Ui, selected: &mut Option<u
     });
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
-            if ui.button(tl!("Close")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        crate::rtl::button_row(ui, |ui| {
+            if ui.add(crate::widgets::dialog_button(tl!("Close"))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 next = Next::Close;
             }
         });

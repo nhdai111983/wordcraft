@@ -131,8 +131,8 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
                 egui::Slider::new(&mut rate, MIN_RATE..=MAX_RATE)
                     .step_by(0.05)
                     .trailing_fill(true)
-                    .custom_formatter(|v, _| format!("{v:.2}×"))
-                    .custom_parser(|s| s.trim().trim_end_matches(['×', 'x']).trim().parse().ok()),
+                    .custom_formatter(|v, _| crate::nexus_vi::num((v * 100.0).round() as f32 / 100.0) + "×")
+                    .custom_parser(|s| s.trim().trim_end_matches(['×', 'x']).trim().replace(',', ".").parse().ok()),
             );
             let r = r.labelled_by(label.id);
             if r.dragged() {

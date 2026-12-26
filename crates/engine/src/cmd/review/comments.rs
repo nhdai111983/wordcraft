@@ -259,8 +259,7 @@ pub(super) fn nav_comment(s: &mut Session, dir: i32) -> CmdResult {
     } else {
         list.iter().rev().find(|p| caret.is_some() && key(p) < caret).or(list.last())
     };
-    if let Some(p) = t {
-        s.sel = Selection::caret(p.clone());
-    }
+    let Some(p) = t else { return Err(CmdError::Disabled("there are no comments".into())) };
+    s.sel = Selection::caret(p.clone());
     sel_result(s)
 }

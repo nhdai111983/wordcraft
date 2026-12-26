@@ -107,7 +107,7 @@ impl WordApp {
         // NexusOffice (#223): a command whose result shows away from the focused button says it,
         // in the status bar's live region.
         if r.is_ok()
-            && let Some(said) = done_message(id)
+            && let Some(said) = nothing_to_update(id, &self.session.doc).or_else(|| done_message(id))
         {
             self.status(tl!(said).to_string());
         }
@@ -546,6 +546,9 @@ impl WordApp {
         if req.get("toggle").and_then(Value::as_str) == Some("interfaceTheme") {
             self.ui.theme = if self.ui_is_dark() { theme::Appearance::Light } else { theme::Appearance::Dark };
         }
+        if req.get("toggle").and_then(Value::as_str) == Some("split") {
+            crate::nexus_split::toggle(self);
+        }
         if let Some(what) = req.get("open").and_then(Value::as_str) {
             match what {
                 "openFile" => self.open_dialog(),
@@ -700,6 +703,12 @@ impl WordApp {
                 self.dialog = None;
                 self.colors = None;
                 json!({})
+            }
+            // NexusOffice: Insert › Object asks which file's text to put here; the button only said
+            // that "path" was missing.
+            "ui.insertFile" => {
+                let _ = self.ask_file(file_dialogs::FileDialogRequest::Open { purpose: "document".into() }, file_dialogs::AfterPick::InsertFile);
+                json!({"pending": true})
             }
             "ui.changePicture" => {
                 let Some(media) = self.selected_picture_media() else {
@@ -1179,6 +1188,9 @@ fn input_dialog_table(id: &str, params: &Value) -> Option<&'static str> {
         "table.split" if no_settings(params) => Some("splitCells"),
         "table.fromText" if no_settings(params) => Some("textToTable"),
         "table.toText" if no_settings(params) => Some("tableToText"),
+        "para.sort" if no_settings(params) => Some("paraSort"),
+        "arrange.selectionPane" if no_settings(params) => Some("selectionPane"),
+        "review.changes" if no_settings(params) => Some("reviewingPane"),
         "para.tabs" if no_settings(params) => Some("tabs"),
         "para.borders" if no_settings(params) => Some("borders"),
         "design.pageBorders" if no_settings(params) => Some("pageBorders"),
@@ -1322,6 +1334,24 @@ pub(crate) fn discards_document(id: &str, _params: &Value) -> bool {
     id == "file.close"
 }
 
+/// NexusOffice: what an Update Table button says in a document without such a table, instead of
+/// that it was updated.
+fn nothing_to_update(id: &str, doc: &wordcraft_doc::Document) -> Option<&'static str> {
+    use wordcraft_doc::para::InlineObject;
+    use wordcraft_engine::cmd::references::FieldCode;
+    let (is_it, said): (fn(&FieldCode) -> bool, _) = match id {
+        "references.updateToc" => (|f| f.name == "TOC" && !f.is_table_of_figures(), "The document has no table of contents"),
+        "references.updateFigures" => (|f| f.is_table_of_figures(), "The document has no table of figures"),
+        "references.updateAuthorities" => (|f| f.name == "TOA", "The document has no table of authorities"),
+        _ => return None,
+    };
+    let found = doc.body.iter().filter_map(|b| b.as_para()).flat_map(|p| &p.objects).any(|o| match o {
+        InlineObject::Field { instr, .. } | InlineObject::FieldStart { instr, .. } => is_it(&FieldCode::parse(instr)),
+        _ => false,
+    });
+    (!found).then_some(said)
+}
+
 /// What a command says once it has run, when nothing near the focused button shows it.
 fn done_message(id: &str) -> Option<&'static str> {
     Some(match id {
@@ -1332,4 +1362,22 @@ fn done_message(id: &str) -> Option<&'static str> {
         "review.deleteComment" => "Comment deleted",
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::nothing_to_update;
+    use serde_json::json;
+
+    /// Update Table says there is no table to update only while there is none.
+    #[test]
+    fn updating_a_table_that_is_not_there_says_so() {
+        let mut s = wordcraft_engine::Session::new(wordcraft_doc::Document::from_text("Alpha\nBeta"));
+        assert!(nothing_to_update("references.updateToc", &s.doc).is_some());
+        s.run("styles.apply", &json!({"style": "Heading 1"})).unwrap();
+        s.run("references.toc", &json!({"levels": 3})).unwrap();
+        assert!(nothing_to_update("references.updateToc", &s.doc).is_none());
+        assert!(nothing_to_update("references.updateFigures", &s.doc).is_some(), "a table of contents is no table of figures");
+        assert!(nothing_to_update("edit.copy", &s.doc).is_none());
+    }
 }

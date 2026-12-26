@@ -133,6 +133,9 @@ pub struct CanvasState {
     /// revision: finding out walks every paragraph, too slow for every frame (#811).
     markup_facts: std::cell::Cell<Option<((u64, u64), [bool; 3])>>,
     pub scroll_to_caret: bool,
+    /// NexusOffice: the half of a split window that is not the live one (`nexus_split`): drawn and
+    /// scrolled, without the caret, the keyboard or the input method until it is clicked.
+    pub(crate) passive: bool,
     /// Set while a command runs for a mouse drag on a table: the pointer is already
     /// on the target, so the view stays put instead of following the caret (#1738).
     pub keep_view: bool,
@@ -379,6 +382,18 @@ impl CanvasState {
         };
     }
 
+    /// NexusOffice: a second view of the same document, starting where this one is (`nexus_split`).
+    pub(crate) fn split_half(&self) -> CanvasState {
+        CanvasState {
+            scroll_to_caret: false,
+            scroll_request: Some(self.scroll_offset),
+            scroll_max: self.scroll_max,
+            scale: self.scale,
+            passive: true,
+            ..CanvasState::default()
+        }
+    }
+
     /// Stop a text-selection drag when the pointer gesture becomes an object drag.
     pub(crate) fn cancel_text_drag(&mut self) {
         self.dragging = false;
@@ -418,6 +433,7 @@ impl Default for CanvasState {
             page_keys: PageKeys::default(),
             markup_facts: std::cell::Cell::new(None),
             scroll_to_caret: true,
+            passive: false,
             keep_view: false,
             nav_to_caret: false,
             read_wheel_accum: 0.0,
@@ -840,7 +856,9 @@ fn prepare_layout(app: &mut WordApp, ui: &Ui, full: Rect) -> std::sync::Arc<DocL
     } else {
         app.canvas.alt_code.clear();
     }
-    crate::ink::replay_tick(app, ui.ctx());
+    if !app.canvas.passive {
+        crate::ink::replay_tick(app, ui.ctx());
+    }
     let layout = shown_layout(app);
     if let Some(anchor) = reflow_anchor
         && let Some(page) = reading_anchor_page(&layout, &anchor)
@@ -1015,6 +1033,14 @@ fn update_canvas_focus(app: &mut WordApp, ui: &mut Ui, resp: &egui::Response, im
     let pointer_click = resp.clicked_by(egui::PointerButton::Primary);
     let accesskit_click = resp.clicked() && !pointer_click && !keyboard_click;
     let focus_click = pointer_click || accesskit_click || resp.drag_started();
+    if app.canvas.passive {
+        app.canvas.focused = false;
+        if !focus_click && !(resp.contains_pointer() && ui.input(|i| i.pointer.any_pressed())) {
+            return;
+        }
+        app.canvas.passive = false;
+        app.canvas.want_focus = true;
+    }
     if focus_click {
         ui.memory_mut(|memory| memory.interrupt_ime());
     }
@@ -1163,7 +1189,7 @@ fn render_page_texture(app: &mut WordApp, ui: &Ui, r: PageRender<'_>) {
     // object or Insert › Table previews a table: those draw the page whole.
     let frame = {
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        (view, scale_px.to_bits(), page.w.to_bits(), page.h.to_bits(), app.session.view.show_markup).hash(&mut h);
+        (view, scale_px.to_bits(), page.w.to_bits(), page.h.to_bits(), app.session.review_view()).hash(&mut h);
         h.finish()
     };
     let prints = page_prints(page);
@@ -1185,7 +1211,7 @@ fn render_page_texture(app: &mut WordApp, ui: &Ui, r: PageRender<'_>) {
     if let Some((y0_px, h_px)) = band
         && let Some((k, showed, tex)) = app.canvas.textures.get_mut(&i)
     {
-        let img = wordcraft_render::render_band(&app.session.doc, page, scale_px, y0_px, h_px, opts);
+        let img = wordcraft_render::render_band(app.session.page_document(), page, scale_px, y0_px, h_px, opts);
         if img.width as usize == tex.size()[0] && img.height == h_px {
             tex.set_partial([0, y0_px as usize], page_image(&img), egui::TextureOptions::LINEAR);
             *k = key;
@@ -1413,7 +1439,10 @@ fn canvas_response(ui: &mut Ui, content: Rect, scroll_target: Option<Rect>) -> e
     // and Escape did nothing in Read Mode until the reader clicked a page (#1772).
     // It also keeps the focus when Focus hides the rulers (#1678).
     ui.advance_cursor_after_rect(content);
-    let response = ui.interact(content, egui::Id::unique("wordcraft_canvas"), Sense::click_and_drag());
+    // (Each half of a split window has its own.)
+    let id = egui::Id::unique("wordcraft_canvas");
+    let id = if crate::nexus_split::lower_half(ui) { id.with("lower") } else { id };
+    let response = ui.interact(content, id, Sense::click_and_drag());
     if let Some(target) = scroll_target {
         ui.scroll_to_rect(Rect::from_min_size(ui.min_rect().min + target.min.to_vec2(), target.size()), None);
     }
@@ -1546,7 +1575,9 @@ fn finish_canvas_frame(finish: CanvasFinish<'_>, out: egui::scroll_area::ScrollA
     dismiss_balloon_on_canvas_click(app, ui, &resp);
     update_canvas_focus(app, ui, &resp, ime_geometry, ime_interrupt);
     // Screen readers: the document under the canvas, with the caret (#488).
-    crate::a11y::expose(app, ui.ctx(), resp.id, layout, &rects, area);
+    if !app.canvas.passive {
+        crate::a11y::expose(app, ui.ctx(), resp.id, layout, &rects, area);
+    }
     // The buttons that start or stop middle-click scrolling don't also click the page.
     let middle_gesture = app.canvas.auto_scroll.blocks_input();
     handle_primary_pointer(app, ui, &resp, &rects, layout, geo, middle_gesture);
@@ -1807,7 +1838,9 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
         app.canvas.tiles.retain(|id, _| visible_tile_keys.contains(id));
         app.canvas.page_rects = rects.clone();
         let view_rect = ui.clip_rect();
-        if floating_comments(app) {
+        if app.canvas.passive {
+            // The live half shows the comments.
+        } else if floating_comments(app) {
             // Its own layer, so presses on the card never reach the canvas under it.
             let ctx = ui.ctx().clone();
             egui::Area::new(egui::Id::unique("floating_comment"))
