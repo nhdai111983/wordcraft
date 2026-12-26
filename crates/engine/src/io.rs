@@ -853,13 +853,34 @@ pub fn package_title(path: &std::path::Path, max_file: u64, max_part: u64) -> Op
 /// NexusOffice: a network or synchronised folder may set the time of a file nobody changed, so a
 /// stamp also carries a hash of the bytes read or written. The user's Save looks at it when only
 /// the time differs ([`changed_on_disk`]), before it asks about a change; AutoSave doesn't.
-#[derive(Clone, Copy, Debug)]
+///
+/// It can be written out and read back: the NexusOffice window hands it, with the document, to the
+/// process a tab moves to, so Save there still sees a change made before the move.
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FileStamp {
     len: u64,
+    #[serde(default, with = "since_1970")]
     modified: Option<std::time::SystemTime>,
     content: Option<u64>,
     /// For a checked save: the user's, which may also write a file that is gone ([`FileStamp::or_gone`]).
+    #[serde(skip)]
     or_gone: bool,
+}
+
+/// A [`FileStamp`]'s time as the seconds and nanoseconds since 1970. A time before that (or one
+/// this system can't hold) is left out: the content then tells whether the file changed.
+mod since_1970 {
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(time: &Option<SystemTime>, to: S) -> Result<S::Ok, S::Error> {
+        time.and_then(|t| t.duration_since(UNIX_EPOCH).ok()).serialize(to)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Option<SystemTime>, D::Error> {
+        Ok(Option::<Duration>::deserialize(from)?.and_then(|since| UNIX_EPOCH.checked_add(since)))
+    }
 }
 
 /// Same size and time: how two files look, not what is in them.
@@ -884,7 +905,12 @@ impl FileStamp {
     }
 }
 
-/// A hash of a file's bytes, to tell in this process whether they are the same. Not for security.
+/// A hash of a file's bytes, to tell whether they are the same. Not for security.
+///
+/// The seed is fixed, so every process of one build gives the same bytes the same hash. The
+/// NexusOffice window relies on that: a [`FileStamp`] made in one process is compared in another
+/// when a tab moves to its own window. Never seed it at random. Another build may hash
+/// differently, so don't keep a hash in a file.
 pub fn content_hash(bytes: &[u8]) -> u64 {
     use std::hash::{BuildHasher, Hasher};
     let mut hasher = foldhash::quality::FixedState::with_seed(0).build_hasher();
