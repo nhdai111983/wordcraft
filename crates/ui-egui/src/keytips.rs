@@ -309,8 +309,7 @@ fn controls(tab: &str) -> Vec<Control> {
             c("Insert Footnote", "references.footnote"),
             c("Insert Endnote", "references.endnote"),
             c("Next Footnote", "references.nextFootnote"),
-            c("Show Notes", "references.notes"),
-            c("Researcher", "references.researcher"),
+            c("Show Notes", "references.showNotes"),
             c("Insert Citation", "references.citation"),
             c("Manage Sources", "references.sources"),
             m("Citation Style", "references.citationStyle"),
@@ -348,7 +347,6 @@ fn controls(tab: &str) -> Vec<Control> {
         ],
         "Review" => vec![
             c("Spelling & Grammar", "review.spelling"),
-            c("Thesaurus", "review.thesaurus"),
             d("Word Count", "wordCount"),
             c("Read Aloud", "review.readAloud"),
             c("Check Accessibility", "file.accessibility"),

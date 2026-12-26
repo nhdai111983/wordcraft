@@ -22,6 +22,7 @@ use format::{align, asian_typography, cur, direction, line_spacing, ls, set_alig
 pub use format::{cur as selection_para, fmt, indent, outdent};
 pub use lists::{ListButtons, list_buttons, manage_list, touch_all};
 use lists::{list, restart_numbering};
+pub use outline::sort_range;
 pub(crate) use outline::{ensure_heading_style, set_heading};
 use outline::{move_paras, outline_step, sort};
 use styles::{apply_style, apply_styles, create_style, delete_style, modify_style, set_visibility, style_id, update_to_match};
@@ -203,7 +204,7 @@ pub fn specs() -> Vec<CommandSpec> {
             r#"{"kind": "bottom|top|left|right|none|all|outside|inside|horizontalLine", "width"?: pt, "color"?: "RRGGBB", "style"?: "single|double|dotted|dashed|thick|triple|dotDash|wave", "sides"?: Sides} where Sides = {"top"|"left"|"bottom"|"right"|"between": {"style"?, "width"?: pt, "color"?: "RRGGBB"} | null}: exactly these sides (others off), instead of `kind`"#,
         ),
         CommandSpec::new("para.sort", "Sort", "Home › Paragraph", sort).params(
-            r#"{"descending"?: bool, "caseSensitive"?: bool (lowercase first; default: case-only differences keep their order), "lang"?: string (BCP 47 sorting language for the whole range; default: the first paragraph's, else the document's)}"#,
+            r#"{"descending"?: bool, "caseSensitive"?: bool (lowercase first; default: case-only differences keep their order), "list"?: bool (with fewer than two paragraphs selected, sort the written paragraphs around the caret), "lang"?: string (BCP 47 sorting language for the whole range; default: the first paragraph's, else the document's)}"#,
         ),
         CommandSpec::new("para.keepNext", "Keep with Next", "Home › Paragraph › Line and Page Breaks", |s, v| tog(s, v, |p| p.keep_next, |p, b| p.keep_next = Some(b)))
             .params(r#"{"value"?: bool}"#),

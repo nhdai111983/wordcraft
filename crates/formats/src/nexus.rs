@@ -10,7 +10,7 @@ pub(crate) fn html(s: String) -> String {
 
 /// The LaTeX header comment.
 pub(crate) fn latex(s: String) -> String {
-    s.replacen("% Written by WordCraft (https://getartcraft.com/apps/wordcraft).\n", "% Written by Nexus Docs (NexusOffice).\n", 1)
+    s.replacen("% Written by WordCraft (https://getartcraft.com/apps/wordcraft).\n", "% Written by Nexus Docs (Nexus Offices).\n", 1)
 }
 
 /// The RTF generator group.
@@ -51,7 +51,7 @@ mod tests {
         assert!(html(r#"<head><meta name="generator" content="WordCraft">"#.into()).contains(r#"content="Nexus Docs""#));
         assert_eq!(
             latex("% Written by WordCraft (https://getartcraft.com/apps/wordcraft).\n\\begin".into()),
-            "% Written by Nexus Docs (NexusOffice).\n\\begin"
+            "% Written by Nexus Docs (Nexus Offices).\n\\begin"
         );
         assert_eq!(rtf(r"{\rtf1}{\*\generator WordCraft;}".into()), r"{\rtf1}{\*\generator Nexus Docs;}");
         let xml = odf_xml(concat!(

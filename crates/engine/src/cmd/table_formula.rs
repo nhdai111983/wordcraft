@@ -81,7 +81,11 @@ pub fn evaluate_field_with(
             let out_lang = doc
                 .and_then(|d| {
                     t.rows.get(r).and_then(|row| row.cells.get(c)).and_then(|cl| {
-                        cl.blocks.iter().filter_map(|b| b.as_para()).find(|p| !p.plain_text().trim().is_empty()).and_then(|p| super::para_lang(d, p))
+                        cl.blocks
+                            .iter()
+                            .filter_map(|b| b.as_para())
+                            .find(|p| !p.plain_text().trim().is_empty())
+                            .and_then(|p| crate::nexus_vi::para_text_lang(d, p))
                     })
                 })
                 .or_else(|| {
@@ -91,12 +95,13 @@ pub fn evaluate_field_with(
                                 .iter()
                                 .filter_map(|b| b.as_para())
                                 .find(|p| !p.plain_text().trim().is_empty())
-                                .and_then(|p| super::para_lang(d, p))
+                                .and_then(|p| crate::nexus_vi::para_text_lang(d, p))
                         })
                     })
                 })
                 .or_else(|| default_lang.map(str::to_string));
-            wordcraft_doc::locale_number::format_number(value, out_lang.as_deref())
+            let text = wordcraft_doc::locale_number::format_number(value, out_lang.as_deref());
+            crate::nexus_vi::grouped_like_table(t, text, out_lang.as_deref())
         }
     };
     Ok(match switch {
@@ -555,7 +560,11 @@ impl Here<'_> {
 
     fn cell_lang(&self, c: &Cell) -> Option<String> {
         let para_lang = self.doc.and_then(|doc| {
-            c.blocks.iter().filter_map(|b| b.as_para()).find(|p| !p.plain_text().trim().is_empty()).and_then(|p| super::para_lang(doc, p))
+            c.blocks
+                .iter()
+                .filter_map(|b| b.as_para())
+                .find(|p| !p.plain_text().trim().is_empty())
+                .and_then(|p| crate::nexus_vi::para_text_lang(doc, p))
         });
         para_lang.or_else(|| self.default_lang.map(str::to_string))
     }

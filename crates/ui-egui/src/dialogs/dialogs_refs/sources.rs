@@ -249,7 +249,7 @@ pub(super) fn sources_ui(app: &mut WordApp, ui: &mut Ui, selected: &mut Option<u
                 ui.label(egui::RichText::new(tl!("No sources yet.")).color(t.text_dim));
             }
             for (i, l) in list.iter().enumerate() {
-                if ui.selectable_label(*selected == Some(i), l).clicked() {
+                if crate::widgets::list_row(ui, *selected == Some(i), l).clicked() {
                     *selected = Some(i);
                 }
             }
@@ -294,8 +294,8 @@ pub(super) fn sources_ui(app: &mut WordApp, ui: &mut Ui, selected: &mut Option<u
     });
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
-            if ui.button(tl!("Close")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        crate::rtl::button_row(ui, |ui| {
+            if ui.add(crate::widgets::dialog_button(tl!("Close"))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 next = Next::Close;
             }
         });

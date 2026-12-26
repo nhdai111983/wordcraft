@@ -72,8 +72,8 @@ pub(super) fn para_number(ui: &mut Ui, value: &mut f32, kind: ParaNumber, key: &
     // A value from the document outside the range (line spacing 6) stays until edited.
     let field = match kind {
         ParaNumber::Length => egui::DragValue::new(value).speed(3.6 / unit.pt_per_unit()).max_decimals(2),
-        ParaNumber::Points => egui::DragValue::new(value).speed(1.0).range(0.0..=1584.0).clamp_existing_to_range(false),
-        ParaNumber::Lines => egui::DragValue::new(value).speed(0.05).range(0.5..=5.0).clamp_existing_to_range(false),
+        ParaNumber::Points => crate::nexus_vi::regional(egui::DragValue::new(value)).speed(1.0).range(0.0..=1584.0).clamp_existing_to_range(false),
+        ParaNumber::Lines => crate::nexus_vi::regional(egui::DragValue::new(value)).speed(0.05).range(0.5..=5.0).clamp_existing_to_range(false),
     };
     let field = match kind {
         ParaNumber::Length if blank => field.measure_blank(unit),
@@ -136,7 +136,7 @@ pub(super) fn para_special(r: &mut crate::rtl::Cells, first: &mut f32, mixed: &m
             let mut by = first.abs();
             // By stops at 0 when dragged down instead of turning negative for a frame (which the
             // `abs` below would flip back), and at Word's 22".
-            let field = egui::DragValue::new(&mut by)
+            let field = crate::nexus_vi::regional(egui::DragValue::new(&mut by))
                 .speed(3.6 / unit.pt_per_unit())
                 .range(0.0..=1584.0 / unit.pt_per_unit())
                 .clamp_existing_to_range(false)

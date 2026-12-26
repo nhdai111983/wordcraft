@@ -52,7 +52,7 @@ pub(super) fn envelopes_ui(app: &mut WordApp, ui: &mut Ui, f: &mut EnvelopeForm)
     ui.add_space(8.0);
     let (mut add, mut new, mut cancel) = (false, false, false);
     ui.horizontal(|ui| {
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+        crate::rtl::button_row(ui, |ui| {
             add = ui.add_enabled(ready, crate::widgets::primary_button(ui, tl!("Add to Document"))).clicked();
             new = ui.add_enabled(ready, egui::Button::new(tl!("New Document"))).clicked();
             cancel = ui.add(crate::widgets::dialog_button(tl!("Cancel"))).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
@@ -144,7 +144,7 @@ pub(super) fn product_label(i: usize) -> String {
     let (columns, rows) = (p.cols.to_string(), p.rows.to_string());
     crate::i18n::fmt(
         tl!("{kind}, {columns} × {rows}, {size} ({paper})"),
-        &[("kind", kind), ("columns", &columns), ("rows", &rows), ("size", &size), ("paper", tl!(p.paper))],
+        &[("kind", kind), ("columns", &columns), ("rows", &rows), ("size", &size), ("paper", p.paper)],
     )
 }
 

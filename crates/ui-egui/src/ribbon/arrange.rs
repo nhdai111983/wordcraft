@@ -83,7 +83,7 @@ pub(super) fn rotation_field(ui: &mut Ui, app: &mut WordApp) {
     let deg0 = wordcraft_engine::cmd::objects::selected(&app.session).and_then(|(_, o)| o.frame().map(|(_, _, f)| f.spin().deg)).unwrap_or(0.0);
     ui.label(egui::RichText::new(tl!("Rotation:")).small());
     let mut deg = deg0;
-    let r = ui.add(egui::DragValue::new(&mut deg).speed(1.0).range(-360.0..=360.0).max_decimals(1).suffix("°"));
+    let r = ui.add(crate::nexus_vi::regional(egui::DragValue::new(&mut deg)).speed(1.0).range(-360.0..=360.0).max_decimals(1).suffix("°"));
     if r.changed() {
         if r.dragged() && !r.drag_started() {
             app.session.join_next_undo();

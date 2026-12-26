@@ -51,7 +51,7 @@ fn harness(a: WordApp) -> egui_kittest::Harness<'static, WordApp> {
     h
 }
 
-/// The title, the question naming the document, Lưu · Không lưu · Hủy right-aligned in that
+/// The title, the question naming the document, Lưu · Không lưu · Hủy in the middle, in that
 /// order at the shared size, and the keyboard on Lưu.
 #[test]
 fn embedded_prompt_reads_like_every_nexus_app() {
@@ -77,10 +77,10 @@ fn embedded_prompt_reads_like_every_nexus_app() {
     for b in [save, dont, cancel] {
         assert!(b.width() >= crate::nexus_save_prompt::BUTTON_SIZE.x - 0.5 && b.height() >= crate::nexus_save_prompt::BUTTON_SIZE.y - 0.5);
     }
-    // A dialog named by its title; the buttons end at its right padding.
+    // A dialog named by its title, its buttons in the middle.
     let card = h.get_by_role_and_label(Role::Dialog, "Lưu thay đổi?").rect();
-    let pad = f32::from(crate::nexus_save_prompt::PADDING);
-    assert!((cancel.max.x - (card.max.x - pad)).abs() < 1.5, "right-aligned: {cancel:?} {card:?}");
+    let off = (save.min.x + cancel.max.x) / 2.0 - card.center().x;
+    assert!(off.abs() < 1.5, "in the middle: {save:?} {cancel:?} {card:?}");
     assert!(h.get_by_role_and_label(Role::Button, "Lưu").is_focused(), "the keyboard starts on Lưu");
     let _ = std::fs::remove_dir_all(&dir);
 }

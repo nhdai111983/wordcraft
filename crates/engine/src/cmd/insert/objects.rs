@@ -5,7 +5,8 @@ use super::{
 
 /// Insert a block after the caret's paragraph (splitting it if the caret is mid-paragraph).
 fn insert_block_at_caret(s: &mut Session, block: Block) -> Result<Path, CmdError> {
-    let at = delete_selection(s)?;
+    // NexusOffice: after the selected text, which it used to delete.
+    let at = crate::cmd::nexus_objects::after_selection(s)?;
     let len = s.doc.para_at(&at).map(|p| p.len()).unwrap_or(0);
     let insert_at = if at.off == 0 {
         at.path.clone()
@@ -219,6 +220,12 @@ pub(super) fn shape(s: &mut Session, v: &Value) -> CmdResult {
     // Connectors float in front of the text, so they can be glued to floating shapes.
     let float = if kind.is_connector() {
         Float { wrap: Wrap::InFrontOfText, ..Default::default() }
+    } else if p::str(v, "wrap") == Some("inFrontOfText") {
+        // NexusOffice: a shape from the menu floats, as in Word: under the line it is put at, in
+        // the middle of the page's text. In line it pushed the words after it aside.
+        let block = s.sel.focus.path.0.first().copied().unwrap_or(0) as usize;
+        let room = s.doc.section_mut(block).text_width();
+        Float { wrap: Wrap::InFrontOfText, x: ((room - w) / 2.0).max(0.0), y: 30.0, ..Default::default() }
     } else {
         Float { wrap: Wrap::Inline, ..Default::default() }
     };
@@ -254,7 +261,11 @@ pub(super) fn text_box(s: &mut Session, v: &Value) -> CmdResult {
     let text = p::str(v, "text").unwrap_or("").to_string();
     let w = p::f32(v, "width").unwrap_or(144.0).clamp(18.0, 2000.0);
     let h = p::f32(v, "height").unwrap_or(72.0).clamp(18.0, 2000.0);
+    let taken = if text.is_empty() && crate::cmd::canvas::selected_canvas(s).is_none() { crate::cmd::nexus_objects::text_for_box(s)? } else { None };
     let id = s.doc.try_add_part(PartKind::TextBox, vec![para_block(Paragraph::with_text(&text, CharProps::default()))])?;
+    if let Some(taken) = taken {
+        s.doc.insert_fragment(&s.doc.start_of(StoryRef::Part(id)), &taken)?;
+    }
     let obj = InlineObject::Shape {
         kind: ShapeKind::TextBox,
         w,
@@ -271,7 +282,7 @@ pub(super) fn text_box(s: &mut Session, v: &Value) -> CmdResult {
     // A selected Drawing Canvas takes it in; otherwise it goes at the caret.
     if crate::cmd::canvas::add_member(s, obj.clone())?.is_none() {
         let props = s.typing_props();
-        let at = delete_selection(s)?;
+        let at = crate::cmd::nexus_objects::after_selection(s)?;
         s.doc.insert_object(&at, obj, &props)?;
     }
     // Like Word, type straight into the new box.
