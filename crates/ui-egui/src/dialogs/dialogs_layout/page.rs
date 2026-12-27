@@ -159,7 +159,12 @@ pub(super) fn size_ui(app: &mut WordApp, ui: &mut Ui, f: &mut SizeForm) -> bool 
     let percent = |r: &mut crate::rtl::Cells, label: &str, was: f32| {
         let name = r.cell(|ui| ui.label(tl!(label)));
         let mut v = was;
-        let field = egui::DragValue::new(&mut v).speed(1.0).range(1.0..=10_000.0).clamp_existing_to_range(false).suffix(" %").max_decimals(1);
+        let field = crate::nexus_vi::regional(egui::DragValue::new(&mut v))
+            .speed(1.0)
+            .range(1.0..=10_000.0)
+            .clamp_existing_to_range(false)
+            .suffix(" %")
+            .max_decimals(1);
         let changed = r.cell(|ui| ui.add(field.update_while_editing(false)).labelled_by(name.id).changed());
         (changed && v != was).then_some(v)
     };
@@ -266,7 +271,7 @@ pub(super) fn page_numbers_ui(app: &mut WordApp, ui: &mut Ui, f: &mut PageNumber
     ui.add_space(4.0);
     ui.label(tl!("Number format"));
     let label = crate::dialogs_notes::FORMATS.iter().find(|(v, _)| *v == f.format.as_str()).map(|(_, l)| *l).unwrap_or_default();
-    craft_ui::ComboBox::from_id_salt("pnum_format").selected_text(label).width(150.0).show_ui(ui, |ui| {
+    craft_ui::ComboBox::from_id_salt("pnum_format").icon(crate::nexus_combo::chevron).selected_text(label).width(150.0).show_ui(ui, |ui| {
         for (v, l) in crate::dialogs_notes::FORMATS {
             ui.selectable_value(&mut f.format, v.to_string(), l);
         }

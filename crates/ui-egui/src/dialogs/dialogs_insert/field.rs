@@ -152,6 +152,9 @@ pub fn field_kind(name: &str) -> FieldKind {
 pub struct FieldForm {
     pub category: String,
     pub name: String,
+    /// NexusOffice: the language of the dates offered, the one Date & Time opens in.
+    #[serde(skip)]
+    language: &'static str,
     /// `\@` picture for date fields.
     pub date_format: String,
     /// `\*` value for number fields (empty = none).
@@ -188,10 +191,13 @@ impl FieldForm {
         let mut bookmarks: Vec<String> = app.session.doc.bookmarks().into_iter().map(|(n, _)| n).filter(|n| !n.starts_with('_')).collect();
         bookmarks.sort();
         bookmarks.dedup();
+        let caret = wordcraft_engine::cmd::insert::caret_lang(&app.session);
+        let language = super::date_time::dialog_language("", caret.as_deref(), crate::i18n::current().code());
         let mut f = FieldForm {
+            language,
             category: FIELD_CATEGORIES.first().copied().unwrap_or("(All)").to_string(),
             name: "DATE".into(),
-            date_format: DATE_FORMATS.first().copied().unwrap_or("M/d/yyyy").to_string(),
+            date_format: super::date_time::formats_for(language).first().copied().unwrap_or("M/d/yyyy").to_string(),
             number_format: String::new(),
             text_format: String::new(),
             typed_text_formats: Vec::new(),
@@ -366,18 +372,21 @@ pub(super) fn field_ui(app: &mut WordApp, ui: &mut Ui, f: &mut FieldForm) -> boo
             ui.label(egui::RichText::new(tl!("Pick a field from the list")).font(semibold(12.5)));
             ui.label(tl!("Categories:"));
             let shown = tl!(f.category.as_str()).to_string();
-            craft_ui::ComboBox::from_id_salt("field_category").selected_text(shown).width(190.0).show_ui(ui, |ui| {
-                for c in FIELD_CATEGORIES {
-                    ui.selectable_value(&mut f.category, (*c).to_string(), tl!(c));
-                }
-            });
+            craft_ui::ComboBox::from_id_salt("field_category").icon(crate::nexus_combo::chevron).selected_text(shown).width(190.0).show_ui(
+                ui,
+                |ui| {
+                    for c in FIELD_CATEGORIES {
+                        ui.selectable_value(&mut f.category, (*c).to_string(), tl!(c));
+                    }
+                },
+            );
             ui.label(tl!("Field names:"));
             let mut picked = None;
             egui::Frame::new().stroke(Stroke::new(1.0, t.border)).inner_margin(2.0).show(ui, |ui| {
                 egui::ScrollArea::vertical().id_salt("field_names").max_height(230.0).auto_shrink([false, false]).show(ui, |ui| {
                     crate::widgets::compact_rows(ui);
                     for (name, cat, _) in FIELDS {
-                        if (f.category == "(All)" || f.category == *cat) && ui.selectable_label(f.name == *name, *name).clicked() {
+                        if (f.category == "(All)" || f.category == *cat) && crate::widgets::list_row(ui, f.name == *name, *name).clicked() {
                             picked = Some(*name);
                         }
                     }
@@ -433,9 +442,9 @@ fn field_options(ui: &mut Ui, f: &mut FieldForm, t: &Tokens) {
             egui::Frame::new().stroke(Stroke::new(1.0, t.border)).inner_margin(2.0).show(ui, |ui| {
                 egui::ScrollArea::vertical().id_salt("field_dates").max_height(170.0).auto_shrink([false, false]).show(ui, |ui| {
                     crate::widgets::compact_rows(ui);
-                    for pic in DATE_FORMATS {
-                        let sample = wordcraft_engine::cmd::insert::format_date(pic);
-                        if ui.selectable_label(f.date_format == *pic, sample).on_hover_text(*pic).clicked() {
+                    for pic in super::date_time::formats_for(f.language) {
+                        let sample = wordcraft_engine::cmd::insert::format_date_in(pic, Some(f.language));
+                        if crate::widgets::list_row(ui, f.date_format == *pic, sample).on_hover_text(*pic).clicked() {
                             f.date_format = (*pic).to_string();
                         }
                     }
@@ -449,14 +458,15 @@ fn field_options(ui: &mut Ui, f: &mut FieldForm, t: &Tokens) {
             }
             ui.label(tl!("Format:"));
             let shown = NUMBER_FORMATS.iter().find(|(v, _)| *v == f.number_format).map(|(_, l)| *l).unwrap_or("(none)");
-            craft_ui::ComboBox::from_id_salt("field_number").selected_text(if shown == "(none)" { tl!(shown) } else { shown }).width(200.0).show_ui(
-                ui,
-                |ui| {
+            craft_ui::ComboBox::from_id_salt("field_number")
+                .icon(crate::nexus_combo::chevron)
+                .selected_text(if shown == "(none)" { tl!(shown) } else { shown })
+                .width(200.0)
+                .show_ui(ui, |ui| {
                     for (v, l) in NUMBER_FORMATS {
                         ui.selectable_value(&mut f.number_format, (*v).to_string(), if *l == "(none)" { tl!(l) } else { l });
                     }
-                },
-            );
+                });
         }
         FieldKind::Bookmark => {
             ui.label(tl!("Bookmark name:"));
@@ -464,11 +474,15 @@ fn field_options(ui: &mut Ui, f: &mut FieldForm, t: &Tokens) {
                 ui.add(egui::TextEdit::singleline(&mut f.target).desired_width(200.0));
                 ui.label(egui::RichText::new(tl!("The document has no bookmarks yet.")).small().color(t.text_dim));
             } else {
-                craft_ui::ComboBox::from_id_salt("field_bookmark").selected_text(f.target.clone()).width(200.0).show_ui(ui, |ui| {
-                    for b in &f.bookmarks {
-                        ui.selectable_value(&mut f.target, b.clone(), b);
-                    }
-                });
+                craft_ui::ComboBox::from_id_salt("field_bookmark")
+                    .icon(crate::nexus_combo::chevron)
+                    .selected_text(f.target.clone())
+                    .width(200.0)
+                    .show_ui(ui, |ui| {
+                        for b in &f.bookmarks {
+                            ui.selectable_value(&mut f.target, b.clone(), b);
+                        }
+                    });
             }
         }
         FieldKind::Merge => {
@@ -477,7 +491,7 @@ fn field_options(ui: &mut Ui, f: &mut FieldForm, t: &Tokens) {
             if !f.merge_fields.is_empty() {
                 ui.horizontal_wrapped(|ui| {
                     for m in f.merge_fields.clone() {
-                        if ui.selectable_label(f.target == m, &m).clicked() {
+                        if crate::widgets::list_row(ui, f.target == m, &m).clicked() {
                             f.target = m;
                         }
                     }
@@ -486,11 +500,14 @@ fn field_options(ui: &mut Ui, f: &mut FieldForm, t: &Tokens) {
         }
         FieldKind::Style => {
             ui.label(tl!("Style name:"));
-            craft_ui::ComboBox::from_id_salt("field_style").selected_text(f.target.clone()).width(200.0).show_ui(ui, |ui| {
-                for n in &f.styles {
-                    ui.selectable_value(&mut f.target, n.clone(), n);
-                }
-            });
+            craft_ui::ComboBox::from_id_salt("field_style").icon(crate::nexus_combo::chevron).selected_text(f.target.clone()).width(200.0).show_ui(
+                ui,
+                |ui| {
+                    for n in &f.styles {
+                        ui.selectable_value(&mut f.target, n.clone(), n);
+                    }
+                },
+            );
             ui.add_space(4.0);
             for (c, label) in STYLEREF_SWITCHES {
                 let mut on = f.style_switches.contains(*c);
@@ -512,7 +529,7 @@ fn field_options(ui: &mut Ui, f: &mut FieldForm, t: &Tokens) {
         ui.add_space(4.0);
         ui.label(tl!("Format:"));
         let shown = TEXT_FORMATS.iter().find(|(v, _)| *v == f.text_format).map(|(_, l)| *l).unwrap_or("(none)");
-        craft_ui::ComboBox::from_id_salt("field_text").selected_text(tl!(shown)).width(200.0).show_ui(ui, |ui| {
+        craft_ui::ComboBox::from_id_salt("field_text").icon(crate::nexus_combo::chevron).selected_text(tl!(shown)).width(200.0).show_ui(ui, |ui| {
             for (v, l) in TEXT_FORMATS {
                 if ui.selectable_label(f.text_format == *v, tl!(l)).clicked() {
                     f.choose_text_format(v);

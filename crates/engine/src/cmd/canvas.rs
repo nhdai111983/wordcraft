@@ -15,7 +15,7 @@ use wordcraft_doc::para::{CanvasStyle, Float, GroupChild, InlineObject, MAX_GROU
 use wordcraft_doc::{PartKind, Pos, StoryRef};
 
 use super::objects::object_selection;
-use super::{delete_selection, sel_result};
+use super::sel_result;
 use crate::{CmdError, CmdResult, CommandSpec, Selection, Session, p};
 
 /// A member of the selected canvas picked on its own: its index, and the selection it was picked
@@ -94,7 +94,7 @@ fn insert(s: &mut Session, v: &Value) -> CmdResult {
         stroke_width: 0.75,
     };
     let props = s.typing_props();
-    let at = delete_selection(s)?;
+    let at = super::nexus_objects::after_selection(s)?;
     let obj = InlineObject::Group { w, h, float: Float::default(), ch_w: w, ch_h: h, children: Vec::new(), canvas: Some(style) };
     let end = s.doc.insert_object(&at, obj, &props)?;
     s.sel = Selection { anchor: at, focus: end };

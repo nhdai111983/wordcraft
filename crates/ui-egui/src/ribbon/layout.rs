@@ -35,8 +35,8 @@ pub(super) fn margins_items(ui: &mut Ui, app: &mut WordApp) {
 
 pub(super) fn orientation_items(ui: &mut Ui, app: &mut WordApp) {
     let land = wordcraft_engine::cmd::page::sect(&app.session).landscape;
-    mi_check(ui, app, "Portrait", !land, "layout.orientation", json!({"value": "portrait"}));
-    mi_check(ui, app, "Landscape", land, "layout.orientation", json!({"value": "landscape"}));
+    mi_check(ui, app, "Portrait page", !land, "layout.orientation", json!({"value": "portrait"}));
+    mi_check(ui, app, "Landscape page", land, "layout.orientation", json!({"value": "landscape"}));
 }
 
 pub(super) fn columns_items(ui: &mut Ui, app: &mut WordApp) {
@@ -203,7 +203,13 @@ pub(super) fn layout(app: &mut WordApp, ui: &mut Ui) {
                     r.cell(|ui| field_label(ui, "Before:", "spaceBefore", "Spacing Before", 8.0));
                     r.cell(|ui| {
                         if ui
-                            .add_sized(FIELD, egui::DragValue::new(&mut b).speed(1.0).range(0.0..=1584.0).suffix(format!(" {}", tl!("pt"))))
+                            .add_sized(
+                                FIELD,
+                                crate::nexus_vi::regional(egui::DragValue::new(&mut b))
+                                    .speed(1.0)
+                                    .range(0.0..=1584.0)
+                                    .suffix(format!(" {}", tl!("pt"))),
+                            )
                             .changed()
                         {
                             let _ = app.run("para.spacing", json!({"before": b}));
@@ -228,7 +234,13 @@ pub(super) fn layout(app: &mut WordApp, ui: &mut Ui) {
                     r.cell(|ui| field_label(ui, "After:", "spaceAfter", "Spacing After", 8.0));
                     r.cell(|ui| {
                         if ui
-                            .add_sized(FIELD, egui::DragValue::new(&mut a).speed(1.0).range(0.0..=1584.0).suffix(format!(" {}", tl!("pt"))))
+                            .add_sized(
+                                FIELD,
+                                crate::nexus_vi::regional(egui::DragValue::new(&mut a))
+                                    .speed(1.0)
+                                    .range(0.0..=1584.0)
+                                    .suffix(format!(" {}", tl!("pt"))),
+                            )
                             .changed()
                         {
                             let _ = app.run("para.spacing", json!({"after": a}));

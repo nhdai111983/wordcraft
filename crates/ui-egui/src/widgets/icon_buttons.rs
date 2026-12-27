@@ -23,6 +23,28 @@ pub fn compact_rows(ui: &mut Ui) {
     ui.spacing_mut().item_spacing.y = 2.0;
 }
 
+/// NexusOffice: a slider whose rail shows on a dialog, filled up to the handle: egui paints the rail
+/// in the fill of an empty check box, which is the window's own white here.
+pub fn slider(ui: &mut Ui, slider: egui::Slider<'_>) -> Response {
+    let rail = Tokens::get(ui.ctx()).border_strong;
+    ui.scope(|ui| {
+        ui.visuals_mut().widgets.inactive.bg_fill = rail;
+        ui.add(slider.trailing_fill(true))
+    })
+    .inner
+}
+
+/// NexusOffice: a row of a list box, chosen or not, as wide as the list: the whole row takes the
+/// click and shows the choice, not only the words in it.
+pub fn list_row(ui: &mut Ui, selected: bool, text: impl Into<egui::WidgetText>) -> Response {
+    let text: egui::WidgetText = text.into();
+    if crate::rtl::on() {
+        return ui.selectable_label(selected, text);
+    }
+    // The empty right-hand text keeps the label at the left of the wide row.
+    ui.add(egui::Button::selectable(selected, text).right_text(()).min_size(egui::vec2(ui.available_width(), 0.0)))
+}
+
 /// A dialog's labelled fields as two columns: every label starts at the same edge and every field
 /// starts and ends at the same two, so the rows line up whatever their labels say.
 #[derive(Clone, Copy, Debug)]
@@ -110,7 +132,7 @@ impl CheckColumns {
 /// A frameless 22 px icon button (pane close buttons): ribbon-style hover and press feedback.
 pub fn icon_button(ui: &mut Ui, icon: &str, tip: &str) -> Response {
     let t = Tokens::get(ui.ctx());
-    let (r, resp) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::click());
+    let (r, resp) = ui.allocate_exact_size(vec2(22.0, super::buttons::small_h(ui)), Sense::click());
     let st = drawn_state(ui, &resp, false);
     ui.painter().rect_filled(r, CornerRadius::same(4), st.fill);
     icons::paint(ui.painter(), Rect::from_center_size(r.center(), vec2(14.0, 14.0)), icon, t.icon, t.accent);

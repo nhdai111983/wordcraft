@@ -9,6 +9,9 @@ pub(super) struct Content<'a> {
 /// each pane sits is the app's.
 const HOST: &str = "task_panes";
 
+/// Room around a pane's contents.
+pub(super) const BODY_MARGIN: i8 = 10;
+
 /// Whether a dialog, file browser, colors dialog, content-control popup, Zotero alert, keytips
 /// or egui popup is open: the keyboard belongs to it, not to the panes or the document.
 pub(crate) fn overlay_open(app: &WordApp, ctx: &egui::Context) -> bool {
@@ -59,7 +62,7 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
         .f6(false)
         .labels(labels())
         .frame(egui::Frame::NONE.fill(t.panel).stroke(Stroke::new(1.0, t.border)))
-        .body_margin(egui::Margin::same(10))
+        .body_margin(egui::Margin::same(BODY_MARGIN))
         .show(ui, &open, |pane| states.iter().find(|(p, _)| p == pane).map(|(_, state)| *state), &mut Content { app });
     for request in out.requests {
         apply(app, request);

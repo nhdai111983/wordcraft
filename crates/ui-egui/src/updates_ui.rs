@@ -166,6 +166,7 @@ pub(crate) fn show(app: &mut WordApp, ctx: &egui::Context) {
     // NexusOffices: also the desktop window while upstream's updater is off.
     if (cfg!(target_arch = "wasm32") || !crate::nexus::UPDATES) && app.updates_rt.manual_window_open {
         let mut open = true;
+        let mut closed = false;
         egui::Window::new(tl!("Check for Updates"))
             .open(&mut open)
             .resizable(false)
@@ -176,9 +177,11 @@ pub(crate) fn show(app: &mut WordApp, ctx: &egui::Context) {
                     if let Some(msg) = &app.updates_rt.status_message {
                         ui.label(msg);
                     }
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| crate::rtl::button_row(ui, |ui| closed = ui.button(tl!("Close")).clicked()));
                 })
             });
-        if !open {
+        if !open || closed {
             app.updates_rt.manual_window_open = false;
             app.updates_rt.status_message = None;
         }

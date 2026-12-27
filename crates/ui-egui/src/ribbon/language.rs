@@ -98,6 +98,9 @@ pub(crate) fn short_languages() -> Vec<(String, String)> {
     }
     more.sort_by_cached_key(|(t, n)| sort_key(&display_of(t, n)));
     out.extend(more);
+    // NexusOffice: Vietnamese first; it needs no dictionary to be a document's language.
+    out.retain(|(t, _)| t != "vi-VN");
+    out.insert(0, ("vi-VN".into(), "Vietnamese".into()));
     out
 }
 
@@ -333,7 +336,7 @@ fn region_name(code: &str) -> String {
 
 /// The language at the caret (resolved through the styles), translated, for the status bar.
 pub(crate) fn caret_language(app: &WordApp) -> String {
-    display_name(caret_lang_tag(app).as_deref())
+    display_name(wordcraft_engine::nexus_vi::text_lang(&app.session.doc, caret_lang_tag(app)).as_deref())
 }
 
 /// The formatting at the caret, resolved through the styles and the document default.
@@ -556,7 +559,7 @@ fn same_proofing(a: &str, b: &str) -> bool {
 }
 
 /// A menu item with a check mark when `checked` (the current choice of several).
-pub(super) fn mi_check(ui: &mut Ui, app: &mut WordApp, label: &str, checked: bool, id: &str, params: Value) {
+pub(crate) fn mi_check(ui: &mut Ui, app: &mut WordApp, label: &str, checked: bool, id: &str, params: Value) {
     // A vector mark needs no font glyph; the empty atom keeps labels aligned.
     let mark = egui::Atom::paint(vec2(14.0, 14.0), move |ui, args| {
         if checked {

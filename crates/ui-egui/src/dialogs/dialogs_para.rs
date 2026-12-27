@@ -250,6 +250,7 @@ pub fn tabs(app: &mut WordApp, ui: &mut Ui, f: &mut TabsForm) -> bool {
                                     // Alignment, picked in place.
                                     let mut a = t.align;
                                     craft_ui::ComboBox::from_id_salt("tab_align")
+                                        .icon(crate::nexus_combo::chevron)
                                         .width(86.0)
                                         .selected_text(tl!(crate::ruler_tabs::kind_label(a)))
                                         .show_ui(ui, |ui| {
@@ -271,6 +272,7 @@ pub fn tabs(app: &mut WordApp, ui: &mut Ui, f: &mut TabsForm) -> bool {
                                         .map(|(_, _, fill)| if fill.is_empty() { tl!("None").to_string() } else { (*fill).to_string() })
                                         .unwrap_or_default();
                                     craft_ui::ComboBox::from_id_salt("tab_leader")
+                                        .icon(crate::nexus_combo::chevron)
                                         .width(64.0)
                                         .selected_text(shown)
                                         .show_ui(ui, |ui| {
@@ -635,20 +637,24 @@ fn lines(ui: &mut Ui, id: &str, l: &mut LineForm, theme: &[Rgb], fill: Option<Rg
         crate::rtl::vertical(ui, |ui| {
             ui.label(tl!("Style:"));
             let current = STYLES.iter().find(|(s, _)| *s == l.style).map(|(_, n)| *n).unwrap_or("Single");
-            craft_ui::ComboBox::from_id_salt((id, "style")).selected_text(tl!(current)).width(120.0).show_ui(ui, |ui| {
-                for (s, n) in STYLES {
-                    ui.selectable_value(&mut l.style, s, tl!(n));
-                }
-            });
+            craft_ui::ComboBox::from_id_salt((id, "style")).icon(crate::nexus_combo::chevron).selected_text(tl!(current)).width(120.0).show_ui(
+                ui,
+                |ui| {
+                    for (s, n) in STYLES {
+                        ui.selectable_value(&mut l.style, s, tl!(n));
+                    }
+                },
+            );
             ui.label(tl!("Color:"));
             color_menu(ui, theme, &mut l.color);
             ui.label(tl!("Width:"));
             craft_ui::ComboBox::from_id_salt((id, "width"))
-                .selected_text(crate::i18n::fmt(tl!("{n} pt"), &[("n", &l.width.to_string())]))
+                .icon(crate::nexus_combo::chevron)
+                .selected_text(crate::i18n::fmt(tl!("{n} pt"), &[("n", &crate::nexus_vi::num(l.width))]))
                 .width(120.0)
                 .show_ui(ui, |ui| {
                     for w in WIDTHS {
-                        ui.selectable_value(&mut l.width, w, crate::i18n::fmt(tl!("{n} pt"), &[("n", &w.to_string())]));
+                        ui.selectable_value(&mut l.width, w, crate::i18n::fmt(tl!("{n} pt"), &[("n", &crate::nexus_vi::num(w))]));
                     }
                 });
         });
@@ -659,7 +665,8 @@ fn lines(ui: &mut Ui, id: &str, l: &mut LineForm, theme: &[Rgb], fill: Option<Rg
                 l.toggle(side);
             }
             ui.horizontal_wrapped(|ui| {
-                ui.set_max_width(180.0);
+                ui.set_max_width(if between { 180.0 } else { 220.0 });
+                ui.spacing_mut().item_spacing.x = 2.0;
                 let mut sides = vec![(TOP, "Top"), (BOTTOM, "Bottom"), (LEFT, "Left"), (RIGHT, "Right")];
                 if between {
                     sides.push((BETWEEN, "Between"));

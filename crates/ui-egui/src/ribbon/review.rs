@@ -6,7 +6,8 @@ pub(super) fn review(app: &mut WordApp, ui: &mut Ui) {
     group(ui, "Proofing", None, app, |ui, app| {
         big(ui, app, "spelling", "Spelling &\nGrammar", "review.spelling", json!({}), false);
         stack(ui, |ui| {
-            small(ui, app, "thesaurus", Some("Thesaurus"), "Thesaurus", crate::widgets::ButtonAction::new("review.thesaurus", json!({}), false));
+            // NexusOffice: no Thesaurus button: its list is thirty English words, and it showed
+            // nothing. Synonyms stay in the page's context menu.
             small(
                 ui,
                 app,
@@ -63,14 +64,13 @@ pub(super) fn review(app: &mut WordApp, ui: &mut Ui) {
                 app,
                 crate::widgets::MenuButtonOptions::new(
                     "markup",
-                    Some(if app.session.view.show_markup { "All Markup" } else { "No Markup" }),
+                    Some(crate::nexus_review_view::label(&app.session)),
                     "Display for Review",
                     false,
                     "review.markup",
                 ),
                 |ui, app| {
-                    mi(ui, app, "All Markup", "review.markup", json!({"value": "all"}));
-                    mi(ui, app, "No Markup", "review.markup", json!({"value": "noMarkup"}));
+                    crate::nexus_review_view::items(ui, app);
                 },
             );
             small(

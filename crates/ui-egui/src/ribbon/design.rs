@@ -71,6 +71,14 @@ pub(super) fn design(app: &mut WordApp, ui: &mut Ui) {
                     ] {
                         // "Open" here is roomy spacing, not the file verb: only a `spacing` row
                         // translates it, else it stays English.
+                        if l == "Double" {
+                            mi(ui, app, "Double spacing", "design.paragraphSpacing", json!({"value": v}));
+                            continue;
+                        }
+                        if l == "Open" && crate::i18n::get("spacing", l).is_none() {
+                            mi(ui, app, "Open spacing", "design.paragraphSpacing", json!({"value": v}));
+                            continue;
+                        }
                         if l == "Open" {
                             mi_text(ui, app, crate::i18n::get("spacing", l).unwrap_or(l), "design.paragraphSpacing", json!({"value": v}));
                             continue;

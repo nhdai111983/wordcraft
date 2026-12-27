@@ -57,12 +57,17 @@ pub(super) fn references(app: &mut WordApp, ui: &mut Ui) {
                 "Next Footnote",
                 crate::widgets::ButtonAction::new("references.nextFootnote", json!({}), false),
             );
-            small(ui, app, "showNotes", Some("Show Notes"), "Show Notes", crate::widgets::ButtonAction::new("references.notes", json!({}), false));
+            small(
+                ui,
+                app,
+                "showNotes",
+                Some("Show Notes"),
+                "Show Notes",
+                crate::widgets::ButtonAction::new("references.showNotes", json!({}), false),
+            );
         });
     });
-    group(ui, "Research", None, app, |ui, app| {
-        big(ui, app, "researcher", "Researcher", "references.researcher", json!({}), false);
-    });
+    // NexusOffice: no Research group; Researcher needs an online service Nexus Docs has none of.
     group(ui, "Citations & Bibliography", None, app, |ui, app| {
         // The document's sources to cite, then a new one (Create Source, #402).
         menu_button(ui, app, crate::widgets::MenuButtonOptions::new("citation", Some("Insert\nCitation"), "Insert Citation", true, ""), |ui, app| {

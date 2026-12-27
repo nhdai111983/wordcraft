@@ -119,6 +119,14 @@ pub(super) fn size_field(ui: &mut Ui, app: &mut WordApp, label: &str, pt: f32, i
     Some(v * k)
 }
 
+/// The space between two rows of a [`stack`]: upstream's `gap`, or nothing more in the
+/// NexusOffice strip, whose stacks space their rows themselves.
+pub(super) fn row_gap(ui: &mut Ui, gap: f32) {
+    if !crate::nexus_wps::compact(ui) {
+        ui.add_space(gap);
+    }
+}
+
 pub(super) fn stack(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     // NexusOffice WPS strip: two rows, the third control starting a new column.
     if crate::nexus_wps::compact(ui) {

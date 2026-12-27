@@ -92,7 +92,15 @@ const DIALOG_CENTRED_FRAMES: u8 = 2;
 /// the bottom edge and the tab strip stays under the mouse (#507). It is no longer anchored after
 /// that, so dragging the title bar moves it (#732). egui keeps it on screen if it grows past the
 /// bottom.
+///
+/// NexusOffice: Search opens under its box in the top row, where the eye is, not in the middle.
 fn place_dialog<'a>(ctx: &egui::Context, id: egui::Id, w: egui::Window<'a>) -> egui::Window<'a> {
+    let search = egui::Id::unique(("dialog", "Search Commands"));
+    if id == search
+        && let Some(at) = ctx.read_response(crate::nexus_wps::search_id()).map(|r| r.rect)
+    {
+        return w.pivot(egui::Align2::RIGHT_TOP).fixed_pos(at.right_bottom() + vec2(0.0, 4.0));
+    }
     let w = w.pivot(egui::Align2::CENTER_TOP);
     match ctx.data(|d| d.get_temp::<(egui::Id, u8)>(dialog_top_key())) {
         Some((open, frames)) if open == id && frames >= DIALOG_CENTRED_FRAMES => w,
@@ -358,26 +366,25 @@ pub(crate) fn cancel_key_pressed(ui: &Ui) -> bool {
     ui.input(|i| i.key_pressed(egui::Key::Escape) || (cfg!(target_os = "macos") && i.modifiers.command && i.key_pressed(egui::Key::Period)))
 }
 
-/// Lays out an OK and a Cancel button right-to-left. NexusOffice: Cancel, then OK at the far end,
-/// on every platform and in every Nexus app (upstream follows the platform).
-/// Returns `(ok, cancel)` responses. Call inside a right-to-left layout.
+/// Draws an OK and a Cancel button. NexusOffice: OK, then Cancel, on every platform and in every
+/// Nexus app (upstream follows the platform). Returns `(ok, cancel)` responses. Call inside a
+/// [`crate::rtl::button_row`].
 pub(crate) fn ok_cancel_responses(ui: &mut Ui, draw_ok: impl FnOnce(&mut Ui) -> egui::Response, cancel: &str) -> (egui::Response, egui::Response) {
     let okb = draw_ok(ui);
     (okb, ui.add(crate::widgets::dialog_button(cancel)))
 }
 
-/// A dialog's last row: `add` draws its buttons from the far corner inwards, the main one first.
+/// A dialog's last row, in its middle: `add` draws its buttons, the main one first.
 pub(crate) fn button_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.add_space(8.0);
-    let far = crate::rtl::far_side(ui, egui::Align::Center);
-    ui.horizontal(|ui| ui.with_layout(far, add).inner).inner
+    crate::rtl::button_row(ui, add)
 }
 
 pub(crate) fn buttons(ui: &mut Ui, ok: &str) -> (bool, bool) {
     let mut r = (false, false);
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+        crate::rtl::button_row(ui, |ui| {
             // Enter and Escape belong to the Colors dialog while it is open above this one.
             let keys = !crate::colors::is_open(ui.ctx());
             let (okb, cancelb) = ok_cancel_responses(ui, |ui| ui.add(crate::widgets::primary_button(ui, ok)), tl!("Cancel"));
@@ -396,7 +403,7 @@ pub(crate) fn buttons(ui: &mut Ui, ok: &str) -> (bool, bool) {
 pub(super) fn close_button(ui: &mut Ui) -> bool {
     ui.add_space(8.0);
     let mut close = ui.input(|i| i.key_pressed(egui::Key::Escape));
-    ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+    crate::rtl::button_row(ui, |ui| {
         close |= ui.add(crate::widgets::primary_button(ui, tl!("Close"))).clicked();
     });
     close

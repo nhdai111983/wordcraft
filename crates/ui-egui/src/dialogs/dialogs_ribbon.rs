@@ -160,12 +160,8 @@ pub fn customize_ribbon(app: &mut WordApp, ui: &mut Ui, f: &mut RibbonForm) -> b
         if ui.add_enabled(custom, egui::Button::new(tl!("Reset…"))).clicked() {
             f.confirm_reset = true;
         }
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
-            if ui.button(tl!("Close")).clicked() {
-                close = true;
-            }
-        });
     });
+    crate::dialogs::button_row(ui, |ui| close |= ui.add(crate::widgets::dialog_button(tl!("Close"))).clicked());
     close
 }
 

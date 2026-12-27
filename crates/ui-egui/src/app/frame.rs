@@ -1,8 +1,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 use super::file_browser;
 use super::{
-    WordApp, backstage, canvas, chrome, colors, content_controls, dialogs, documents, keys, now_ms, panes, read_aloud, ribbon, theme, updates_ui,
-    zotero,
+    WordApp, backstage, chrome, colors, content_controls, dialogs, documents, keys, now_ms, panes, read_aloud, ribbon, theme, updates_ui, zotero,
 };
 
 use crate::i18n;
@@ -141,7 +140,7 @@ impl WordApp {
                 if self.session.md_source.is_some() {
                     crate::md_source::show(self, ui);
                 } else {
-                    canvas::show(self, ui);
+                    crate::nexus_split::show(self, ui);
                 }
             });
             if self.focus_ribbon && !moved(self) {

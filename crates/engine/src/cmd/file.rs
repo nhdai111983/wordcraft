@@ -116,7 +116,7 @@ pub fn specs() -> Vec<CommandSpec> {
             };
             let path = if path.to_ascii_lowercase().ends_with(".pdf") { path.to_string() } else { format!("{path}.pdf") };
             let opts = export_options(s, v);
-            crate::io::save_path_with(std::path::Path::new(&path), &s.doc, None, &opts).map_err(CmdError::Failed)?;
+            crate::io::save_path_with(std::path::Path::new(&path), &s.exported_document(opts.markup), None, &opts).map_err(CmdError::Failed)?;
             Ok(json!({"path": path, "markup": opts.markup}))
         })
         .params(r#"{"path": string, "markup"?: bool (Print Markup: tracked changes marked up and each page scaled down beside the comments in balloons; default file.printMarkup), "strict"?: bool (refuse, writing nothing, if a character can't be drawn or a picture is missing; see file.strictReport)}"#)
@@ -623,16 +623,14 @@ fn strict_report(s: &mut Session, v: &Value) -> CmdResult {
     let report = match p::u64(v, "page") {
         Some(n) => {
             let page = crate::p::page_index(n);
-            let l = s.export_layout_with(opts.markup);
+            let out = s.picture_output(opts.markup);
+            let l = &out.layout;
             if l.pages.get(page).is_none() {
                 return Err(CmdError::Params(format!("no page {}", page + 1)));
             }
-            crate::strict::strict_report(&s.doc, &l, &crate::strict::png_display(), Some(page..=page), wordcraft_layout::StrictOutput::Png)
+            crate::strict::strict_report(&out.doc, l, &out.display, Some(page..=page), wordcraft_layout::StrictOutput::Png)
         }
-        None => {
-            let out = super::references::output_fields(&s.doc);
-            crate::strict::pdf_report(out.as_ref().unwrap_or(&s.doc), &opts)
-        }
+        None => crate::strict::pdf_report(&s.output_document(opts.markup), &opts),
     };
     Ok(report.to_json())
 }
@@ -646,21 +644,22 @@ fn export_png(s: &mut Session, v: &Value) -> CmdResult {
     let page = crate::p::page_index(p::u64(v, "page").unwrap_or(1));
     let strict = p::bool(v, "strict").unwrap_or(false);
     let scale = p::f32(v, "scale").unwrap_or(2.0).clamp(0.1, 8.0);
-    let l = s.export_layout_with(export_options(s, v).markup);
+    let out = s.picture_output(export_options(s, v).markup);
+    let l = &out.layout;
     let pg = l.pages.get(page).ok_or_else(|| CmdError::Params(format!("no page {}", page + 1)))?;
     // A page image is the printed page: headers and footers at full strength. Dimming them is
     // the on-screen cue while editing the body, not part of the page.
-    let opts = wordcraft_render::RenderOptions { display: crate::strict::png_display(), ..Default::default() };
+    let opts = wordcraft_render::RenderOptions { display: out.display.clone(), ..Default::default() };
     if !path.to_ascii_lowercase().ends_with(".png") {
         return Err(CmdError::Params("path must end in .png".into()));
     }
     if strict {
-        let report = crate::strict::strict_report(&s.doc, &l, &opts.display, Some(page..=page), wordcraft_layout::StrictOutput::Png);
+        let report = crate::strict::strict_report(&out.doc, l, &opts.display, Some(page..=page), wordcraft_layout::StrictOutput::Png);
         if !report.passed() {
             return Err(CmdError::Failed(report.refusal()));
         }
     }
-    let img = wordcraft_render::render_page(&s.doc, pg, scale, &opts);
+    let img = wordcraft_render::render_page(&out.doc, pg, scale, &opts);
     let png = img.to_png();
     crate::io::write_file(path, &png).map_err(CmdError::Failed)?;
     Ok(json!({"path": path, "width": img.width, "height": img.height, "bytes": png.len()}))

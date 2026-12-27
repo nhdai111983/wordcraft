@@ -489,7 +489,7 @@ fn app_icon() -> Option<egui::IconData> {
 }
 
 const USAGE: &str = "\
-nexus-docs — the Nexus Docs desktop app (NexusOffice)
+nexus-docs — the Nexus Docs desktop app (Nexus Offices)
 
 USAGE:
   nexus-docs [--sample] [--control PORT] [FILE…]

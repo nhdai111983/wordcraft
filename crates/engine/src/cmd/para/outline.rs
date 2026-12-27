@@ -167,6 +167,25 @@ pub(super) fn outline_step(s: &mut Session, promote: bool) -> CmdResult {
 /// range: `lang`, else the first paragraph's, else the document's. `caseSensitive` breaks ties
 /// between paragraphs that differ only in case, lowercase first. Equal paragraphs keep their
 /// order, also when descending; the paragraphs move, their text is never re-encoded.
+/// NexusOffice: the first and last of the paragraphs Home › Sort puts in order: those selected,
+/// or with fewer than two the run of written paragraphs around the caret (up to a blank one or a
+/// table).
+pub fn sort_range(s: &Session) -> (usize, usize) {
+    let (a, b) = s.sel.ordered();
+    let (mut i0, mut i1) = (a.path.last(), b.path.last());
+    if i0 != i1 || a.path.parent() != b.path.parent() {
+        return (i0, i1);
+    }
+    let written = |i: usize| s.doc.para(a.story, &a.path.with_last(i)).is_some_and(|p| !p.text.trim().is_empty());
+    while i0 > 0 && written(i0 - 1) {
+        i0 -= 1;
+    }
+    while written(i1 + 1) {
+        i1 += 1;
+    }
+    (i0, i1)
+}
+
 pub(super) fn sort(s: &mut Session, v: &Value) -> CmdResult {
     let desc = p::bool(v, "descending").unwrap_or(false);
     let case_sensitive = p::bool(v, "caseSensitive").unwrap_or(false);
@@ -174,7 +193,15 @@ pub(super) fn sort(s: &mut Session, v: &Value) -> CmdResult {
     if a.path.parent() != b.path.parent() {
         return Err(CmdError::Failed("select paragraphs in one place to sort".into()));
     }
-    let (i0, i1) = (a.path.last(), b.path.last());
+    // NexusOffice: with only the caret or one paragraph selected, the Sort dialog sorts the list
+    // the caret is in.
+    let (i0, i1) = if p::bool(v, "list") == Some(true) { sort_range(s) } else { (a.path.last(), b.path.last()) };
+    let (a, b) = if (i0, i1) == (a.path.last(), b.path.last()) {
+        (a, b)
+    } else {
+        let at = |i: usize| Pos { story: a.story, path: a.path.with_last(i), off: 0 };
+        (at(i0), at(i1))
+    };
     let lang = crate::cmd::sort_lang_param(v)
         .or_else(|| s.doc.para(a.story, &a.path).and_then(|p| crate::cmd::para_lang(&s.doc, p)))
         .or_else(|| crate::cmd::default_lang(s));

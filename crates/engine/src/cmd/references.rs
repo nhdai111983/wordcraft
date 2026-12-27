@@ -7,7 +7,7 @@ use wordcraft_doc::props::{CharProps, TabAlign, TabLeader, TabStop};
 use wordcraft_doc::section::NumFormat;
 use wordcraft_doc::{Block, Paragraph, PartKind, Path, Pos, StoryRef, para_block};
 
-use super::{delete_selection, sel_result};
+use super::sel_result;
 use crate::{CmdError, CmdResult, CommandSpec, Selection, Session, p};
 
 mod fields;
@@ -74,12 +74,36 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("references.nextFootnote", "Next Footnote", "References › Footnotes", |s, _| {
             let caret = s.sel.focus.clone();
             let refs = note_refs(s, Some(NoteKind::Footnote));
-            if let Some(p) = refs.iter().find(|p| **p > caret).or(refs.first()) {
-                s.sel = Selection::caret(p.clone());
-            }
+            let Some(p) = refs.iter().find(|p| **p > caret).or(refs.first()) else { return Err(CmdError::Disabled("this document has no footnotes".into())) };
+            s.sel = Selection::caret(p.clone());
             sel_result(s)
         })
         .key(super::non_mac("Alt+Shift+> / Alt+Shift+."))
+        .pure(),
+        // NexusOffice: the button jumps between a note's mark and its text, as Word's does; the
+        // list `references.notes` returns showed nothing to anyone pressing it.
+        CommandSpec::new("references.showNotes", "Show Notes", "References › Footnotes", |s, _| {
+            let is_note = |s: &Session, id: u32| s.doc.parts.get(&id).is_some_and(|p| matches!(p.kind, PartKind::Footnote | PartKind::Endnote));
+            let refs = note_refs(s, None);
+            let note = |s: &Session, at: &Pos| match s.doc.para_at(at).and_then(|p| p.object_at(at.off)) {
+                Some(InlineObject::NoteRef { id, .. }) => Some(*id),
+                _ => None,
+            };
+            if let StoryRef::Part(id) = s.sel.focus.story
+                && is_note(s, id)
+            {
+                if let Some(mark) = refs.iter().find(|p| note(s, p) == Some(id)) {
+                    s.sel = Selection::caret(mark.clone());
+                }
+                return sel_result(s);
+            }
+            let caret = s.sel.focus.clone();
+            let Some(id) = refs.iter().find(|p| **p >= caret).or(refs.last()).and_then(|p| note(s, p)) else {
+                return Err(CmdError::Disabled("this document has no footnotes or endnotes".into()));
+            };
+            s.sel = Selection::caret(s.doc.end_of(StoryRef::Part(id)));
+            sel_result(s)
+        })
         .pure(),
         CommandSpec::new("references.notes", "Show Notes", "References › Footnotes", |s, _| {
             let mut out = Vec::new();

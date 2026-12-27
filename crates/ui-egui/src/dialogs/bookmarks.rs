@@ -64,7 +64,7 @@ pub(super) fn bookmark(app: &mut WordApp, ui: &mut Ui, name: &mut String, by_loc
                     ui.label(egui::RichText::new(tl!("The document has no bookmarks yet.")).color(t.text_dim));
                 }
                 for n in &marks {
-                    if ui.selectable_label(*n == *name, n.as_str()).clicked() {
+                    if crate::widgets::list_row(ui, *n == *name, n.as_str()).clicked() {
                         *name = n.clone();
                     }
                 }
@@ -229,7 +229,7 @@ pub(super) fn macros(app: &mut WordApp, ui: &mut Ui, name: &mut String) -> bool 
                     ui.label(egui::RichText::new(tl!("There are no macros yet. Record one to add it here.")).color(t.text_dim));
                 }
                 for n in &names {
-                    if ui.selectable_label(*n == *name, n.as_str()).clicked() {
+                    if crate::widgets::list_row(ui, *n == *name, n.as_str()).clicked() {
                         *name = n.clone();
                     }
                 }

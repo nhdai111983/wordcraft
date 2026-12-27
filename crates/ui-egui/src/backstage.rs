@@ -1018,9 +1018,13 @@ fn info_page(app: &mut WordApp, ui: &mut Ui) {
     let info = app.session.run("file.info", &json!({})).unwrap_or_default();
     // Properties at the reading start, so at the right in a mirrored interface, Statistics after.
     let (first, second) = if crate::rtl::on() { (1, 0) } else { (0, 1) };
-    ui.columns(2, |cols| {
-        crate::rtl::root(&mut cols[first], |ui| info_properties(app, ui, &info));
-        crate::rtl::root(&mut cols[second], |ui| info_statistics(ui, &info));
+    ui.scope(|ui| {
+        // NexusOffice: on a wide window the statistics stay beside the properties.
+        ui.set_max_width(ui.available_width().min(960.0));
+        ui.columns(2, |cols| {
+            crate::rtl::root(&mut cols[first], |ui| info_properties(app, ui, &info));
+            crate::rtl::root(&mut cols[second], |ui| info_statistics(ui, &info));
+        });
     });
 }
 
@@ -1065,13 +1069,16 @@ fn info_properties(app: &mut WordApp, ui: &mut Ui, info: &serde_json::Value) {
     }
     // Advanced Properties › Custom (#2982): view and edit the document's custom properties.
     ui.add_space(6.0);
-    if ui
-        .button(egui::RichText::new(tl!("Advanced Properties…")).font(medium(13.5)))
-        .on_hover_text(tl!("View and edit the document's custom properties."))
-        .clicked()
-    {
-        let _ = app.run("ui.dialog", json!({"name": "customProperties"}));
-    }
+    // In a row of its own, so the button is as wide as its words (the column stretches one).
+    ui.horizontal(|ui| {
+        if ui
+            .button(egui::RichText::new(tl!("Advanced Properties…")).font(medium(13.5)))
+            .on_hover_text(tl!("View and edit the document's custom properties."))
+            .clicked()
+        {
+            let _ = app.run("ui.dialog", json!({"name": "customProperties"}));
+        }
+    });
     // Protect Document › Encrypt with Password (#55).
     ui.add_space(20.0);
     section(ui, "signature", "Protect Document");

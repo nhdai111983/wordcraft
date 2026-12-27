@@ -121,7 +121,7 @@ reason = "Key catalog (vi.tsv và các catalog khác): trạng thái lên giao d
 
 [[allow]]
 path = "crates/ui-egui/src/nexus.rs"
-pattern = '"(NexusOffice is developed from the open-source apps of ArtCraft[^"]*|NexusOffice được phát triển dựa trên các ứng dụng mã nguồn mở của ArtCraft[^"]*|MIT OR Apache-2\.0\. Copyright \(c\) 2026 ArtCraft Team and the WordCraft contributors\.)"'
+pattern = '"(Nexus Offices is developed from the open-source apps of ArtCraft[^"]*|Nexus Offices được phát triển dựa trên các ứng dụng mã nguồn mở của ArtCraft[^"]*|MIT OR Apache-2\.0\. Copyright \(c\) 2026 ArtCraft Team and the WordCraft contributors\.)"'
 reason = "Câu ghi công + thông báo bản quyền upstream trong About (giấy phép MIT/Apache, LICENSE-brand.txt cho phép ghi chữ)"
 
 [[allow]]

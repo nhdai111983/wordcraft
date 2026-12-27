@@ -128,12 +128,11 @@ fn system_install_steps() -> &'static str {
     }
 }
 
-/// The Close button (Escape too) at the far side, in a row of its own: the far-side layout
-/// then takes one row's height and not the rest of the window's.
+/// The Close button (Escape too) in the middle, in a row of its own.
 fn close_row(ui: &mut egui::Ui) -> bool {
     let mut close = ui.input(|i| i.key_pressed(egui::Key::Escape));
     ui.horizontal(|ui| {
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+        crate::rtl::button_row(ui, |ui| {
             close |= ui.add(crate::widgets::primary_button(ui, tl!("Close"))).clicked();
         });
     });
@@ -287,15 +286,11 @@ pub(crate) fn body(app: &mut WordApp, ui: &mut egui::Ui, fonts: &[Row], dont_sho
     ui.add_space(8.0);
     // The downloads are the accent buttons; Close (Escape too) is plain beside them.
     let mut close = ui.input(|i| i.key_pressed(egui::Key::Escape));
-    ui.horizontal(|ui| {
-        if ui.checkbox(dont_show, tl!("Don't show this again")).changed() {
-            // Kept at once, however the box is closed.
-            app.ui.font_download_notice = !*dont_show;
-        }
-        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
-            close |= ui.button(tl!("Close")).clicked();
-        });
-    });
+    if ui.checkbox(dont_show, tl!("Don't show this again")).changed() {
+        // Kept at once, however the box is closed.
+        app.ui.font_download_notice = !*dont_show;
+    }
+    crate::dialogs::button_row(ui, |ui| close |= ui.add(crate::widgets::dialog_button(tl!("Close"))).clicked());
     if add {
         // The file picker replaces the box; the added font lays the document out again.
         let _ = app.run("font.add", serde_json::json!({}));

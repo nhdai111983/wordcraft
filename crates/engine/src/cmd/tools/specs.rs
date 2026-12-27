@@ -193,7 +193,11 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("insert.signatureLine", "Signature Line", "Insert › Text", |s, v| {
             let signer = p::str(v, "signer").unwrap_or("").to_string();
             let title = p::str(v, "title").unwrap_or("").to_string();
-            let at = delete_selection(s)?;
+            // On a line of its own, in the body text's look: not in the heading that was selected.
+            let mut at = crate::cmd::nexus_objects::after_selection(s)?;
+            if s.doc.para_at(&at).is_some_and(|p| !p.is_empty()) {
+                at = s.doc.split_paragraph(&at)?;
+            }
             let mut lines = vec!["X ______________________________".to_string()];
             if !signer.is_empty() {
                 lines.push(signer);

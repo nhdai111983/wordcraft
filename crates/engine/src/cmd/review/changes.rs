@@ -584,9 +584,8 @@ pub(super) fn nav_change(s: &mut Session, dir: i32) -> CmdResult {
         _ if dir > 0 => list.iter().find(|c| c.a >= caret.1 && (c.a > caret.0 || c.b > caret.1)).or(list.first()),
         _ => list.iter().rev().find(|c| c.b <= caret.0 && (c.b < caret.1 || c.a < caret.0)).or(list.last()),
     };
-    if let Some(c) = t {
-        select_change(s, c);
-    }
+    let Some(c) = t else { return Err(CmdError::Disabled("there are no tracked changes".into())) };
+    select_change(s, c);
     sel_result(s)
 }
 

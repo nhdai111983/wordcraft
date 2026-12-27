@@ -78,6 +78,9 @@ pub struct ViewState {
     pub read_paper: bool,
     pub dark_mode: bool,
     pub show_markup: bool,
+    /// NexusOffice: what shows while `show_markup` is off (final text, change bars, original text).
+    #[serde(skip)]
+    pub review: crate::cmd::nexus_review_view::ReviewView,
     pub track_changes_pane: bool,
     /// Check spelling and grammar as you type.
     pub proofing: bool,
@@ -217,6 +220,7 @@ impl Default for ViewState {
             read_paper: false,
             dark_mode: false,
             show_markup: true,
+            review: Default::default(),
             track_changes_pane: false,
             proofing: true,
             numeral: NumeralMode::default(),

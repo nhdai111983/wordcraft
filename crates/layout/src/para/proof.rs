@@ -45,7 +45,10 @@ pub fn paragraph_issues(
         return Vec::new();
     }
     let text = proof_text(p);
-    let spans: Vec<(std::ops::Range<usize>, wordcraft_proof::ProofLang)> = runs.iter().map(|r| (r.range.clone(), r.lang)).collect();
+    // NexusOffice: Vietnamese text marked English (a document from an English Word) isn't misspelt.
+    let vietnamese = runs.iter().any(|r| r.lang.is_english()) && crate::nexus_vi_text::reads_vietnamese(&text);
+    let lang = |r: &ProofRun| if vietnamese && r.lang.is_english() { wordcraft_proof::ProofLang::from_tag(Some("vi-VN")) } else { r.lang };
+    let spans: Vec<(std::ops::Range<usize>, wordcraft_proof::ProofLang)> = runs.iter().map(|r| (r.range.clone(), lang(r))).collect();
     let skipped = skipped_ranges(runs);
     let issues = wordcraft_proof::check_text_with(&text, &spans, spelling, grammar, list_item);
     if skipped.is_empty() {

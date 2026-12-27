@@ -235,7 +235,7 @@ fn reading_viewport_shows_whole_columns() {
         let scale = PX_PER_PT * zoom;
         for w in (300..=4000).step_by(7) {
             let full = Rect::from_min_size(pos2(0.0, 0.0), vec2(w as f32, 700.0));
-            let count = (full.width() / 295.0).round().clamp(1.0, 5.0);
+            let count = (full.width() / 480.0).round().clamp(1.0, 4.0);
             let px = (full.width() - (count + 1.0) * GAP) / count;
             if px < 192.0 {
                 continue; // the minimum width overflows; whole columns then shrink the view
@@ -261,12 +261,12 @@ fn reading_viewport_keeps_columns_when_the_window_shrinks_a_little() {
         let scale = PX_PER_PT * zoom;
         for w in (300..=4000).step_by(7) {
             let before = vec2(w as f32, 700.0);
-            let count = (before.x / 295.0).round().clamp(1.0, 5.0);
+            let count = (before.x / 480.0).round().clamp(1.0, 4.0);
             if (before.x - (count + 1.0) * GAP) / count < 192.0 {
                 continue;
             }
             let after = before - vec2(shrink, 0.0);
-            if (after.x / 295.0).round() != count {
+            if (after.x / 480.0).round() != count {
                 continue; // a different column count reflows anyway
             }
             let (kept, _) = reading_size(before, scale, None);
@@ -326,6 +326,13 @@ fn reading_wheel_snaps_one_column_per_tick_and_respects_touchpads() {
     let (rects, size) = place_read_pages(&[(240.0, 500.0); 10], 1.0, vec2(1100.0, 600.0));
     let last_left = rects.last().unwrap().left();
     assert!((size.x - 1100.0 - (last_left - GAP)).abs() < 1.0, "last column aligns against the pane");
+    // Pages that all fit are in the middle and leave nothing to scroll.
+    for n in 1..=3 {
+        let (rects, size) = place_read_pages(&vec![(240.0, 500.0); n], 1.0, vec2(1100.0, 600.0));
+        let (first, last) = (rects.first().unwrap(), rects.last().unwrap());
+        assert!((first.left() - (1100.0 - last.right())).abs() <= 1.0, "{n} pages: {} before, {} after", first.left(), 1100.0 - last.right());
+        assert_eq!(size.x, 1100.0);
+    }
     assert!(reading_size(vec2(1440.0, 750.0), PX_PER_PT, Some(612.0)).0 <= 612.0);
 }
 

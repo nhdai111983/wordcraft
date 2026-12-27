@@ -27,6 +27,8 @@ pub mod fields;
 pub mod hit;
 pub mod kinsoku;
 pub mod math;
+mod nexus_vi_text;
+pub use nexus_vi_text::reads_vietnamese;
 pub mod outline;
 pub mod para;
 pub mod styleref;

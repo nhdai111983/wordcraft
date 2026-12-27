@@ -12,9 +12,68 @@ pub fn is_vi(lang: Option<&str>) -> bool {
     lang.is_some_and(|l| l.get(..2).is_some_and(|p| p.eq_ignore_ascii_case("vi")) && matches!(l.as_bytes().get(2), None | Some(b'-' | b'_')))
 }
 
+/// The language to treat text marked `tag` as: Vietnamese when the document reads as Vietnamese
+/// though it is marked English (or not at all), as documents from an English Word are. Dates,
+/// captions, sorting and the numbers in a table's formulas follow it; the document keeps its tag.
+pub fn text_lang(doc: &wordcraft_doc::Document, tag: Option<String>) -> Option<String> {
+    let english = tag.as_deref().is_some_and(|t| wordcraft_proof::ProofLang::from_tag(Some(t)).is_english());
+    if english && document_reads_vietnamese(doc) { Some("vi-VN".into()) } else { tag }
+}
+
+/// [`text_lang`] of a paragraph's own language: what "18.000.000" in a table's cell is read by.
+pub fn para_text_lang(doc: &wordcraft_doc::Document, p: &wordcraft_doc::Paragraph) -> Option<String> {
+    text_lang(doc, crate::cmd::para_lang(doc, p))
+}
+
+/// The `lang` a sort dialog adds to its command: Vietnamese when the document reads as Vietnamese
+/// though its text is marked English, else none (each text's own language decides).
+pub fn sort_lang(doc: &wordcraft_doc::Document) -> Option<String> {
+    let marked = || Some("en-US".to_string());
+    text_lang(doc, marked()).filter(|l| is_vi(Some(l)))
+}
+
+/// Whether most of a document's first written paragraphs read as Vietnamese. The answer is kept
+/// for the last few documents by those paragraphs' revisions, as a sort asks once a row.
+fn document_reads_vietnamese(doc: &wordcraft_doc::Document) -> bool {
+    use std::cell::RefCell;
+    thread_local!(static SEEN: RefCell<Vec<(Vec<u64>, bool)>> = const { RefCell::new(Vec::new()) });
+    fn first_paragraphs<'a>(blocks: &'a [std::sync::Arc<wordcraft_doc::Block>], out: &mut Vec<&'a wordcraft_doc::Paragraph>) {
+        for block in blocks {
+            if out.len() >= 24 {
+                return;
+            }
+            match &**block {
+                wordcraft_doc::Block::Para(p) if p.text.chars().any(char::is_alphabetic) => out.push(p),
+                wordcraft_doc::Block::Table(t) => {
+                    for cell in t.rows.iter().take(3).flat_map(|r| &r.cells) {
+                        first_paragraphs(&cell.blocks, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut paras = Vec::new();
+    first_paragraphs(&doc.body, &mut paras);
+    let key: Vec<u64> = paras.iter().map(|p| p.rev).collect();
+    if let Some(known) = SEEN.with_borrow(|s| s.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)) {
+        return known;
+    }
+    let reading = paras.iter().filter(|p| wordcraft_layout::reads_vietnamese(&p.text)).count();
+    let answer = reading > 0 && reading * 2 >= paras.len();
+    SEEN.with_borrow_mut(|s| {
+        s.truncate(3);
+        s.insert(0, (key, answer));
+    });
+    answer
+}
+
 /// English text the editor writes into documents, and its Vietnamese.
 const VI: &[(&str, &str)] = &[
     ("Type here.", "Nhập nội dung."),
+    ("Chapter %1", "Chương %1"),
+    ("[Type here]", "[Nhập nội dung]"),
+    ("[Document title]", "[Tiêu đề tài liệu]"),
     ("Pick an option.", "Chọn một mục."),
     ("Pick a date.", "Chọn ngày."),
     ("References", "Tài liệu tham khảo"),
@@ -63,12 +122,72 @@ pub fn doc_text<'a>(lang: Option<&str>, en: &'a str) -> &'a str {
     VI.iter().find(|(e, _)| *e == en).map_or(en, |(_, v)| v)
 }
 
+/// A formula's result under Vietnamese amounts written with thousands points ("18.000.000") is
+/// written with them too; otherwise `text` as it is.
+pub fn grouped_like_table(t: &wordcraft_doc::Table, text: String, lang: Option<&str>) -> String {
+    let grouped = |s: &str| {
+        let mut parts = s.trim().split('.');
+        let first = parts.next().unwrap_or_default().trim_start_matches('-');
+        let rest: Vec<&str> = parts.collect();
+        let digits = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());
+        !rest.is_empty() && first.len() <= 3 && digits(first) && rest.iter().all(|p| p.len() == 3 && digits(p))
+    };
+    if !is_vi(lang) || !t.rows.iter().flat_map(|r| &r.cells).any(|c| grouped(&crate::cmd::table::cell_text(c))) {
+        return text;
+    }
+    let (sign, number) = text.strip_prefix('-').map_or(("", text.as_str()), |n| ("-", n));
+    let (whole, decimals) = number.split_once(',').map_or((number, None), |(w, d)| (w, Some(d)));
+    if !whole.bytes().all(|b| b.is_ascii_digit()) {
+        return text;
+    }
+    let mut out = String::from(sign);
+    for (i, digit) in whole.chars().enumerate() {
+        if i > 0 && (whole.len() - i).is_multiple_of(3) {
+            out.push('.');
+        }
+        out.push(digit);
+    }
+    if let Some(d) = decimals {
+        out.push(',');
+        out.push_str(d);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Session;
     use serde_json::json;
     use wordcraft_doc::StoryRef;
+
+    #[test]
+    fn a_vietnamese_price_table_marked_english_adds_up() {
+        let mut s = crate::Session::new(wordcraft_doc::Document::new());
+        s.run("text.insert", &serde_json::json!({"text": "Bảng báo giá máy tính\nKính gửi: Công ty Bình Minh\n"})).unwrap();
+        s.run("insert.table", &serde_json::json!({"rows": 3, "cols": 1})).unwrap();
+        for value in ["18.000.000", "2.500.000"] {
+            s.run("text.insert", &serde_json::json!({"text": value})).unwrap();
+            s.run("text.tab", &serde_json::json!({})).unwrap();
+        }
+        let r = s.run("table.formula", &serde_json::json!({"formula": "=SUM(ABOVE)"})).unwrap();
+        assert_eq!(r["result"].as_str(), Some("20.500.000"));
+    }
+
+    #[test]
+    fn a_vietnamese_document_marked_english_is_treated_as_vietnamese() {
+        let doc = |lines: &str| {
+            let mut s = crate::Session::new(wordcraft_doc::Document::new());
+            s.run("text.insert", &serde_json::json!({"text": lines})).unwrap();
+            s.doc
+        };
+        let tag = || Some("en-US".to_string());
+        let vi = doc("Bảng báo giá\nNgày báo giá: 15 tháng 10\nKính gửi: Công ty Bình Minh");
+        assert_eq!(super::text_lang(&vi, tag()).as_deref(), Some("vi-VN"));
+        assert_eq!(super::text_lang(&vi, Some("fr-FR".into())).as_deref(), Some("fr-FR"), "only English gives way");
+        let en = doc("Quarterly report\nThe office in Hà Nội opened in May\nSales grew");
+        assert_eq!(super::text_lang(&en, tag()).as_deref(), Some("en-US"));
+    }
 
     #[test]
     fn vietnamese_text_gets_vietnamese_words() {

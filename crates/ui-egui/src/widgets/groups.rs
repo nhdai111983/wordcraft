@@ -37,6 +37,10 @@ pub fn group_titled(ui: &mut Ui, id_title: &str, title: &str, launcher: Option<&
     let rtl = crate::rtl::flows(ui);
     let start_cursor = ui.cursor();
     let start = start_cursor.min;
+    let strip = crate::nexus_wps::compact(ui);
+    if strip {
+        crate::nexus_wps::draw_divider(ui, start, t.border);
+    }
     // #662: the window may be too narrow for the tab; the plan says how this group fits.
     let (position, level) = match slot.folded() {
         // NexusOffice: the strip plans its own groups.
@@ -59,6 +63,11 @@ pub fn group_titled(ui: &mut Ui, id_title: &str, title: &str, launcher: Option<&
             crate::ribbon_fit::set_compact(ui.ctx(), level == crate::ribbon_fit::COMPACT);
             let content = ui.allocate_ui_with_layout(vec2(ui.available_width(), h), crate::rtl::row_layout(ui, egui::Align::Min), |ui| {
                 ui.spacing_mut().item_spacing = vec2(1.0, 1.0);
+                if strip {
+                    // Rows start as tall as their controls, so a 26 pt box and the one after it
+                    // share a centre line.
+                    ui.spacing_mut().interact_size.y = super::buttons::small_h(ui);
+                }
                 add(ui, app);
             });
             crate::ribbon_fit::end_compact(ui.ctx());
@@ -97,7 +106,11 @@ pub fn group_titled(ui: &mut Ui, id_title: &str, title: &str, launcher: Option<&
     }
     ui.add_space(GROUP_GAP.0);
     let x = if rtl { ui.cursor().max.x } else { ui.cursor().min.x };
-    ui.painter().line_segment([pos2(x, start.y + 4.0), pos2(x, start.y + h + LABEL_H - 4.0)], Stroke::new(1.0, t.border));
+    if strip {
+        crate::nexus_wps::leave_divider(ui, x, egui::Rangef::new(start.y + 8.0, start.y + h - 8.0));
+    } else {
+        ui.painter().line_segment([pos2(x, start.y + 4.0), pos2(x, start.y + h + LABEL_H - 4.0)], Stroke::new(1.0, t.border));
+    }
     ui.add_space(GROUP_GAP.1);
     let width = group_width(rtl, start_cursor, ui.cursor());
     if let Some((area, cmd)) = group_menu {

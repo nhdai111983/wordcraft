@@ -19,7 +19,7 @@ use std::sync::{Mutex, OnceLock};
 /// Upstream name → the name NexusOffice shows, in the order they are replaced. The command name
 /// is matched only as quoted code (a backtick, then `wordcraft-cli `), as in Options › Agent
 /// control, so identifiers (`wordcraft_engine`, a bare `wordcraft-cli`) are never touched.
-const NAMES: [(&str, &str); 3] = [("WordCraft", "Nexus Docs"), ("ArtCraft", "NexusOffice"), ("`wordcraft-cli ", "`nexus-docs-cli ")];
+const NAMES: [(&str, &str); 3] = [("WordCraft", "Nexus Docs"), ("ArtCraft", "Nexus Offices"), ("`wordcraft-cli ", "`nexus-docs-cli ")];
 
 /// At most this many distinct branded strings are kept ([`branded`]). Interface strings number in
 /// the low hundreds; the cap only bounds memory if something unexpected (a document's text) were
@@ -81,7 +81,7 @@ mod tests {
     #[test]
     fn brand_substitutes_product_names() {
         assert_eq!(brand("About WordCraft"), "About Nexus Docs");
-        assert_eq!(brand("Join the ArtCraft community"), "Join the NexusOffice community");
+        assert_eq!(brand("Join the ArtCraft community"), "Join the Nexus Offices community");
         assert_eq!(brand("Giới thiệu về WordCraft"), "Giới thiệu về Nexus Docs");
         assert!(matches!(brand("Giới thiệu"), Cow::Borrowed("Giới thiệu")));
         // Identifiers and variables keep upstream's spelling.

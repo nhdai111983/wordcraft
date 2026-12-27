@@ -518,6 +518,8 @@ fn combo_impl(ui: &mut Ui, options: ComboOptions<'_>) -> Option<String> {
             .font(regular(12.0))
             .align(egui::Align2::LEFT_CENTER)
             .margin(egui::Margin { left: inset, right, top: 3, bottom: 3 });
+        // NexusOffice: in the strip as tall as the buttons of its row.
+        let te = if crate::nexus_wps::compact(ui) { te.min_size(vec2(0.0, super::buttons::small_h(ui))) } else { te };
         // The arrow's box is painted here, under the field, once its size is known.
         let arrow_bg = ui.painter().add(egui::Shape::Noop);
         let resp = ui.add(te);
@@ -581,6 +583,11 @@ fn combo_impl(ui: &mut Ui, options: ComboOptions<'_>) -> Option<String> {
         let fill = if aresp.hovered() { t.hover } else { t.input };
         let arrow_box = egui::epaint::RectShape::new(under, ar_radius, fill, Stroke::new(ARROW_BORDER, t.input_border), egui::StrokeKind::Inside);
         ui.painter().set(arrow_bg, arrow_box);
+        // NexusOffice: in the strip the box is one field with a chevron, as in the other apps.
+        if crate::nexus_wps::compact(ui) && !focused && !aresp.hovered() {
+            let x = if rtl { ar.max.x } else { ar.min.x };
+            ui.painter().vline(x - 0.5, ar.y_range().shrink(1.5), Stroke::new(2.0, t.input));
+        }
         // Not while typing: the family list drops from the field's bottom edge and the hint would cover it.
         // A field only focused by Tab, with nothing typed, still gets its (delayed) keyboard hint.
         let typing = focused && text != current;

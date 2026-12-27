@@ -1,5 +1,5 @@
 use super::arrange::{align_menu, group_menu, rotate_menu, rotation_field, wrap_menu};
-use super::common::{mi, size_field, stack};
+use super::common::{mi, row_gap, size_field, stack};
 use super::shape::alt_text_group;
 use super::{Target, Ui, WordApp, big, group, json, menu_button, small};
 
@@ -70,7 +70,7 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
                 };
                 let key = egui::Id::unique(("picture_transparency", media, off));
                 let mut v = ui.data(|d| d.get_temp::<f64>(key)).unwrap_or(0.0);
-                let r = ui.add(egui::DragValue::new(&mut v).speed(1.0).range(0.0..=100.0).suffix("%"));
+                let r = ui.add(crate::nexus_vi::regional(egui::DragValue::new(&mut v)).speed(1.0).range(0.0..=100.0).suffix("%"));
                 if r.changed() {
                     ui.data_mut(|d| d.insert_temp(key, v));
                     if r.dragged() && !r.drag_started() {
@@ -140,14 +140,14 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
                 }
                 rotation_field(ui, app);
             });
-            ui.add_space(2.0);
+            row_gap(ui, 2.0);
             crate::widgets::row(ui, |ui| {
                 let cropping = crate::crop::active(app).is_some();
                 small(ui, app, "crop", Some("Crop"), "Crop", crate::widgets::ButtonAction::toggle("ui.crop", json!({}), cropping));
                 for (i, side) in ["L", "T", "R", "B"].iter().enumerate() {
                     ui.label(egui::RichText::new(tl!(side)).small());
                     let mut v = crop0[i] * 100.0;
-                    let r = ui.add(egui::DragValue::new(&mut v).speed(0.5).range(0.0..=95.0).suffix("%"));
+                    let r = ui.add(crate::nexus_vi::regional(egui::DragValue::new(&mut v)).speed(0.5).range(0.0..=95.0).suffix("%"));
                     if r.changed() {
                         if r.dragged() && !r.drag_started() {
                             app.session.join_next_undo();
@@ -164,7 +164,7 @@ pub(super) fn picture_format(app: &mut WordApp, ui: &mut Ui) {
                     let _ = app.run("picture.crop", json!({"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}));
                 }
             });
-            ui.add_space(2.0);
+            row_gap(ui, 2.0);
             crate::widgets::row(ui, |ui| {
                 ui.label(egui::RichText::new(tl!("Alt:")).small());
                 // Frame-local buffers lose keystrokes; keep the draft in egui temp memory keyed

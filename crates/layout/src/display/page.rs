@@ -98,7 +98,21 @@ fn dimming(opts: &DisplayOptions) -> (f32, f32) {
 }
 
 fn body_change_bars(doc: &Document, page: &Page, items: &[Placed], opts: &DisplayOptions, alpha: f32, out: &mut Vec<Draw>) {
-    if opts.markup && (opts.revisions.insertions_deletions || opts.revisions.formatting) && opts.revisions.changed_lines != ChangeBar::None {
+    if !opts.markup && opts.change_bars {
+        // Simple Markup: every changed line, whatever kinds of change All Markup shows.
+        let bar = match opts.revisions.changed_lines {
+            ChangeBar::None => ChangeBar::Outside,
+            bar => bar,
+        };
+        let simple = MarkupOptions {
+            insertions_deletions: true,
+            formatting: true,
+            changed_lines: bar,
+            changed_lines_color: Some(SIMPLE_BAR),
+            ..opts.revisions.clone()
+        };
+        change_bars(doc, page, items, &simple, alpha, out);
+    } else if opts.markup && (opts.revisions.insertions_deletions || opts.revisions.formatting) && opts.revisions.changed_lines != ChangeBar::None {
         change_bars(doc, page, items, &opts.revisions, alpha, out);
     }
 }
@@ -362,6 +376,8 @@ fn warped_text(input: WarpedText<'_, '_, '_, '_, '_, '_>, out: &mut Vec<Draw>) {
 
 /// The automatic colour of the bars beside changed lines.
 pub const CHANGE_BAR: Rgb = Rgb(0x50, 0x50, 0x50);
+/// The bar beside a changed line in Simple Markup: red, as the marks themselves are not shown.
+pub const SIMPLE_BAR: Rgb = Rgb(0xC0, 0x1C, 0x28);
 
 /// Bars in the margin beside body lines with tracked insertions or deletions, or (when shown)
 /// tracked formatting changes of their text, paragraph or paragraph mark.

@@ -40,6 +40,8 @@ pub enum InsertDialog {
     ChartData(crate::dialogs_chart::ChartDataForm),
     DefineBullet(crate::dialogs_bullet::DefineBulletForm),
     DropCap(DropCapForm),
+    /// NexusOffice.
+    NumberingValue(crate::dialogs::nexus_numbering_value::NumberingValueForm),
 }
 
 impl InsertDialog {
@@ -56,6 +58,7 @@ impl InsertDialog {
             InsertDialog::ChartData(_) => "chartData",
             InsertDialog::DefineBullet(_) => "defineBullet",
             InsertDialog::DropCap(_) => "dropCap",
+            InsertDialog::NumberingValue(_) => "numberingValue",
         }
     }
 
@@ -72,6 +75,7 @@ impl InsertDialog {
             InsertDialog::ChartData(_) => "Edit Data",
             InsertDialog::DefineBullet(_) => "Define New Bullet",
             InsertDialog::DropCap(_) => "Drop Cap",
+            InsertDialog::NumberingValue(_) => "Set Numbering Value",
         }
     }
 }
@@ -93,6 +97,7 @@ pub fn open(name: &str, app: &WordApp) -> Option<InsertDialog> {
         "chartData" => InsertDialog::ChartData(crate::dialogs_chart::ChartDataForm::new(app)?),
         "defineBullet" => InsertDialog::DefineBullet(crate::dialogs_bullet::DefineBulletForm::new(app)),
         "dropCap" => InsertDialog::DropCap(DropCapForm::read(app)?),
+        "numberingValue" => InsertDialog::NumberingValue(crate::dialogs::nexus_numbering_value::NumberingValueForm::read(app)?),
         _ => return None,
     })
 }
@@ -109,6 +114,7 @@ pub fn body(app: &mut WordApp, ui: &mut Ui, d: &mut InsertDialog) -> bool {
         InsertDialog::ChartData(f) => crate::dialogs_chart::data_ui(app, ui, f),
         InsertDialog::DefineBullet(f) => crate::dialogs_bullet::body(app, ui, f),
         InsertDialog::DropCap(f) => drop_cap_ui(app, ui, f),
+        InsertDialog::NumberingValue(f) => crate::dialogs::nexus_numbering_value::body(app, ui, f),
     }
 }
 
@@ -116,12 +122,7 @@ pub fn body(app: &mut WordApp, ui: &mut Ui, d: &mut InsertDialog) -> bool {
 pub(crate) fn buttons(ui: &mut Ui, ok: &str, cancel: &str, ok_enabled: bool) -> (bool, bool) {
     let mut r = (false, false);
     ui.add_space(8.0);
-    // NexusOffice (QC-DOC-14): a row exactly as tall as the buttons. A right-to-left layout
-    // inside `horizontal` takes all the height left, so a dialog in a window with room to grow
-    // (SmartArt) stretched to the bottom of the screen with its buttons far below the content.
-    let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y.max(24.0));
-    let far = crate::rtl::far_side(ui, egui::Align::Center);
-    ui.allocate_ui_with_layout(row, far, |ui| {
+    crate::rtl::button_row(ui, |ui| {
         let (okb, cancelb) =
             crate::dialogs::ok_cancel_responses(ui, |ui| ui.add_enabled(ok_enabled, crate::widgets::primary_button(ui, tl!(ok))), tl!(cancel));
         if cancelb.clicked() || crate::dialogs::cancel_key_pressed(ui) {

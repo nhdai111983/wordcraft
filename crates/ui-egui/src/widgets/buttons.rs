@@ -21,10 +21,12 @@ pub const LABEL_LINE_H: f32 = 14.0;
 
 /// Height of the content in the NexusOffice WPS strip ([`crate::nexus_wps`]): two rows of small
 /// buttons; a large button is a 20 px icon over one label line there.
-pub const COMPACT_H: f32 = 50.0;
-const COMPACT_ICON_Y: f32 = 15.0;
-const COMPACT_ICON: f32 = 20.0;
-const COMPACT_LABEL_Y: f32 = 30.0;
+pub const COMPACT_H: f32 = 58.0;
+/// One of the strip's two rows of small controls; the rows are 4 pt apart.
+pub const COMPACT_ROW_H: f32 = 26.0;
+const COMPACT_ICON_Y: f32 = 18.0;
+const COMPACT_ICON: f32 = 26.0;
+const COMPACT_LABEL_Y: f32 = 36.0;
 const _: () = assert!(COMPACT_LABEL_Y + LABEL_LINE_H <= COMPACT_H);
 const _: () = assert!(COMPACT_ICON_Y + COMPACT_ICON / 2.0 <= COMPACT_LABEL_Y);
 
@@ -182,6 +184,11 @@ fn big_button(ui: &mut Ui, app: &mut WordApp, icon: &str, label: &str, id: &str,
     resp
 }
 
+/// Height of a small button: [`COMPACT_ROW_H`] in the WPS strip, 22 pt in upstream's columns of three.
+pub(crate) fn small_h(ui: &Ui) -> f32 {
+    if crate::nexus_wps::compact(ui) { COMPACT_ROW_H } else { 22.0 }
+}
+
 /// A small button: 16 px icon with an optional label; `checked` draws the toggled state.
 pub struct ButtonAction<'a> {
     pub id: &'a str,
@@ -210,7 +217,7 @@ pub fn small(ui: &mut Ui, app: &mut WordApp, icon: &str, label: Option<&str>, ti
     let label = label.filter(|_| !crate::ribbon_fit::compact(ui.ctx()));
     let t = Tokens::get(ui.ctx());
     let text_w = label.map(|l| ui.ctx().fonts_mut(|f| f.layout_no_wrap(l.to_string(), regular(11.5), t.text).size().x) + 6.0).unwrap_or(0.0);
-    let (r, resp) = ui.allocate_exact_size(vec2(24.0 + text_w, 22.0), Sense::click());
+    let (r, resp) = ui.allocate_exact_size(vec2(24.0 + text_w, small_h(ui)), Sense::click());
     keytip_badge(ui, r, id, tip);
     let on = enabled(app, id);
     bg_if(ui, r, &resp, checked, &t, on);
@@ -291,9 +298,9 @@ fn split_button(
     let text_w = label.as_ref().map_or(0.0, |g| g.size().x + 6.0);
     // What a compact group gives back, so the ribbon can plan it before drawing it compact.
     crate::ribbon_fit::add_saving(ui.ctx(), text_w);
-    let (r, resp) = ui.allocate_exact_size(vec2(24.0 + text_w, 22.0), Sense::click());
+    let (r, resp) = ui.allocate_exact_size(vec2(24.0 + text_w, small_h(ui)), Sense::click());
     keytip_badge(ui, r, id, tip);
-    let (ar, aresp) = ui.allocate_exact_size(vec2(11.0, 22.0), Sense::click());
+    let (ar, aresp) = ui.allocate_exact_size(vec2(11.0, small_h(ui)), Sense::click());
     bg_if(ui, r, &resp, checked, &t, on);
     bg_if(ui, ar, &aresp, false, &t, on);
     // The icon (and its colour bar) leads; a label follows it, mirrored in a right-to-left interface.
@@ -388,7 +395,7 @@ pub fn menu_button(ui: &mut Ui, app: &mut WordApp, options: MenuButtonOptions<'_
         resp
     } else {
         let text_w = label.map(|l| ui.ctx().fonts_mut(|f| f.layout_no_wrap(l.to_string(), regular(11.5), t.text).size().x) + 6.0).unwrap_or(0.0);
-        let (r, resp) = ui.allocate_exact_size(vec2(24.0 + text_w + 10.0, 22.0), Sense::click());
+        let (r, resp) = ui.allocate_exact_size(vec2(24.0 + text_w + 10.0, small_h(ui)), Sense::click());
         keytip_badge(ui, r, "menu", keytip_name);
         bg_if(ui, r, &resp, false, &t, on);
         let rtl = crate::rtl::flows(ui);

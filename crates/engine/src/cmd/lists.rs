@@ -392,7 +392,12 @@ fn preset_levels(preset: &str) -> Option<Vec<Level>> {
 /// Quote, Title…) becomes Heading 1, as in Word.
 fn preset(s: &mut Session, v: &Value) -> CmdResult {
     let id = p::req_str(v, "preset")?;
-    let levels = preset_levels(id).ok_or_else(|| CmdError::Params("`preset` must be headings, article, outlineHeadings or chapter".into()))?;
+    let mut levels = preset_levels(id).ok_or_else(|| CmdError::Params("`preset` must be headings, article, outlineHeadings or chapter".into()))?;
+    // NexusOffice: "Chương 1" in a Vietnamese document, as the gallery shows it.
+    let lang = crate::cmd::insert::caret_lang(s);
+    for level in &mut levels {
+        level.text = crate::nexus_vi::doc_text(lang.as_deref(), &level.text).to_string();
+    }
     let num = Arc::make_mut(&mut s.doc.numbering).try_add_levels(None, levels)?;
     let mut linked = Vec::new();
     for n in 1..=LEVELS as u8 {

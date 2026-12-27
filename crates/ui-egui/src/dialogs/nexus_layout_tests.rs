@@ -118,10 +118,10 @@ fn texts(shape: &egui::Shape, out: &mut Vec<(String, Rect)>) {
     }
 }
 
-/// Cancel, then OK in the far bottom corner, both easy to hit, with the dialog's margin around them;
-/// so also in Vietnamese, where the words are other lengths.
+/// OK, then Cancel, one group in the middle of the dialog, both easy to hit, with the dialog's margin
+/// under them; so also in Vietnamese, where the words are other lengths.
 #[test]
-fn the_main_button_is_last_and_in_the_corner() {
+fn the_buttons_stand_in_the_middle_with_the_main_one_first() {
     for language in ["en", "vi"] {
         for (name, title, ok) in [("font", "Font", "OK"), ("link", "Insert Hyperlink", "OK"), ("pageSetup", "Page Setup", "OK")] {
             let mut h = harness(language);
@@ -129,12 +129,13 @@ fn the_main_button_is_last_and_in_the_corner() {
             let dialog = window(&h, title);
             let cancel = if language == "vi" && crate::i18n::catalogs_embedded() { "Hủy" } else { "Cancel" };
             let (ok, cancel) = (h.get_by_role_and_label(Role::Button, ok).rect(), h.get_by_role_and_label(Role::Button, cancel).rect());
-            assert!(cancel.right() < ok.left(), "{name} {language}: cancel {cancel:?}, ok {ok:?}");
+            assert!(ok.right() < cancel.left(), "{name} {language}: cancel {cancel:?}, ok {ok:?}");
             assert!((cancel.center().y - ok.center().y).abs() <= 1.0, "{name} {language}: one row");
             assert!(ok.width() >= 72.0 && cancel.width() >= 72.0, "{name} {language}: ok {ok:?}, cancel {cancel:?}");
-            for (side, room) in [("right", dialog.right() - ok.right()), ("bottom", dialog.bottom() - ok.bottom())] {
-                assert!((12.0..=15.0).contains(&room), "{name} {language}: {room} at the {side} of {ok:?} in {dialog:?}");
-            }
+            let off = ok.union(cancel).center().x - dialog.center().x;
+            assert!(off.abs() <= 1.0, "{name} {language}: {off} from the middle of {dialog:?}");
+            let room = dialog.bottom() - ok.bottom();
+            assert!((12.0..=15.0).contains(&room), "{name} {language}: {room} under {ok:?} in {dialog:?}");
         }
     }
 }

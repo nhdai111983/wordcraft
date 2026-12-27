@@ -103,6 +103,7 @@ fn bar(app: &mut WordApp, ui: &mut Ui, t: &Tokens, tabs: &[(String, bool)]) {
     let left = if mac { app.mac_titlebar.content_left.clamp(0.0, f32::from(i8::MAX)) as i8 } else { 12 };
     egui::Panel::top("wps_bar")
         .exact_size(height)
+        .show_separator_line(false)
         .frame(egui::Frame::NONE.fill(t.ribbon).inner_margin(egui::Margin { left, right: 10, top: 0, bottom: 0 }))
         .show(ui, |ui| {
             let full = ui.max_rect();
@@ -407,9 +408,8 @@ fn strip(app: &mut WordApp, ui: &mut Ui, t: &Tokens, user_tabs: &[wordcraft_engi
     egui::Panel::top("ribbon")
         .exact_size(STRIP_H)
         .frame(
-            // The frame's border takes a point on each side, and the panel's line one below: these
-            // margins leave the content its whole `COMPACT_H`.
-            egui::Frame::NONE.fill(t.ribbon).inner_margin(egui::Margin { left: 12, right: 8, top: 2, bottom: 1 }).stroke(Stroke::new(1.0, t.border)),
+            // One hairline under the band, the panel's own; no frame around the strip.
+            egui::Frame::NONE.fill(t.ribbon).inner_margin(egui::Margin { left: 12, right: 8, top: 2, bottom: 3 }),
         )
         .show(ui, |ui| {
             // No document open (#1129): every command is greyed out but Help's.
@@ -638,11 +638,11 @@ pub(crate) fn compact(ui: &Ui) -> bool {
 pub(crate) fn compact_stack(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     let key = ui.scope_id().with(("wps_stack", ui.next_auto_id(), crate::i18n::current().code()));
     let state: Option<StackFit> = ui.data(|d| d.get_temp(key));
-    let spacing = |ui: &mut Ui| ui.spacing_mut().item_spacing = vec2(6.0, 2.0);
+    let spacing = |ui: &mut Ui| ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
     // Two rows run a point or two past the strip's content height at most; three can't fit.
     let two_rows = crate::widgets::COMPACT_H + 8.0;
     let (layout, max) = match state {
-        None | Some(StackFit::Column) => (egui::Layout::top_down(egui::Align::Min), None),
+        None | Some(StackFit::Column | StackFit::Alone) => (egui::Layout::top_down(egui::Align::Min), None),
         Some(StackFit::MeasureRow) => (egui::Layout::left_to_right(egui::Align::Min), None),
         Some(StackFit::Rows { width, .. }) => (
             egui::Layout::left_to_right(egui::Align::Min).with_main_wrap(true),
@@ -653,11 +653,13 @@ pub(crate) fn compact_stack(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     if let Some(max) = max {
         builder = builder.max_rect(max);
     }
+    let row = crate::widgets::small_h(ui);
     let r = ui.scope_builder(builder, |ui| {
-        spacing(ui);
-        if matches!(state, Some(StackFit::Column)) {
+        if state == Some(StackFit::Alone) {
             ui.spacing_mut().item_spacing.y = 0.0;
+            ui.add_space((crate::widgets::COMPACT_H - row) / 2.0);
         }
+        spacing(ui);
         add(ui);
     });
     let size = r.response.rect.size();
@@ -665,6 +667,7 @@ pub(crate) fn compact_stack(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
         return;
     }
     let next = match state {
+        None if size.y <= row + 1.0 => Some(StackFit::Alone),
         None if size.y <= two_rows => Some(StackFit::Column),
         None => Some(StackFit::MeasureRow),
         Some(StackFit::MeasureRow) => Some(StackFit::Rows { total: size.x, width: (size.x / 2.0).ceil() }),
@@ -691,6 +694,8 @@ pub(crate) fn compact_stack(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
 enum StackFit {
     /// One under another (they fit in two rows).
     Column,
+    /// One control: on the strip's centre line, not up against its top edge.
+    Alone,
     /// Being measured in one row.
     MeasureRow,
     /// Flowing in rows `width` wide; `total` is their width in one row.
@@ -761,6 +766,30 @@ pub(crate) fn group_end(ui: &Ui, slot: Slot, width: f32) {
         }
         d.insert_temp(gate_id(), gate);
     });
+}
+
+/// The line between two groups of the strip, drawn once the second one starts on the same row, so
+/// the last group ends in blank space instead of a line with nothing after it.
+fn pending_divider(ui: &Ui) -> egui::Id {
+    egui::Id::unique("nexus_wps_divider").with(ui.layer_id())
+}
+
+/// Leaves a divider at `x` for the next group to draw ([`draw_divider`]).
+pub(crate) fn leave_divider(ui: &Ui, x: f32, y: egui::Rangef) {
+    let id = pending_divider(ui);
+    // Read before `data_mut`, which holds the context's lock.
+    let frame = ui.ctx().cumulative_frame_nr();
+    ui.data_mut(|d| d.insert_temp(id, (frame, x, y.min, y.max)));
+}
+
+/// Draws the divider the group before left, as the next group starts at `at`.
+pub(crate) fn draw_divider(ui: &Ui, at: egui::Pos2, color: Color32) {
+    let id = pending_divider(ui);
+    let Some((frame, x, top, bottom)) = ui.data_mut(|d| d.remove_temp::<(u64, f32, f32, f32)>(id)) else { return };
+    let y = egui::Rangef::new(top, bottom);
+    if frame == ui.ctx().cumulative_frame_nr() && (x - at.x).abs() < 24.0 && y.contains(at.y + 8.0) {
+        ui.painter().vline(x, y, Stroke::new(1.0, color));
+    }
 }
 
 /// A group's right-click area, as large as the group was last frame. Registered before the

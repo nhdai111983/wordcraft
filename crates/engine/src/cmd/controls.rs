@@ -14,7 +14,7 @@ use wordcraft_doc::props::{CharProps, Rgb, TextColor};
 use wordcraft_doc::styles::{Style, StyleKind};
 use wordcraft_doc::{InlineObject, Pos, StoryRef};
 
-use super::{delete_selection, sel_result};
+use super::sel_result;
 use crate::{CmdError, CmdResult, CommandSpec, Selection, Session, p};
 
 const LOC: &str = "Developer › Controls";
@@ -470,7 +470,8 @@ fn insert(s: &mut Session, v: &Value, kind: ControlKind) -> CmdResult {
         s.sel = Selection { anchor: Pos { off: a.off + w, ..a.clone() }, focus: Pos { off: b.off + w, ..b.clone() } };
         return sel_result(s);
     }
-    let at = delete_selection(s)?;
+    // NexusOffice: a check box goes after the selected text; a list or a date stands in for it.
+    let at = if matches!(ctl.kind, ControlKind::CheckBox { .. }) { super::nexus_objects::after_selection(s)? } else { super::delete_selection(s)? };
     let at = s.doc.typing_pos(&at);
     let (text, props) = match &mut ctl.kind {
         ControlKind::CheckBox { checked, checked_char, unchecked_char, .. } => {

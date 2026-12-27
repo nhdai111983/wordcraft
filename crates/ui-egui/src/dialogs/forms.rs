@@ -435,6 +435,7 @@ pub(super) fn table_properties(ui: &mut Ui, f: &mut TableForm) {
                         ui.add_enabled(f.row_height_on, len(&mut f.row_height, 0.02, unit));
                         ui.add_enabled_ui(f.row_height_on, |ui| {
                             let rule = craft_ui::ComboBox::from_id_salt("tp_rule")
+                                .icon(crate::nexus_combo::chevron)
                                 .selected_text(tl!(if f.row_exact { "Exactly" } else { "At least" }))
                                 .show_ui(ui, |ui| {
                                     ui.selectable_value(&mut f.row_exact, false, tl!("At least"));

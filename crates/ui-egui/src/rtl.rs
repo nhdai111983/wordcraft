@@ -81,6 +81,11 @@ pub fn row_layout(ui: &Ui, align: Align) -> Layout {
     if flows(ui) { Layout::right_to_left(align) } else { Layout::left_to_right(align) }
 }
 
+/// A dialog's buttons, in the middle of `ui`, the main one first, in the interface's direction.
+pub fn button_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    crate::nexus_button_row::show(ui, flows(ui), add)
+}
+
 /// The x coordinate `inset` points in from the leading edge of `rect` (left, or right when `rtl`).
 pub fn lead_x(rtl: bool, rect: Rect, inset: f32) -> f32 {
     let d = dir(rtl);
