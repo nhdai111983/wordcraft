@@ -74,7 +74,20 @@ pub(super) fn styles(app: &mut WordApp, ui: &mut Ui) {
     }
     // A solid scroll bar takes its own room beside the list instead of floating over the a / ¶ markers.
     // Its handle keeps the text colour: the solid default fills it like a button, white on white here.
-    ui.spacing_mut().scroll = egui::style::ScrollStyle { foreground_color: true, ..egui::style::ScrollStyle::solid() };
+    // NexusOffice: at part strength until the pointer is on it. At full strength it was a black bar,
+    // the darkest thing in the window; only a floating bar has a strength, so this one floats over
+    // room set aside for it.
+    ui.spacing_mut().scroll = egui::style::ScrollStyle {
+        floating: true,
+        foreground_color: true,
+        bar_width: 8.0,
+        floating_width: 6.0,
+        floating_allocated_width: 10.0,
+        dormant_handle_opacity: 0.5,
+        active_handle_opacity: 0.6,
+        interact_handle_opacity: 0.8,
+        ..egui::style::ScrollStyle::floating()
+    };
     ui.separator();
     let mut list: Vec<(String, String, bool, bool)> = app
         .session
