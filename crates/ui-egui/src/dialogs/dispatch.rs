@@ -467,8 +467,11 @@ fn find_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
             ui.checkbox(&mut extra.wildcards, tl!("Use wildcards"));
         },
     );
-    let arrow = if extra.more { "▾" } else { "▸" };
-    if ui.selectable_label(extra.more, format!("{arrow} {}", tl!("Search Options"))).clicked() {
+    // NexusOffice: the app's own chevron; "▸" is a solid triangle in the interface font.
+    let more = ui.selectable_label(extra.more, format!("{}      ", tl!("Search Options")));
+    let sign = egui::Rect::from_center_size(more.rect.right_center() - vec2(12.0, 0.0), vec2(12.0, 12.0));
+    crate::nexus_combo::chevron(ui, sign, ui.style().interact(&more), extra.more);
+    if more.clicked() {
         extra.more = !extra.more;
     }
     if extra.more {

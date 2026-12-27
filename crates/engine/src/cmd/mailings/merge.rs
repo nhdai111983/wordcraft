@@ -46,17 +46,19 @@ pub(super) fn mergefield_name(instr: &str) -> Option<String> {
 
 /// Which columns hold address parts.
 pub(super) fn address_map(headers: &[String]) -> Value {
+    // NexusOffice: a Vietnamese list names its columns in Vietnamese (nexus_merge_vi).
+    let vi = |part: &str| crate::nexus_merge_vi::column(headers, part);
     let find = |names: &[&str]| headers.iter().find(|h| names.iter().any(|n| h.replace([' ', '_'], "").eq_ignore_ascii_case(n))).cloned();
     json!({
-        "firstName": find(&["FirstName", "First", "GivenName"]),
-        "lastName": find(&["LastName", "Last", "Surname", "FamilyName"]),
-        "company": find(&["Company", "Organization", "CompanyName"]),
-        "address": find(&["Address", "AddressLine1", "Address1", "Street"]),
-        "city": find(&["City", "Town"]),
-        "state": find(&["State", "Province", "Region"]),
-        "postal": find(&["PostalCode", "ZIP", "ZipCode", "Postcode"]),
-        "country": find(&["Country"]),
-        "title": find(&["Title", "CourtesyTitle"]),
+        "firstName": find(&["FirstName", "First", "GivenName"]).or_else(|| vi("firstName")),
+        "lastName": find(&["LastName", "Last", "Surname", "FamilyName"]).or_else(|| vi("lastName")),
+        "company": find(&["Company", "Organization", "CompanyName"]).or_else(|| vi("company")),
+        "address": find(&["Address", "AddressLine1", "Address1", "Street"]).or_else(|| vi("address")),
+        "city": find(&["City", "Town"]).or_else(|| vi("city")),
+        "state": find(&["State", "Province", "Region"]).or_else(|| vi("state")),
+        "postal": find(&["PostalCode", "ZIP", "ZipCode", "Postcode"]).or_else(|| vi("postal")),
+        "country": find(&["Country"]).or_else(|| vi("country")),
+        "title": find(&["Title", "CourtesyTitle"]).or_else(|| vi("title")),
     })
 }
 
@@ -65,10 +67,16 @@ fn value(s: &Session, row: usize, field: &str) -> String {
     s.merge.rows.get(row).and_then(|r| r.get(i)).cloned().unwrap_or_default()
 }
 
+/// NexusOffice: a name's parts in the order they are written: the family name comes before the given
+/// name in a Vietnamese list.
+fn person(s: &Session, [title, first, last]: [String; 3]) -> [String; 3] {
+    if crate::nexus_merge_vi::names_are_vietnamese(&s.merge.headers) { [title, last, first] } else { [title, first, last] }
+}
+
 pub(super) fn address_block(s: &Session, row: usize) -> String {
     let m = address_map(&s.merge.headers);
     let g = |k: &str| m.get(k).and_then(Value::as_str).map(|f| value(s, row, f)).unwrap_or_default();
-    let name = [g("title"), g("firstName"), g("lastName")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" ");
+    let name = person(s, [g("title"), g("firstName"), g("lastName")]).into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" ");
     let city_line = [g("city"), [g("state"), g("postal")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" ")]
         .into_iter()
         .filter(|x| !x.is_empty())
@@ -80,6 +88,11 @@ pub(super) fn address_block(s: &Session, row: usize) -> String {
 fn greeting(s: &Session, row: usize) -> String {
     let m = address_map(&s.merge.headers);
     let g = |k: &str| m.get(k).and_then(Value::as_str).map(|f| value(s, row, f)).unwrap_or_default();
+    // NexusOffice: a Vietnamese list, or a letter in Vietnamese, has a Vietnamese greeting.
+    if crate::nexus_merge_vi::names_are_vietnamese(&s.merge.headers) || crate::nexus_vi::sort_lang(&s.doc).is_some() {
+        let name = person(s, [g("title"), g("firstName"), g("lastName")]);
+        return crate::nexus_merge_vi::greeting(&name.into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" "));
+    }
     let name = [g("firstName"), g("lastName")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" ");
     if name.is_empty() { "Dear Sir or Madam,".into() } else { format!("Dear {name},") }
 }
