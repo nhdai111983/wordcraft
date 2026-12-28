@@ -70,6 +70,7 @@ mod nexus_screen_clip;
 mod nexus_search;
 mod nexus_selection_pane;
 mod nexus_split;
+mod nexus_tab_row;
 pub mod nexus_toolbar;
 pub mod nexus_vi;
 pub mod nexus_wps;

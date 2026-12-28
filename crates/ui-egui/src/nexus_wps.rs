@@ -6,7 +6,7 @@
 //! stand-alone app) names the document. The app draws two rows:
 //!
 //! - [`bar`] (36 pt): File (opens Backstage), the Quick Access Toolbar, the ribbon tabs left
-//!   aligned; on the right the save state (with AutoSave in its menu), Search, Comments, Share and
+//!   aligned (» for the ones that don't fit; [`crate::nexus_tab_row`] says what gives way first); on the right the save state (with AutoSave in its menu), Search, Comments, Share and
 //!   a "⋯" menu with what the title bar held besides (account, Editing/Reviewing, Customize).
 //! - [`strip`] (56 pt): the current tab's groups as one flat row with no group titles, two rows of
 //!   small buttons high (a large button is a small icon over one label line). A group's
@@ -19,6 +19,7 @@
 use egui::{Align2, Color32, Id, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::json;
 
+use crate::nexus_tab_row::{CLOSER, GAP, Plan, Row, SEARCH_BUTTON, Step, Tab};
 use crate::theme::{Tokens, regular, semibold};
 use crate::{WordApp, icons};
 
@@ -33,9 +34,9 @@ const CONTROL_H: f32 = 28.0;
 const OVERFLOW_W: f32 = 30.0;
 /// Width of the » button that holds the tabs the top row has no room for.
 const MORE_TABS_W: f32 = 26.0;
-/// Below this window width the top row drops the word "Comments" (the icon stays) and narrows
-/// the search box, so more tabs fit.
-const NARROW_W: f32 = 1200.0;
+/// The save state's short form when it is a tick alone, and Comments and Share as buttons.
+const ICON_W: f32 = 32.0;
+const SHARE_ICON_W: f32 = 38.0;
 
 /// The File (Tệp) button.
 pub fn file_button_id() -> Id {
@@ -56,6 +57,102 @@ pub fn more_button_id() -> Id {
 /// The search box.
 pub fn search_id() -> Id {
     Id::unique("nexus_wps_search")
+}
+
+/// The » button with the tabs that don't fit.
+pub fn more_tabs_id() -> Id {
+    Id::unique("nexus_wps_more_tabs")
+}
+
+/// What the top row knows from the frame before.
+#[derive(Clone, Default, PartialEq)]
+struct Known {
+    /// The width of the Quick Access buttons, which is known only once they are drawn.
+    quick: f32,
+    plan: Option<Plan>,
+}
+
+fn row_id() -> Id {
+    Id::unique("nexus_wps_row")
+}
+
+/// Where the last frame drew the items of the top row.
+#[cfg(test)]
+type Items = Vec<(String, Rect)>;
+#[cfg(test)]
+fn items_id() -> Id {
+    Id::unique("nexus_wps_row_items")
+}
+
+/// Notes for the tests where an item of the top row is.
+fn drawn(ui: &Ui, name: &str, r: Rect) {
+    #[cfg(test)]
+    ui.data_mut(|d| d.get_temp_mut_or_default::<Items>(items_id()).push((name.to_owned(), r)));
+    #[cfg(not(test))]
+    let _ = (ui, name, r);
+}
+
+fn text_width(ui: &Ui, text: &str, font: egui::FontId) -> f32 {
+    ui.painter().layout_no_wrap(text.to_owned(), font, Color32::PLACEHOLDER).size().x
+}
+
+/// The save state in words, at its colour, and whether it is "Saved".
+fn save_words(app: &WordApp, dark: bool, t: &Tokens) -> (&'static str, Color32, bool) {
+    if app.services.async_saves.as_ref().is_some_and(|s| s.pending() > 0) {
+        (tl!("Saving…"), t.text_dim, false)
+    } else if !app.session.dirty && app.session.path.is_some() {
+        (tl!("Saved"), saved_color(dark), true)
+    } else {
+        (tl!("Not saved"), t.text_dim, false)
+    }
+}
+
+/// The save state's width, whole or short: "Saved" is its tick alone then, the others lose their
+/// arrow.
+fn save_width(ui: &Ui, text: &str, saved: bool, short: bool) -> f32 {
+    let tw = text_width(ui, text, regular(12.0));
+    match (short, saved) {
+        (true, true) => ICON_W,
+        (true, false) => tw + 12.0,
+        (false, _) => 8.0 + if saved { 20.0 } else { 0.0 } + tw + 4.0 + crate::widgets::DROPDOWN + 8.0,
+    }
+}
+
+/// The widths of the top row's items. The save state counts at its widest, so that saving doesn't
+/// move the tabs.
+fn row_widths(ui: &Ui, app: &WordApp, tabs: &[(String, bool)], quick: f32) -> Row {
+    let states = [(tl!("Saving…"), false), (tl!("Saved"), true), (tl!("Not saved"), false)];
+    let save = |short: bool| states.iter().map(|(text, saved)| save_width(ui, text, *saved, short)).fold(0.0, f32::max);
+    let word = |text: &str, font: egui::FontId, around: f32| text_width(ui, text, font) + around;
+    Row {
+        tabs: row_tabs(tabs)
+            .map(|(tab, custom)| Tab {
+                width: word(tab_label(tab, *custom), semibold(13.0), 20.0),
+                contextual: is_contextual(tab, *custom),
+                active: *tab == app.ui.tab,
+            })
+            .collect(),
+        fixed: CONTROL_H + GAP + 6.0 + 12.0,
+        quick,
+        save: if app.has_document() { [save(false), save(true)] } else { [0.0; 2] },
+        comments: [word(tl!("Comments"), regular(12.0), 38.0), ICON_W],
+        share: [word(tl!("Share"), semibold(12.0), 44.0), SHARE_ICON_W],
+        play: 0.0,
+    }
+}
+
+/// The tabs the row shows: File's own button stands for File.
+fn row_tabs(tabs: &[(String, bool)]) -> impl Iterator<Item = &(String, bool)> {
+    tabs.iter().filter(|(n, custom)| *custom || n != "File")
+}
+
+/// A custom tab's name is the user's own text: shown as typed.
+fn tab_label(tab: &str, custom: bool) -> &str {
+    if custom { tab } else { tl!(tab) }
+}
+
+fn is_contextual(tab: &str, custom: bool) -> bool {
+    !custom && wordcraft_engine::ribbon::CONTEXTUAL_TABS.contains(&tab)
 }
 
 /// Draw the layout's top panels: the top row always, the command strip when `ribbon` (not in
@@ -117,36 +214,59 @@ fn bar(app: &mut WordApp, ui: &mut Ui, t: &Tokens, tabs: &[(String, bool)]) {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
                 }
             }
-            let narrow = ui.ctx().content_rect().width() < NARROW_W;
+            let last: Known = ui.data(|d| d.get_temp(row_id())).unwrap_or_default();
+            #[cfg(test)]
+            ui.data_mut(|d| d.insert_temp(items_id(), Items::new()));
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing = vec2(2.0, 0.0);
-                file_button(ui, app, t);
-                ui.add_space(8.0);
-                crate::chrome::quick_access(ui, app);
-                ui.add_space(6.0);
-                let (d, _) = ui.allocate_exact_size(vec2(1.0, 20.0), Sense::hover());
-                ui.painter().rect_filled(d, 0.0, t.border);
-                ui.add_space(8.0);
+                let file = file_button(ui, app, t);
+                drawn(ui, "File", file.rect);
+                let room = ui.available_width();
+                let mut row = row_widths(ui, app, tabs, last.quick);
+                let mut plan = row.plan(room, MORE_TABS_W, last.plan.as_ref());
+                if plan.at(Step::NoQuick) {
+                    ui.add_space(8.0);
+                } else {
+                    let left = ui.cursor().min.x;
+                    ui.add_space(8.0);
+                    crate::chrome::quick_access(ui, app);
+                    ui.add_space(6.0);
+                    let (d, _) = ui.allocate_exact_size(vec2(1.0, 20.0), Sense::hover());
+                    ui.painter().rect_filled(d, 0.0, t.border);
+                    drawn(ui, "Quick Access", Rect::from_x_y_ranges(left + 8.0..=d.max.x, d.y_range()));
+                    ui.add_space(8.0);
+                    row.quick = room - ui.available_width();
+                    plan = row.plan(room, MORE_TABS_W, last.plan.as_ref());
+                }
+                let now = Known { quick: row.quick, plan: Some(plan.clone()) };
+                if now != last {
+                    ui.data_mut(|d| d.insert_temp(row_id(), now));
+                    ui.ctx().request_repaint();
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing = vec2(6.0, 0.0);
-                    more_menu(ui, app, t);
+                    more_menu(ui, app, t, &plan);
                     ui.scope(|ui| {
                         // No document open (#1129): nothing to share or comment on.
                         if !app.has_document() {
                             ui.disable();
                         }
-                        share_button(ui, app, t);
-                        comments_button(ui, app, t, narrow);
+                        share_button(ui, app, t, plan.at(Step::ShareIcon));
+                        if !plan.at(Step::NoComments) {
+                            comments_button(ui, app, t, plan.at(Step::CommentsIcon));
+                        }
                     });
-                    search_box(ui, app, t, narrow);
+                    if !plan.at(Step::NoSearch) {
+                        search_box(ui, app, t, plan.search);
+                    }
                     if app.has_document() {
                         ui.add_space(6.0);
-                        save_state(ui, app, t);
+                        save_state(ui, app, t, plan.at(Step::SaveShort));
                     }
                     ui.add_space(12.0);
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                        tab_row(ui, app, t, tabs, full.height());
+                        tab_row(ui, app, t, tabs, full.height(), (&row, &plan));
                     });
                 });
             });
@@ -176,39 +296,31 @@ fn file_button(ui: &mut Ui, app: &mut WordApp, t: &Tokens) -> Response {
     resp
 }
 
-/// The ribbon tabs, left aligned: the active one in the accent, semibold, underlined. Tabs that
-/// don't fit go into a » menu (File's own button stands for File).
-fn tab_row(ui: &mut Ui, app: &mut WordApp, t: &Tokens, tabs: &[(String, bool)], height: f32) {
-    let tabs: Vec<&(String, bool)> = tabs.iter().filter(|(n, custom)| *custom || n != "File").collect();
-    // A custom tab's name is the user's own text: shown as typed.
-    let labels: Vec<&str> = tabs.iter().map(|(tab, custom)| if *custom { tab.as_str() } else { tl!(tab) }).collect();
-    let contextual = |tab: &str, custom: bool| !custom && wordcraft_engine::ribbon::CONTEXTUAL_TABS.contains(&tab);
-    let widths: Vec<(f32, bool)> = tabs
-        .iter()
-        .zip(&labels)
-        .map(|((tab, custom), shown)| {
-            let w = ui.painter().layout_no_wrap(shown.to_string(), semibold(13.0), t.text).size().x + 20.0;
-            (w, *tab == app.ui.tab || contextual(tab, *custom))
-        })
-        .collect();
-    let fits = crate::ribbon::fit_tabs(&widths, ui.available_width(), MORE_TABS_W);
-    for ((((tab, custom), shown), (w, _)), fit) in tabs.iter().zip(&labels).zip(&widths).zip(&fits) {
+/// The ribbon tabs, left aligned: the active one in the accent, semibold, underlined. Those the
+/// plan has no room for are in a » menu.
+fn tab_row(ui: &mut Ui, app: &mut WordApp, t: &Tokens, tabs: &[(String, bool)], height: f32, (row, plan): (&Row, &Plan)) {
+    let tabs: Vec<&(String, bool)> = row_tabs(tabs).collect();
+    let labels: Vec<&str> = tabs.iter().map(|(tab, custom)| tab_label(tab, *custom)).collect();
+    let fits = &plan.tabs;
+    let side = if plan.at(Step::TabsClose) { 10.0 - CLOSER / 2.0 } else { 10.0 };
+    for ((((tab, custom), shown), item), fit) in tabs.iter().zip(&labels).zip(&row.tabs).zip(fits) {
         if !fit {
             continue;
         }
-        let (r, resp) = ui.allocate_exact_size(vec2(*w, height), Sense::click());
+        let (r, resp) = ui.allocate_exact_size(vec2(plan.tab_width(item), height), Sense::click());
         if app.ui.keytips == crate::keytips::Phase::Tabs {
             crate::keytips::record_tab(r, tab, &app.ui.keytip_prefix, &mut app.keytip_rects);
         }
+        drawn(ui, tab, r);
         let active = app.ui.tab == *tab && !app.ui.backstage;
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, *shown));
         if resp.hovered() && !active {
             ui.painter().rect_filled(r.shrink2(vec2(2.0, 6.0)), 6.0, t.hover);
         }
-        let color = if active || contextual(tab, *custom) { t.accent_text } else { t.text };
+        let color = if active || is_contextual(tab, *custom) { t.accent_text } else { t.text };
         ui.painter().text(r.center(), Align2::CENTER_CENTER, *shown, if active { semibold(13.0) } else { regular(13.0) }, color);
         if active {
-            ui.painter().rect_filled(Rect::from_min_max(pos2(r.min.x + 10.0, r.max.y - 2.0), pos2(r.max.x - 10.0, r.max.y)), 1.0, t.accent);
+            ui.painter().rect_filled(Rect::from_min_max(pos2(r.min.x + side, r.max.y - 2.0), pos2(r.max.x - side, r.max.y)), 1.0, t.accent);
         }
         if resp.clicked() {
             let _ = app.run("ui.tab", json!({"tab": tab}));
@@ -219,14 +331,20 @@ fn tab_row(ui: &mut Ui, app: &mut WordApp, t: &Tokens, tabs: &[(String, bool)], 
         resp.context_menu(|ui| crate::widgets::customize_menu_items(ui, app));
     }
     let left_out: Vec<(&str, &str)> =
-        tabs.iter().zip(&labels).zip(&fits).filter(|(_, fit)| !**fit).map(|(((tab, _), shown), _)| (tab.as_str(), *shown)).collect();
+        tabs.iter().zip(&labels).zip(fits).filter(|(_, fit)| !**fit).map(|(((tab, _), shown), _)| (tab.as_str(), *shown)).collect();
     if !left_out.is_empty() {
-        let (r, resp) = ui.allocate_exact_size(vec2(MORE_TABS_W, height), Sense::click());
+        let (r, _) = ui.allocate_exact_size(vec2(MORE_TABS_W, height), Sense::hover());
+        let resp = ui.interact(r, more_tabs_id(), Sense::click());
+        drawn(ui, "More tabs", r);
         if resp.hovered() {
             ui.painter().rect_filled(r.shrink2(vec2(0.0, 6.0)), 6.0, t.hover);
         }
-        icons::paint(ui.painter(), Rect::from_center_size(r.center(), vec2(14.0, 14.0)), "chevronDoubleRight", t.icon, t.accent);
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("More tabs")));
+        // The tabs of what is selected are in there: said by the colour, and by the button's name.
+        let ink = if plan.hides_contextual(row) { t.accent_text } else { t.icon };
+        icons::paint(ui.painter(), Rect::from_center_size(r.center(), vec2(14.0, 14.0)), "chevronDoubleRight", ink, ink);
+        let tip = format!("{}: {}", tl!("More tabs"), left_out.iter().map(|(_, shown)| *shown).collect::<Vec<_>>().join(", "));
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &tip));
+        let resp = resp.on_hover_text(&tip);
         egui::Popup::menu(&resp).show(|ui| {
             for (tab, shown) in left_out {
                 if ui.selectable_label(false, shown).clicked() {
@@ -240,20 +358,12 @@ fn tab_row(ui: &mut Ui, app: &mut WordApp, t: &Tokens, tabs: &[(String, bool)], 
 
 /// The save state: "Saved" with a check, "Not saved", or "Saving…" while the browser's save
 /// picker works. A click opens AutoSave, Save, Save As and Rename.
-fn save_state(ui: &mut Ui, app: &mut WordApp, t: &Tokens) {
-    let saving = app.services.async_saves.as_ref().is_some_and(|s| s.pending() > 0);
-    let saved = !saving && !app.session.dirty && app.session.path.is_some();
-    let (text, color) = if saving {
-        (tl!("Saving…"), t.text_dim)
-    } else if saved {
-        (tl!("Saved"), saved_color(ui.visuals().dark_mode))
-    } else {
-        (tl!("Not saved"), t.text_dim)
-    };
+fn save_state(ui: &mut Ui, app: &mut WordApp, t: &Tokens, short: bool) {
+    let (text, color, saved) = save_words(app, ui.visuals().dark_mode, t);
     let font = regular(12.0);
-    let tw = ui.painter().layout_no_wrap(text.to_string(), font.clone(), color).size().x;
-    let icon_w = if saved { 20.0 } else { 0.0 };
-    let (r, _) = ui.allocate_exact_size(vec2(8.0 + icon_w + tw + 4.0 + crate::widgets::DROPDOWN + 8.0, CONTROL_H), Sense::hover());
+    let tw = text_width(ui, text, font.clone());
+    let (r, _) = ui.allocate_exact_size(vec2(save_width(ui, text, saved, short), CONTROL_H), Sense::hover());
+    drawn(ui, "Save state", r);
     let resp = ui.interact(r, save_state_id(), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(r, 6.0, t.hover);
@@ -261,17 +371,17 @@ fn save_state(ui: &mut Ui, app: &mut WordApp, t: &Tokens) {
     if saved {
         icons::paint(ui.painter(), Rect::from_center_size(pos2(r.min.x + 16.0, r.center().y), vec2(15.0, 15.0)), "check", color, color);
     }
-    let x = r.min.x + 8.0 + icon_w;
-    ui.painter().text(pos2(x, r.center().y), Align2::LEFT_CENTER, text, font, color);
-    let c = pos2(x + tw + 4.0 + crate::widgets::DROPDOWN / 2.0, r.center().y);
-    icons::paint(
-        ui.painter(),
-        Rect::from_center_size(c, vec2(crate::widgets::DROPDOWN, crate::widgets::DROPDOWN)),
-        "dropdown",
-        t.text_dim,
-        t.text_dim,
-    );
+    let x = r.min.x + if short { 6.0 } else { 8.0 } + if saved { 20.0 } else { 0.0 };
+    if !(short && saved) {
+        ui.painter().text(pos2(x, r.center().y), Align2::LEFT_CENTER, text, font, color);
+    }
+    if !short {
+        let c = pos2(x + tw + 4.0 + crate::widgets::DROPDOWN / 2.0, r.center().y);
+        let c = Rect::from_center_size(c, vec2(crate::widgets::DROPDOWN, crate::widgets::DROPDOWN));
+        icons::paint(ui.painter(), c, "dropdown", t.text_dim, t.text_dim);
+    }
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text));
+    let resp = if short { resp.on_hover_text(text) } else { resp };
     egui::Popup::menu(&resp).show(|ui| {
         ui.set_min_width(220.0);
         ui.horizontal(|ui| {
@@ -285,20 +395,24 @@ fn save_state(ui: &mut Ui, app: &mut WordApp, t: &Tokens) {
     });
 }
 
-/// The search box ("Tell me"): a click (or its shortcut, `tools.search`) opens Search. Narrow
-/// windows show the magnifier alone, so the tabs keep their room.
-fn search_box(ui: &mut Ui, app: &mut WordApp, t: &Tokens, narrow: bool) {
-    let (r, _) = ui.allocate_exact_size(vec2(if narrow { CONTROL_H + 4.0 } else { 220.0 }, CONTROL_H), Sense::hover());
+/// The search box ("Tell me"): a click (or its shortcut, `tools.search`) opens Search. At the width of
+/// a button it is the magnifier alone.
+fn search_box(ui: &mut Ui, app: &mut WordApp, t: &Tokens, width: f32) {
+    let narrow = width <= SEARCH_BUTTON;
+    let (r, _) = ui.allocate_exact_size(vec2(width, CONTROL_H), Sense::hover());
+    drawn(ui, "Search", r);
     let resp = ui.interact(r, search_id(), Sense::click());
     ui.painter().rect(r, 8.0, if resp.hovered() { t.input } else { t.panel }, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
     let icon_x = if narrow { r.center().x } else { r.min.x + 16.0 };
     icons::paint(ui.painter(), Rect::from_center_size(pos2(icon_x, r.center().y), vec2(14.0, 14.0)), "search", t.text_dim, t.accent);
     let ph = tl!("Search commands and help");
     if !narrow {
+        // One word where the sentence would be cut.
+        let shown = if text_width(ui, ph, regular(12.0)) <= width - 38.0 { ph } else { tl!("Search") };
         ui.painter().with_clip_rect(r.shrink2(vec2(8.0, 0.0))).text(
             pos2(r.min.x + 30.0, r.center().y),
             Align2::LEFT_CENTER,
-            ph,
+            shown,
             regular(12.0),
             t.text_dim,
         );
@@ -316,12 +430,13 @@ fn search_box(ui: &mut Ui, app: &mut WordApp, t: &Tokens, narrow: bool) {
     }
 }
 
-/// Comments: opens the Comments pane. Narrow windows show the icon only.
+/// Comments: opens the Comments pane; `narrow`, the icon only.
 fn comments_button(ui: &mut Ui, app: &mut WordApp, t: &Tokens, narrow: bool) {
     let label = tl!("Comments");
     let font = regular(12.0);
     let tw = if narrow { 0.0 } else { ui.painter().layout_no_wrap(label.to_string(), font.clone(), t.text).size().x + 6.0 };
     let (r, resp) = ui.allocate_exact_size(vec2(8.0 + 16.0 + tw + 8.0, CONTROL_H), Sense::click());
+    drawn(ui, "Comments", r);
     let on = ui.is_enabled();
     if resp.hovered() && on {
         ui.painter().rect_filled(r, 6.0, t.hover);
@@ -338,11 +453,12 @@ fn comments_button(ui: &mut Ui, app: &mut WordApp, t: &Tokens, narrow: bool) {
 }
 
 /// Share: the accent fill and its text colour; exports a copy to share, as upstream's does.
-fn share_button(ui: &mut Ui, app: &mut WordApp, t: &Tokens) {
+fn share_button(ui: &mut Ui, app: &mut WordApp, t: &Tokens, short: bool) {
     let label = tl!("Share");
     let font = semibold(12.0);
-    let tw = ui.painter().layout_no_wrap(label.to_string(), font.clone(), t.on_accent).size().x;
-    let (r, resp) = ui.allocate_exact_size(vec2(12.0 + 14.0 + 6.0 + tw + 12.0, CONTROL_H), Sense::click());
+    let w = if short { SHARE_ICON_W } else { 12.0 + 14.0 + 6.0 + text_width(ui, label, font.clone()) + 12.0 };
+    let (r, resp) = ui.allocate_exact_size(vec2(w, CONTROL_H), Sense::click());
+    drawn(ui, "Share", r);
     let on = ui.is_enabled();
     let fill = if !on {
         t.accent.gamma_multiply(0.45)
@@ -353,7 +469,9 @@ fn share_button(ui: &mut Ui, app: &mut WordApp, t: &Tokens) {
     };
     ui.painter().rect_filled(r, 8.0, fill);
     icons::paint(ui.painter(), Rect::from_center_size(pos2(r.min.x + 19.0, r.center().y), vec2(14.0, 14.0)), "share", t.on_accent, t.on_accent);
-    ui.painter().text(pos2(r.min.x + 32.0, r.center().y), Align2::LEFT_CENTER, label, font, t.on_accent);
+    if !short {
+        ui.painter().text(pos2(r.min.x + 32.0, r.center().y), Align2::LEFT_CENTER, label, font, t.on_accent);
+    }
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, on, label));
     if resp.on_hover_text(tl!("Export a copy to share (PDF, Word document)")).clicked() {
         let _ = app.run("ui.backstage", json!({"value": true, "page": "export"}));
@@ -362,8 +480,9 @@ fn share_button(ui: &mut Ui, app: &mut WordApp, t: &Tokens) {
 
 /// "⋯": what the title bar and the tab strip held besides — the account (your name, set in
 /// Options), Editing or Reviewing, and Customize.
-fn more_menu(ui: &mut Ui, app: &mut WordApp, t: &Tokens) {
+fn more_menu(ui: &mut Ui, app: &mut WordApp, t: &Tokens, plan: &Plan) {
     let (r, _) = ui.allocate_exact_size(vec2(CONTROL_H, CONTROL_H), Sense::hover());
+    drawn(ui, "More options", r);
     let resp = ui.interact(r, more_button_id(), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(r, 6.0, t.hover);
@@ -374,6 +493,21 @@ fn more_menu(ui: &mut Ui, app: &mut WordApp, t: &Tokens) {
     let resp = resp.on_hover_text(tip);
     egui::Popup::menu(&resp).show(|ui| {
         ui.set_min_width(240.0);
+        // What the row has no room for.
+        for (step, label, id) in [
+            (Step::NoQuick, "Save", "file.save"),
+            (Step::NoQuick, "Undo", "edit.undo"),
+            (Step::NoQuick, "Redo", "edit.redo"),
+            (Step::NoSearch, "Search", "tools.search"),
+            (Step::NoComments, "Comments", "view.commentsPane"),
+        ] {
+            if plan.at(step) {
+                crate::ribbon::mi(ui, app, label, id, json!({}));
+            }
+        }
+        if plan.at(Step::NoComments) {
+            ui.separator();
+        }
         // The account: initials as the title bar drew them, then the name.
         let initials: String = app.session.user_initials().chars().take(2).collect();
         let name = format!("{initials}  {}", app.session.author);
@@ -813,6 +947,10 @@ pub(crate) fn group_menu(ui: &mut Ui, area: Response, rect: Rect, title: &str, c
         crate::widgets::customize_menu_items(ui, app);
     });
 }
+
+#[cfg(test)]
+#[path = "nexus_wps_row_tests.rs"]
+mod row_tests;
 
 #[cfg(test)]
 mod tests {
