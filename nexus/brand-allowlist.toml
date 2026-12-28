@@ -237,7 +237,7 @@ pattern = '.*'
 reason = "Đóng gói upstream không dùng: Nexus Docs không phát hành FreeBSD, và MSI Nexus (wordcraft.wxs, UpgradeCode riêng, per-machine) không dùng chính sách cài đặt hai phạm vi của WordCraft; NexusOffices cài bằng bộ cài của suite"
 
 [[allow]]
-path = ".github/workflows/{nexus-ci.yml,nexus-release.yml}"
+path = ".github/workflows/{nexus-ci.yml,nexus-release.yml,nexus-web.yml}"
 pattern = 'github\.com/storytold/craft-i18n'
 reason = "Bản dịch giao diện (cả tiếng Việt) upstream chuyển ra storytold/craft-i18n (đầu vào build CRAFT_I18N_DIR, ghim ở craft-i18n.rev); workflow lấy về lúc build, không phát hành URL"
 
