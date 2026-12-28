@@ -452,7 +452,8 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
         ctx.data_mut(|m| m.insert_temp(open_flag_id(), false));
         return;
     };
-    let resp = egui::Modal::new(Id::unique("wordcraft.colorsDialog")).show(ctx, |ui| body(ui, &mut d));
+    let id = Id::unique("wordcraft.colorsDialog");
+    let resp = egui::Modal::new(id).show(ctx, |ui| crate::nexus_narrow::body(ui, id, |ui| body(ui, &mut d)));
     // egui's Modal blocks the window behind it, but not the document's keyboard.
     crate::dialogs::release_keyboard(app, ctx);
     crate::dialogs::drag_by_title_bar(ctx, &resp.backdrop_response, resp.response.rect);
