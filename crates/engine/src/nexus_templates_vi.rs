@@ -26,9 +26,10 @@ pub struct TemplateInfo {
 
 const ADMIN: &str = "Văn bản hành chính";
 const FORMS: &str = "Đơn từ, biểu mẫu";
+const WORK: &str = "Nhân sự, khách hàng";
 
 /// The templates, in gallery order.
-pub const CATALOG: [TemplateInfo; 11] = [
+pub const CATALOG: [TemplateInfo; 21] = [
     TemplateInfo { id: "vi.congvan", name: "Công văn", group: ADMIN, keywords: "cong van gui de nghi tra loi" },
     TemplateInfo { id: "vi.quyetdinh", name: "Quyết định", group: ADMIN, keywords: "quyet dinh bo nhiem ban hanh" },
     TemplateInfo { id: "vi.totrinh", name: "Tờ trình", group: ADMIN, keywords: "to trinh de xuat xin phe duyet" },
@@ -38,8 +39,20 @@ pub const CATALOG: [TemplateInfo; 11] = [
     TemplateInfo { id: "vi.kehoach", name: "Kế hoạch", group: ADMIN, keywords: "ke hoach trien khai" },
     TemplateInfo { id: "vi.baocao", name: "Báo cáo", group: ADMIN, keywords: "bao cao ket qua tong ket" },
     TemplateInfo { id: "vi.giaygioithieu", name: "Giấy giới thiệu", group: ADMIN, keywords: "giay gioi thieu cong tac" },
+    TemplateInfo { id: "vi.chuongtrinh", name: "Chương trình", group: ADMIN, keywords: "chuong trinh hoi nghi su kien lich trinh" },
+    TemplateInfo { id: "vi.bangiao", name: "Biên bản bàn giao", group: ADMIN, keywords: "bien ban ban giao cong viec tai san ho so" },
     TemplateInfo { id: "vi.donnghiphep", name: "Đơn xin nghỉ phép", group: FORMS, keywords: "don xin nghi phep" },
     TemplateInfo { id: "vi.denghitamung", name: "Giấy đề nghị tạm ứng", group: FORMS, keywords: "de nghi tam ung tien ke toan" },
+    TemplateInfo {
+        id: "vi.denghithanhtoan", name: "Giấy đề nghị thanh toán", group: FORMS, keywords: "de nghi thanh toan tien ke toan chung tu"
+    },
+    TemplateInfo { id: "vi.donxinviec", name: "Đơn xin việc", group: FORMS, keywords: "don xin viec ung tuyen tuyen dung" },
+    TemplateInfo { id: "vi.donthoiviec", name: "Đơn xin thôi việc", group: FORMS, keywords: "don xin thoi viec nghi viec" },
+    TemplateInfo { id: "vi.donxacnhan", name: "Đơn xin xác nhận", group: FORMS, keywords: "don xin xac nhan cu tru cong tac thu nhap" },
+    TemplateInfo { id: "vi.motacongviec", name: "Bản mô tả công việc", group: WORK, keywords: "mo ta cong viec jd tuyen dung vi tri" },
+    TemplateInfo { id: "vi.moiphongvan", name: "Thư mời phỏng vấn", group: WORK, keywords: "thu moi phong van tuyen dung ung vien" },
+    TemplateInfo { id: "vi.danhgia", name: "Phiếu đánh giá nhân viên", group: WORK, keywords: "phieu danh gia nhan vien kpi ket qua" },
+    TemplateInfo { id: "vi.chaohang", name: "Thư chào hàng", group: WORK, keywords: "thu chao hang gioi thieu san pham khach hang" },
 ];
 
 /// The template `name` (a [`CATALOG`] id), or `None` for a name that isn't one.
@@ -59,7 +72,18 @@ pub fn template(name: &str) -> Option<Document> {
         "vi.baocao" => bao_cao(w),
         "vi.giaygioithieu" => giay_gioi_thieu(w),
         "vi.donnghiphep" => don_nghi_phep(w),
-        _ => de_nghi_tam_ung(w),
+        "vi.denghitamung" => de_nghi_tam_ung(w),
+        "vi.chuongtrinh" => work::chuong_trinh(w),
+        "vi.bangiao" => work::ban_giao(w),
+        "vi.denghithanhtoan" => work::de_nghi_thanh_toan(w),
+        "vi.donxinviec" => work::don_xin_viec(w),
+        "vi.donthoiviec" => work::don_thoi_viec(w),
+        "vi.donxacnhan" => work::don_xac_nhan(w),
+        "vi.motacongviec" => work::mo_ta_cong_viec(w),
+        "vi.moiphongvan" => work::moi_phong_van(w),
+        "vi.danhgia" => work::danh_gia_nhan_vien(w),
+        "vi.chaohang" => work::chao_hang(w),
+        _ => return None,
     };
     d.body = body.into_iter().map(std::sync::Arc::new).collect();
     Some(d)
@@ -69,6 +93,8 @@ pub fn template(name: &str) -> Option<Document> {
 fn page() -> Document {
     crate::session::blank_document(&wordcraft_geom::Region::from_tag("vi-VN"))
 }
+
+mod work;
 
 // ---- Paragraphs
 
