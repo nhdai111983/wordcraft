@@ -181,11 +181,22 @@ fn step_badge(ui: &mut egui::Ui, n: usize, t: &Tokens) {
     ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, n.to_string(), semibold(12.0), t.on_accent);
 }
 
+/// A row of the box, or a column in a narrow window, where text wraps and the button goes under it.
+fn row<R>(ui: &mut egui::Ui, narrow: bool, add: impl FnOnce(&mut egui::Ui) -> R) {
+    if narrow {
+        crate::rtl::vertical(ui, add);
+    } else {
+        ui.horizontal(add);
+    }
+}
+
 /// The box's content: a headline, a card to a download with its button, the two steps that
 /// add the downloaded font (Add Font… beside the step that uses it), then the opt-out and Close.
 /// Returns true to close.
 pub(crate) fn body(app: &mut WordApp, ui: &mut egui::Ui, fonts: &[Row], dont_show: &mut bool) -> bool {
-    ui.set_width(520.0);
+    // NexusOffice: in a window narrower than the box, its text wraps and Download goes under it.
+    let narrow = crate::nexus_narrow::room(ui.ctx()) < 520.0;
+    crate::nexus_narrow::set_width(ui, 520.0);
     if fonts.is_empty() {
         ui.label(tl!("None of the fonts this document is missing can be downloaded free of charge from their publisher."));
         ui.add_space(8.0);
@@ -222,7 +233,7 @@ pub(crate) fn body(app: &mut WordApp, ui: &mut egui::Ui, fonts: &[Row], dont_sho
                 .inner_margin(egui::Margin::symmetric(14, 10))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
+                    row(ui, narrow, |ui| {
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 2.0;
                             // A label to a name: each is the document's own word, not interface text.
@@ -245,12 +256,17 @@ pub(crate) fn body(app: &mut WordApp, ui: &mut egui::Ui, fonts: &[Row], dont_sho
                                 ui.label(egui::RichText::new(limits).small().color(t.text_dim));
                             }
                         });
-                        ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), |ui| {
+                        let mut download = |ui: &mut egui::Ui| {
                             let tip = crate::i18n::fmt(tl!("Download from {publisher}"), &[("publisher", g.publisher)]);
                             if ui.add(crate::widgets::primary_button(ui, tl!("Download"))).on_hover_text(format!("{tip}\n{}", g.url)).clicked() {
                                 open_url = Some(g.url.to_string());
                             }
-                        });
+                        };
+                        if narrow {
+                            download(ui);
+                        } else {
+                            ui.with_layout(crate::rtl::far_side(ui, egui::Align::Center), download);
+                        }
                     });
                 });
             ui.add_space(6.0);
@@ -267,13 +283,15 @@ pub(crate) fn body(app: &mut WordApp, ui: &mut egui::Ui, fonts: &[Row], dont_sho
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             step_badge(ui, 1, &t);
-            ui.label(tl!("Download the font. If it comes as a .zip file, unpack it."));
+            row(ui, narrow, |ui| ui.label(tl!("Download the font. If it comes as a .zip file, unpack it.")));
         });
         ui.add_space(2.0);
         ui.horizontal(|ui| {
             step_badge(ui, 2, &t);
-            ui.label(tl!("Pick the font files:"));
-            add = ui.button(tl!("Add Font…")).clicked();
+            row(ui, narrow, |ui| {
+                ui.label(tl!("Pick the font files:"));
+                add = ui.button(tl!("Add Font…")).clicked();
+            });
         });
         let system = system_install_steps();
         if !system.is_empty() {
