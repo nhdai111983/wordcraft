@@ -742,11 +742,12 @@ pub fn style_gallery(app: &mut WordApp, ui: &mut Ui, state: &Value) {
     // NexusOffice, in the WPS strip: a tile is as wide as its style's name needs, within reason, and
     // the gallery turns to the page with the caret's style when that changes.
     let strip = crate::nexus_wps::compact(ui);
-    let widths: Vec<f32> = styles
+    let mut widths: Vec<f32> = styles
         .iter()
         .map(|(_, name)| if strip { style_tile_width(ui.painter().layout_no_wrap(name.clone(), regular(10.5), t.text).size().x) } else { STYLE_TILE })
         .collect();
-    let room = if strip { STRIP_GALLERY_W } else { visible as f32 * (STYLE_TILE + 2.0) };
+    let room =
+        if strip { crate::nexus_home_strip::gallery_room(ui, &mut widths, STYLE_TILE, STRIP_GALLERY_W) } else { visible as f32 * (STYLE_TILE + 2.0) };
     if strip {
         let seen_id = start_id.with("current");
         if ui.data(|d| d.get_temp::<String>(seen_id)).as_ref() != Some(&current) {
