@@ -803,7 +803,12 @@ pub fn style_gallery(app: &mut WordApp, ui: &mut Ui, state: &Value) {
         });
         if let Some(h) = tex {
             let sz = h.size_vec2() / ppp;
-            let ir = Rect::from_min_size(pos2(r.min.x + 3.0, r.min.y + 4.0), sz.min(vec2(68.0, sample_h)));
+            // NexusOffice: one plate across each tile, whatever the size of its sample: in the
+            // dark theme the page's colour stands out from the tile. The sample's margin gives it.
+            let plate = Rect::from_min_size(pos2(r.min.x + 3.0, r.min.y + 4.0), vec2(r.width() - 6.0, sample_h));
+            let blank = Rect::from_min_max(pos2(0.0, 0.0), pos2(0.0, 0.0));
+            ui.painter().with_clip_rect(r).image(h.id(), plate, blank, preview_tint(&t, dark_page));
+            let ir = Rect::from_min_size(plate.min, sz.min(plate.size()));
             let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2((ir.width() / sz.x).min(1.0), (ir.height() / sz.y).min(1.0)));
             ui.painter().with_clip_rect(r).image(h.id(), ir, uv, preview_tint(&t, dark_page));
         }

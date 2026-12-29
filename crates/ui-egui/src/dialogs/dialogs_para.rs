@@ -375,11 +375,11 @@ pub struct LineForm {
     pub sides: [bool; 5],
 }
 
-const TOP: usize = 0;
-const BOTTOM: usize = 1;
-const LEFT: usize = 2;
-const RIGHT: usize = 3;
-const BETWEEN: usize = 4;
+pub(super) const TOP: usize = 0;
+pub(super) const BOTTOM: usize = 1;
+pub(super) const LEFT: usize = 2;
+pub(super) const RIGHT: usize = 3;
+pub(super) const BETWEEN: usize = 4;
 
 const STYLES: [(BorderStyle, &str); 8] = [
     (BorderStyle::Single, "Single"),
@@ -661,22 +661,11 @@ fn lines(ui: &mut Ui, id: &str, l: &mut LineForm, theme: &[Rgb], fill: Option<Rg
         ui.add_space(8.0);
         crate::rtl::vertical(ui, |ui| {
             ui.label(egui::RichText::new(tl!("Preview")).font(semibold(12.5)));
-            if let Some(side) = preview(ui, l, fill, target) {
+            // NexusOffice: the sides are buttons with a picture, around the preview.
+            let on = l.sides;
+            if let Some(side) = super::nexus_border_sides::around(ui, &on, between, |ui| preview(ui, l, fill, target)) {
                 l.toggle(side);
             }
-            ui.horizontal_wrapped(|ui| {
-                ui.set_max_width(if between { 180.0 } else { 220.0 });
-                ui.spacing_mut().item_spacing.x = 2.0;
-                let mut sides = vec![(TOP, "Top"), (BOTTOM, "Bottom"), (LEFT, "Left"), (RIGHT, "Right")];
-                if between {
-                    sides.push((BETWEEN, "Between"));
-                }
-                for (i, n) in sides {
-                    if ui.selectable_label(l.sides.get(i).copied().unwrap_or(false), tl!(n)).clicked() {
-                        l.toggle(i);
-                    }
-                }
-            });
         });
     });
 }

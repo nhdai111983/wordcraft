@@ -111,6 +111,27 @@ pub(super) fn manage_styles(app: &mut WordApp, ui: &mut Ui, alphabetical: &mut b
     (app.dialog.is_some() || close_button(ui)) && leave(ui)
 }
 
+/// NexusOffice: the style a new one starts from, picked by the name the gallery shows.
+pub(super) fn base_style(app: &WordApp, ui: &mut Ui, base: &mut String, label: egui::Id) {
+    use wordcraft_doc::StyleKind::{Character, Paragraph};
+    let styles = app.session.doc.styles.styles.iter();
+    let mut styles: Vec<(String, &str)> = styles
+        .filter(|s| matches!(s.kind, Paragraph | Character) && (!s.hidden || s.name == *base))
+        .map(|s| (crate::i18n::style_name(s), s.name.as_str()))
+        .collect();
+    styles.sort_by_key(|(shown, _)| shown.to_lowercase());
+    let current = styles.iter().find(|(_, name)| *name == base.as_str()).map_or_else(|| base.clone(), |(shown, _)| shown.clone());
+    let field =
+        craft_ui::ComboBox::from_id_salt("new_style_base").icon(crate::nexus_combo::chevron).selected_text(current).width(220.0).show_ui(ui, |ui| {
+            for (shown, name) in styles {
+                if ui.selectable_label(name == base.as_str(), shown).clicked() {
+                    *base = name.to_owned();
+                }
+            }
+        });
+    field.response.labelled_by(label);
+}
+
 /// A style's description: its type, the formatting it sets and what it is based on.
 fn describe(st: &Value) -> String {
     let f = st.get("format").cloned().unwrap_or_default();
@@ -151,7 +172,7 @@ fn describe(st: &Value) -> String {
         parts.push(crate::i18n::fmt(tl!("Space after: {pt} pt"), &[("pt", &pt(x))]));
     }
     if let Some(b) = st.get("basedOn").and_then(Value::as_str) {
-        parts.push(crate::i18n::fmt(tl!("Based on: {style}"), &[("style", b)]));
+        parts.push(crate::i18n::fmt(tl!("Based on: {style}"), &[("style", &crate::i18n::builtin_style_name(b))]));
     }
     parts.join(", ")
 }

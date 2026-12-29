@@ -148,6 +148,12 @@ impl OrganizerForm {
     }
 }
 
+/// NexusOffice: a built-in style under the name the gallery shows. The other file is asked for it
+/// by the name it has there.
+fn shown_name(name: &str) -> String {
+    crate::i18n::builtin_style_name(name)
+}
+
 fn glyph(ty: &str) -> &'static str {
     match ty {
         "character" => "a",
@@ -187,7 +193,7 @@ pub fn organizer(app: &mut WordApp, ui: &mut Ui, f: &mut OrganizerForm) -> bool 
             list_frame(ui, "organizer_mine", &mut |ui| {
                 for st in &mine {
                     let id = s(st, "id");
-                    if crate::widgets::list_row(ui, f.left == id, format!("{}  {}", glyph(&s(st, "type")), s(st, "name"))).clicked() {
+                    if crate::widgets::list_row(ui, f.left == id, format!("{}  {}", glyph(&s(st, "type")), shown_name(&s(st, "name")))).clicked() {
                         f.left = id;
                         f.rename = None;
                     }
@@ -208,7 +214,7 @@ pub fn organizer(app: &mut WordApp, ui: &mut Ui, f: &mut OrganizerForm) -> bool 
             ui.label(egui::RichText::new(name).font(semibold(12.5))).on_hover_text(f.file.as_str());
             list_frame(ui, "organizer_other", &mut |ui| {
                 for (n, ty) in &f.other {
-                    if crate::widgets::list_row(ui, f.right == *n, format!("{}  {n}", glyph(ty))).clicked() {
+                    if crate::widgets::list_row(ui, f.right == *n, format!("{}  {}", glyph(ty), shown_name(n))).clicked() {
                         f.right = n.clone();
                     }
                 }

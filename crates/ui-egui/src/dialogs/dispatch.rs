@@ -1053,8 +1053,8 @@ fn new_style_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
             r.cell(|ui| ui.text_edit_singleline(name));
         });
         t.row(|r| {
-            r.cell(|ui| ui.label(tl!("Style based on:")));
-            r.cell(|ui| ui.text_edit_singleline(based_on));
+            let label = r.cell(|ui| ui.label(tl!("Style based on:")));
+            r.cell(|ui| super::styles::base_style(app, ui, based_on, label.id));
         });
     });
     ui.label(egui::RichText::new(tl!("The new style takes the formatting of the current paragraph.")).small().weak());
@@ -1073,10 +1073,19 @@ fn modify_style_dialog(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let Dialog::ModifyStyle { back, resume, id, name, font, size, bold, italic, color, before, after } = d else {
         return false;
     };
+    let builtin = app.session.doc.styles.get(id).is_some_and(|s| s.builtin);
     crate::rtl::Table::new("ms").columns(2).show(ui, |t| {
         t.row(|r| {
             let name_label = r.cell(|ui| ui.label(tl!("Name:")));
-            r.cell(|ui| ui.text_edit_singleline(name).labelled_by(name_label.id));
+            // NexusOffice: a built-in style keeps its name, shown as the gallery shows it.
+            r.cell(|ui| {
+                if builtin {
+                    let mut shown = crate::i18n::builtin_style_name(name);
+                    ui.add_enabled(false, egui::TextEdit::singleline(&mut shown)).labelled_by(name_label.id);
+                } else {
+                    ui.text_edit_singleline(name).labelled_by(name_label.id);
+                }
+            });
         });
         t.row(|r| {
             r.cell(|ui| ui.label(tl!("Font:")));
