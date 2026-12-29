@@ -190,6 +190,15 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
                 let x = if rtl { full.min.x + 0.5 } else { full.max.x - 0.5 };
                 ui.painter().vline(x, (full.min.y - 12.0)..=(full.max.y + 12.0), Stroke::new(1.0, line));
             }
+            // NexusOffice: the side menu every Nexus app has.
+            if look.bar.is_some() && !mac {
+                let back = nexus_page::side_menu(app, ui);
+                if back || (!app.file_dialog_open() && ui.input(|i| i.key_pressed(egui::Key::Escape))) {
+                    app.ui.backstage = false;
+                    app.canvas.want_focus = true;
+                }
+                return;
+            }
             let back = if mac {
                 // macOS (#222): the Backstage covers the title bar, so its top band is the title
                 // bar: the back button sits beside the traffic lights, centred with them and as far
@@ -302,31 +311,34 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
                 });
             });
         });
-    egui::CentralPanel::default().frame(egui::Frame::NONE.fill(look.page).inner_margin(egui::Margin::symmetric(0, 30))).show(ui, |ui| {
-        // The side padding sits inside the pages, so the scroll area reaches the window's edge.
-        let pad = egui::Frame::NONE.inner_margin(egui::Margin::symmetric(40, 0));
-        // The Print page fills the pane and scrolls its settings and its preview itself (#1156).
-        if app.ui.backstage_page == "print" {
-            pad.show(ui, |ui| crate::rtl::root(ui, |ui| export_page(app, ui)));
-            return;
-        }
-        // Full width, so the bar sits at the window's edge and the wheel works over the whole page (#5282).
-        egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
-            pad.show(ui, |ui| {
-                crate::rtl::root(ui, |ui| match app.ui.backstage_page.as_str() {
-                    "home" => home_page(app, ui),
-                    "new" => new_page(app, ui),
-                    "open" => open_page(app, ui),
-                    "saveAs" => save_as_page(app, ui),
-                    "info" => info_page(app, ui),
-                    "recover" => recovery_page(app, ui),
-                    "print" | "export" => export_page(app, ui),
-                    "options" => crate::options::page(app, ui),
-                    _ => home_page(app, ui),
+    egui::CentralPanel::default()
+        .frame(egui::Frame::NONE.fill(look.page).inner_margin(egui::Margin::symmetric(0, crate::nexus_file_page::PAGE_TOP as i8)))
+        .show(ui, |ui| {
+            // The side padding sits inside the pages, so the scroll area reaches the window's edge.
+            let pad = egui::Frame::NONE.inner_margin(egui::Margin::symmetric(crate::nexus_file_page::PAGE_X as i8, 0));
+            // The Print page fills the pane and scrolls its settings and its preview itself (#1156).
+            if app.ui.backstage_page == "print" {
+                pad.show(ui, |ui| crate::rtl::root(ui, |ui| export_page(app, ui)));
+                return;
+            }
+            // Full width, so the bar sits at the window's edge and the wheel works over the whole page (#5282).
+            egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
+                pad.show(ui, |ui| {
+                    crate::rtl::root(ui, |ui| match app.ui.backstage_page.as_str() {
+                        "home" if app.wps => nexus_page::home(app, ui),
+                        "home" => home_page(app, ui),
+                        "new" => new_page(app, ui),
+                        "open" => open_page(app, ui),
+                        "saveAs" => save_as_page(app, ui),
+                        "info" => info_page(app, ui),
+                        "recover" => recovery_page(app, ui),
+                        "print" | "export" => export_page(app, ui),
+                        "options" => crate::options::page(app, ui),
+                        _ => home_page(app, ui),
+                    })
                 })
-            })
+            });
         });
-    });
 }
 
 /// The recovery copies a window offers to restore: every copy but the one this session keeps
@@ -443,7 +455,7 @@ fn works_without_document(page: &str) -> bool {
 }
 
 fn heading(ui: &mut Ui, s: &str) {
-    ui.label(egui::RichText::new(tl!(s)).font(semibold(26.0)));
+    ui.label(egui::RichText::new(tl!(s)).font(semibold(24.0)));
     ui.add_space(16.0);
 }
 
@@ -565,11 +577,12 @@ fn new_page(app: &mut WordApp, ui: &mut Ui) {
     let found = matching_templates(&query);
     let (folder, personal) = personal_templates(app, ui);
     let personal_found = matching_personal(&query, &personal);
-    if found.is_empty() && personal_found.is_empty() {
+    let ours = app.wps && nexus_page::gallery(app, ui, &query);
+    if !ours && found.is_empty() && personal_found.is_empty() {
         ui.label(egui::RichText::new(tl!("No templates match your search.")).color(t.text_dim));
         return;
     }
-    if !found.is_empty() {
+    if !app.wps && !found.is_empty() {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(18.0, 18.0);
             for (label, template) in found {
@@ -1154,5 +1167,6 @@ fn export_page(app: &mut WordApp, ui: &mut Ui) {
     crate::print_page::export_formats(app, ui);
 }
 
+mod nexus_page;
 #[cfg(test)]
 mod tests;
