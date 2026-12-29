@@ -47,7 +47,7 @@ fn each_side_of_a_border_has_a_button_beside_its_edge() {
     assert!(on(&h, "Dưới") && !on(&h, "Trên"), "the button shows its state");
     click(&mut h, Role::Button, "OK");
     let session = &h.state().session;
-    let borders = session.doc.para_at(&session.sel.focus).and_then(|p| p.props.borders.clone()).expect("borders");
+    let borders = session.doc.para_at(&session.sel.focus).and_then(|p| p.props.borders).expect("borders");
     assert!(borders.bottom.is_some() && borders.top.is_none() && borders.left.is_none(), "{borders:?}");
 }
 
