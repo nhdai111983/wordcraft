@@ -123,7 +123,7 @@ impl ListForm {
             .styles
             .iter()
             .filter(|st| st.kind == wordcraft_doc::StyleKind::Paragraph && !st.hidden)
-            .map(|st| (st.id.clone(), st.name.clone()))
+            .map(|st| (st.id.clone(), crate::i18n::style_name(st)))
             .collect();
         styles.sort_by(|a, b| a.1.cmp(&b.1));
         ListForm { levels, level: 0, styles }

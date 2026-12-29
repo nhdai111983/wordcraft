@@ -12,6 +12,25 @@ use std::sync::LazyLock;
 
 /// (English key, Vietnamese).
 const ROWS: &[(&str, &str)] = &[
+    // The Field dialog's list.
+    ("Number of pages", "Tổng số trang"),
+    ("Today's date", "Ngày hôm nay"),
+    ("Time now", "Giờ hiện tại"),
+    ("File name", "Tên tệp"),
+    ("Figure or table number", "Số thứ tự hình, bảng"),
+    ("Date created", "Ngày tạo"),
+    ("Date last saved", "Ngày lưu lần cuối"),
+    ("Date last printed", "Ngày in lần cuối"),
+    ("Last saved by", "Người lưu lần cuối"),
+    ("Times saved", "Số lần lưu"),
+    ("Number of words", "Số từ"),
+    ("Number of characters", "Số ký tự"),
+    ("Section number", "Số phần"),
+    ("Pages in this section", "Số trang của phần này"),
+    ("Text of a bookmark", "Chữ tại dấu trang"),
+    ("Page of a bookmark", "Trang có dấu trang"),
+    ("Text of a style", "Chữ theo kiểu"),
+    ("Merge field", "Trường trộn thư"),
     // File › Home and New.
     ("See all templates ›", "Xem tất cả mẫu ›"),
     ("Personal documents", "Cá nhân"),

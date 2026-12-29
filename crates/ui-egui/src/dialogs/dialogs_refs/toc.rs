@@ -190,7 +190,12 @@ pub(super) fn toc_styles_ui(app: &mut WordApp, ui: &mut Ui, f: &mut TocForm, lev
     egui::ScrollArea::vertical().max_height(200.0).show(ui, |ui| {
         crate::widgets::compact_rows(ui);
         for l in 1..=9u8 {
-            let name = app.session.doc.styles.get(&format!("TOC{l}")).map(|s| s.name.clone()).unwrap_or_else(|| format!("TOC {l}"));
+            let name = app
+                .session
+                .doc
+                .styles
+                .get(&format!("TOC{l}"))
+                .map_or_else(|| crate::i18n::builtin_style_name(&format!("TOC {l}")), crate::i18n::style_name);
             ui.selectable_value(level, l, name);
         }
     });

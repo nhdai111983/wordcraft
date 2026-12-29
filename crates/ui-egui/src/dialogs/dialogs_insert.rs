@@ -14,6 +14,7 @@ use crate::theme::{Tokens, regular, semibold};
 mod columns;
 mod date_time;
 mod field;
+mod nexus_field_names;
 mod symbol;
 
 pub use columns::{ColumnsForm, DropCapForm};

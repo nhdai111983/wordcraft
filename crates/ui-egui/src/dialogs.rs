@@ -967,6 +967,9 @@ pub mod dialogs_ribbon;
 pub mod dialogs_smart_art;
 pub mod dialogs_table_style;
 pub mod dialogs_templates;
+mod nexus_border_sides;
+#[cfg(test)]
+mod nexus_choices_tests;
 #[cfg(test)]
 mod nexus_layout_tests;
 #[cfg(test)]

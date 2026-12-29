@@ -248,7 +248,11 @@ impl FieldForm {
         };
         self.style_switches.clear();
         if field_kind(name) == FieldKind::Date {
-            self.date_format = if name == "TIME" { "h:mm am/pm" } else { "M/d/yyyy" }.into();
+            // NexusOffice: the document's language writes dates its own way (dd/MM/yyyy).
+            let formats = super::date_time::formats_for(self.language);
+            let time = |format: &&&str| !format.contains('y') && format.contains('m');
+            let own = if name == "TIME" { formats.iter().find(time) } else { formats.first() };
+            self.date_format = own.copied().unwrap_or("M/d/yyyy").to_string();
         }
         self.code = self.instruction();
     }
@@ -385,9 +389,11 @@ pub(super) fn field_ui(app: &mut WordApp, ui: &mut Ui, f: &mut FieldForm) -> boo
             egui::Frame::new().stroke(Stroke::new(1.0, t.border)).inner_margin(2.0).show(ui, |ui| {
                 egui::ScrollArea::vertical().id_salt("field_names").max_height(230.0).auto_shrink([false, false]).show(ui, |ui| {
                     crate::widgets::compact_rows(ui);
-                    for (name, cat, _) in FIELDS {
-                        if (f.category == "(All)" || f.category == *cat) && crate::widgets::list_row(ui, f.name == *name, *name).clicked() {
-                            picked = Some(*name);
+                    // NexusOffice: by name, the common ones first; the code is in the tooltip.
+                    for (code, about) in super::nexus_field_names::in_category(&f.category) {
+                        let row = crate::widgets::list_row(ui, f.name == code, super::nexus_field_names::label(code));
+                        if row.on_hover_text(format!("{}\n{code}", tl!(about))).clicked() {
+                            picked = Some(code);
                         }
                     }
                 });
@@ -500,14 +506,15 @@ fn field_options(ui: &mut Ui, f: &mut FieldForm, t: &Tokens) {
         }
         FieldKind::Style => {
             ui.label(tl!("Style name:"));
-            craft_ui::ComboBox::from_id_salt("field_style").icon(crate::nexus_combo::chevron).selected_text(f.target.clone()).width(200.0).show_ui(
-                ui,
-                |ui| {
+            craft_ui::ComboBox::from_id_salt("field_style")
+                .icon(crate::nexus_combo::chevron)
+                .selected_text(crate::i18n::builtin_style_name(&f.target))
+                .width(200.0)
+                .show_ui(ui, |ui| {
                     for n in &f.styles {
-                        ui.selectable_value(&mut f.target, n.clone(), n);
+                        ui.selectable_value(&mut f.target, n.clone(), crate::i18n::builtin_style_name(n));
                     }
-                },
-            );
+                });
             ui.add_space(4.0);
             for (c, label) in STYLEREF_SWITCHES {
                 let mut on = f.style_switches.contains(*c);
