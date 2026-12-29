@@ -19,6 +19,7 @@
 use egui::{Align2, Color32, Id, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::json;
 
+use crate::nexus_home_strip as home_strip;
 use crate::nexus_tab_row::{CLOSER, GAP, Plan, Row, SEARCH_BUTTON, Step, Tab};
 use crate::theme::{Tokens, regular, semibold};
 use crate::{WordApp, icons};
@@ -557,26 +558,43 @@ fn strip(app: &mut WordApp, ui: &mut Ui, t: &Tokens, user_tabs: &[wordcraft_engi
             let key = Id::unique("nexus_wps_group_sizes").with((app.ui.tab.as_str(), crate::i18n::current().code()));
             let known: Vec<GroupSize> = ui.data(|d| d.get_temp(key)).unwrap_or_default();
             let full = ui.available_rect_before_wrap();
-            let places = place_groups(&known, full.width(), OVERFLOW_W);
+            let home = home_key(app);
+            let plan = home.and_then(|key| home_plan(ui, key, &known, full.width()));
+            let places = match &plan {
+                Some(plan) => plan.places.clone(),
+                None => place_groups(&known, full.width(), OVERFLOW_W),
+            };
             let in_menu = places.iter().position(|p| *p == Place::Menu);
             let room = if in_menu.is_some() { (full.width() - OVERFLOW_W).max(0.0) } else { full.width() };
             #[cfg(test)]
-            ui.data_mut(|d| d.insert_temp(tests::plan_id(), (known.clone(), places.clone(), room)));
+            {
+                let mut shown = known.clone();
+                for (n, w) in plan.iter().flat_map(|p| &p.widths) {
+                    if let Some(size) = shown.get_mut(*n) {
+                        size.whole = *w;
+                    }
+                }
+                ui.data_mut(|d| d.insert_temp(tests::plan_id(), (shown, places.clone(), room)));
+            }
             let content = Rect::from_min_size(full.min, vec2(room, full.height()));
             // Salted with the tab: every tab's controls keep their own state (a stack's rows).
             let builder = egui::UiBuilder::new().id_salt(("wps_strip", app.ui.tab.as_str())).max_rect(content);
             let mut row = ui.new_child(builder.layout(egui::Layout::left_to_right(egui::Align::Min)));
             row.set_clip_rect(content.intersect(ui.clip_rect()));
             row.spacing_mut().item_spacing = vec2(2.0, 2.0);
-            let gate = with_gate(ui.ctx(), Mode::Strip(places), || crate::ribbon::tab_groups(app, &mut row, user_tabs));
+            let gate = with_gate(ui.ctx(), Mode::Strip(places), || {
+                home_strip::with_plan(&ui.ctx().clone(), plan.as_ref().map(|p| p.drawn), || crate::ribbon::tab_groups(app, &mut row, user_tabs));
+            });
             let mut sizes = known;
             sizes.resize(gate.next, GroupSize::default());
             for (size, button) in sizes.iter_mut().zip(&gate.buttons) {
                 size.button = *button;
             }
-            for (size, w) in sizes.iter_mut().zip(&gate.widths) {
-                if let Some(w) = w {
-                    size.whole = *w;
+            // What a planned strip drew smaller than whole is kept apart.
+            let small = home.map(|key| note_home(ui, key, &gate, plan.as_ref())).unwrap_or_default();
+            for (n, (size, w)) in sizes.iter_mut().zip(&gate.widths).enumerate() {
+                if let Some(w) = w.filter(|_| !small.contains(&n)) {
+                    size.whole = w;
                 }
             }
             if ui.data(|d| d.get_temp::<Vec<GroupSize>>(key)).as_ref() != Some(&sizes) {
@@ -595,6 +613,89 @@ fn strip(app: &mut WordApp, ui: &mut Ui, t: &Tokens, user_tabs: &[wordcraft_engi
             let resp = resp.on_hover_text(tip);
             overflow_panel(app, ui, &resp, from, user_tabs);
         });
+}
+
+/// What the strip knows of the Home tab's groups beside their whole widths: their titles, and how
+/// wide Paragraph Tools and Editing are when small.
+#[derive(Clone, Default, PartialEq)]
+struct HomeStrip {
+    titles: Vec<String>,
+    small: [f32; 2],
+}
+
+/// How the Home strip is drawn this frame.
+struct HomePlan {
+    places: Vec<Place>,
+    drawn: (home_strip::Step, f32),
+    /// The groups drawn at a width of their own, and that width.
+    #[cfg(test)]
+    widths: Vec<(usize, f32)>,
+}
+
+/// Where [`HomeStrip`] is kept, on the Home tab.
+fn home_key(app: &WordApp) -> Option<Id> {
+    (app.ui.tab == "Home").then(|| Id::unique("nexus_wps_home_strip").with(crate::i18n::current().code()))
+}
+
+/// The plan for a Home strip `width` wide, once its groups have been measured; `None` when they
+/// have to fold instead, or the person's own ribbon lacks one of them or has groups after Voice.
+fn home_plan(ui: &Ui, key: Id, known: &[GroupSize], width: f32) -> Option<HomePlan> {
+    let home: HomeStrip = ui.data(|d| d.get_temp(key))?;
+    let at = |title: &str| home.titles.iter().position(|t| t == tl!(title));
+    let (tools, styles, editing, voice) = (at("Paragraph Tools")?, at("Styles")?, at("Editing")?, at("Voice")?);
+    let ours = home.titles.iter().skip(voice).all(|t| t == tl!("Voice") || t == tl!("Editor"));
+    if !ours || home.titles.len() != known.len() || known.iter().any(|g| g.whole <= 0.0 || !g.whole.is_finite()) {
+        return None;
+    }
+    let whole = |n: usize| known.get(n).map_or(0.0, |g| g.whole);
+    let gallery = home_strip::gallery_sizes(ui.ctx());
+    let changing = [tools, styles, editing];
+    let widths = home_strip::Widths {
+        fixed: (0..voice).filter(|n| !changing.contains(n)).map(whole).sum(),
+        tools: [whole(tools), home.small[0]],
+        editing: [whole(editing), home.small[1]],
+        tail: (voice..known.len()).map(whole).sum(),
+        gallery,
+        around: whole(styles) - gallery[1],
+    };
+    let drawn = home_strip::plan(&widths, width, OVERFLOW_W)?;
+    let in_menu = drawn.0 >= home_strip::Step::VoiceInMenu;
+    let places = (0..known.len()).map(|n| if in_menu && n >= voice { Place::Menu } else { Place::Whole }).collect();
+    Some(HomePlan {
+        places,
+        drawn,
+        #[cfg(test)]
+        widths: vec![
+            (tools, widths.tools[usize::from(drawn.0 >= home_strip::Step::SmallTools)]),
+            (editing, widths.editing[usize::from(drawn.0 >= home_strip::Step::SmallEditing)]),
+            (styles, widths.around + drawn.1),
+        ],
+    })
+}
+
+/// Remembers the Home groups a pass met; returns those it drew smaller than whole.
+fn note_home(ui: &Ui, key: Id, gate: &Gate, plan: Option<&HomePlan>) -> Vec<usize> {
+    use home_strip::Step;
+    let old: HomeStrip = ui.data(|d| d.get_temp(key)).unwrap_or_default();
+    let mut new = HomeStrip { titles: gate.titles.clone(), small: old.small };
+    let at = |title: &str| gate.titles.iter().position(|t| t == tl!(title));
+    let step = plan.map_or(Step::Whole, |p| p.drawn.0);
+    let mut small = Vec::new();
+    for (i, (title, from)) in [("Paragraph Tools", Step::SmallTools), ("Editing", Step::SmallEditing)].into_iter().enumerate() {
+        if let Some(n) = at(title).filter(|_| step >= from) {
+            small.push(n);
+            if let (Some(slot), Some(Some(w))) = (new.small.get_mut(i), gate.widths.get(n)) {
+                *slot = *w;
+            }
+        }
+    }
+    // The gallery's width follows the plan, not the other way round.
+    small.extend(at("Styles").filter(|_| plan.is_some()));
+    if new != old {
+        ui.data_mut(|d| d.insert_temp(key, new));
+        ui.ctx().request_repaint();
+    }
+    small
 }
 
 /// Where the "…" panel was drawn last frame, while it is open: (its tab, its rect).
@@ -724,6 +825,8 @@ struct Gate {
     next: usize,
     widths: Vec<Option<f32>>,
     buttons: Vec<f32>,
+    /// The groups' titles, as shown.
+    titles: Vec<String>,
     /// A stack in the group being drawn is still finding its layout, so the group's width this
     /// frame isn't its width: it is recorded as unknown (and the group drawn again).
     unsettled: bool,
@@ -731,7 +834,7 @@ struct Gate {
 
 impl Gate {
     fn new(mode: Mode) -> Self {
-        Self { mode, next: 0, widths: Vec::new(), buttons: Vec::new(), unsettled: false }
+        Self { mode, next: 0, widths: Vec::new(), buttons: Vec::new(), titles: Vec::new(), unsettled: false }
     }
 }
 
@@ -881,6 +984,7 @@ pub(crate) fn group_begin(ui: &Ui, title: &str) -> Option<Slot> {
         Mode::Menu { from } => (n >= *from).then_some(Slot::Menu(n)),
     };
     gate.buttons.push(crate::widgets::collapsed_width(ui, title));
+    gate.titles.push(title.to_owned());
     ui.data_mut(|d| d.insert_temp(gate_id(), gate));
     slot
 }
@@ -1353,12 +1457,12 @@ mod tests {
     #[test]
     fn a_group_without_room_is_one_button_that_opens_its_commands() {
         if let Some(vi) = crate::i18n::Lang::from_code("vi").filter(|_| crate::i18n::catalogs_embedded()) {
-            let h = harness((1600.0, 900.0), "vi", |_| {});
+            let h = harness((1180.0, 900.0), "vi", |_| {});
             let name = crate::i18n::tr(vi, "Editing");
-            assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, name).is_some(), "{name} is on the strip at 1600 pt");
+            assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, name).is_some(), "{name} is on the strip at 1180 pt");
         }
-        let mut h = harness((1600.0, 900.0), "en", |_| {});
-        assert!(h.query_by_label("Select").is_none(), "Editing does not fit whole at 1600 pt");
+        let mut h = harness((1180.0, 900.0), "en", |_| {});
+        assert!(h.query_by_label("Select").is_none(), "Editing does not fit at 1180 pt");
         let button = |h: &H| h.get_by_role_and_label(egui::accesskit::Role::Button, "Editing").rect();
         let r = button(&h);
         assert!(strip_rows(&h).contains(&r.min.y) && strip_rows(&h).contains(&r.max.y) && r.height() > 40.0, "a large button on the strip: {r:?}");

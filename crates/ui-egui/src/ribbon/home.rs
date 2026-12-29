@@ -406,7 +406,10 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
     // Advanced paragraph tools (#5043): conversions and cleanup over the selection, or the
     // whole document with Ctrl+A first (the commands take `scope: "all"` for that as well).
     group(ui, "Paragraph Tools", None, app, |ui, app| {
-        menu_button(ui, app, crate::widgets::MenuButtonOptions::new("pilcrow", Some("Paragraph\nTools"), "Paragraph Tools", true, ""), |ui, app| {
+        // NexusOffice: an icon alone on a strip that needs the room (`nexus_home_strip`).
+        let whole = crate::nexus_home_strip::step(ui) < crate::nexus_home_strip::Step::SmallTools;
+        let label = whole.then_some("Paragraph\nTools");
+        menu_button(ui, app, crate::widgets::MenuButtonOptions::new("pilcrow", label, "Paragraph Tools", whole, ""), |ui, app| {
             mi(ui, app, "Split Lines into Paragraphs", "para.convertBreaks", json!({}));
             mi(ui, app, "Add Blank Paragraphs Between", "para.blankBetween", json!({}));
             mi(ui, app, "Separate Paragraphs", "para.separateParagraphs", json!({}));
@@ -435,23 +438,11 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
     group(ui, "Editing", None, app, |ui, app| {
         // NexusOffice WPS layout: Find and Replace and Select as large buttons, as in its mockup.
         if app.wps {
-            let find_label = super::common::two_lines(tl!("Find and Replace"));
-            menu_button(
-                ui,
-                app,
-                crate::widgets::MenuButtonOptions::new("find", Some(&find_label), "Find and Replace", true, "edit.find"),
-                |ui, app| {
-                    mi(ui, app, "Find", "edit.find", json!({}));
-                    mi(ui, app, "Replace", "ui.dialog", json!({"name": "replace"}));
-                    mi(ui, app, "Advanced Find…", "edit.advancedFind", json!({}));
-                    mi(ui, app, "Go To…", "ui.dialog", json!({"name": "goto"}));
-                },
-            );
-            menu_button(ui, app, crate::widgets::MenuButtonOptions::new("select", Some("Select"), "Select", true, "select.all"), |ui, app| {
-                mi(ui, app, "Select All", "select.all", json!({}));
-                mi(ui, app, "Select Paragraph", "select.paragraph", json!({}));
-                mi(ui, app, "Select Sentence", "select.sentence", json!({}));
-            });
+            if crate::nexus_home_strip::step(ui) < crate::nexus_home_strip::Step::SmallEditing {
+                find_and_select(ui, app, true);
+            } else {
+                stack(ui, |ui| find_and_select(ui, app, false));
+            }
             return;
         }
         stack(ui, |ui| {
@@ -474,5 +465,22 @@ pub(super) fn home(app: &mut WordApp, ui: &mut Ui) {
     });
     group(ui, "Editor", None, app, |ui, app| {
         big(ui, app, "editor", "Editor", "review.spelling", json!({}), false);
+    });
+}
+
+/// Find and Replace and Select, large as in the mockup or small in two rows.
+fn find_and_select(ui: &mut Ui, app: &mut WordApp, large: bool) {
+    let two_lines = super::common::two_lines(tl!("Find and Replace"));
+    let find_label = if large { two_lines.as_str() } else { "Find and Replace" };
+    menu_button(ui, app, crate::widgets::MenuButtonOptions::new("find", Some(find_label), "Find and Replace", large, "edit.find"), |ui, app| {
+        mi(ui, app, "Find", "edit.find", json!({}));
+        mi(ui, app, "Replace", "ui.dialog", json!({"name": "replace"}));
+        mi(ui, app, "Advanced Find…", "edit.advancedFind", json!({}));
+        mi(ui, app, "Go To…", "ui.dialog", json!({"name": "goto"}));
+    });
+    menu_button(ui, app, crate::widgets::MenuButtonOptions::new("select", Some("Select"), "Select", large, "select.all"), |ui, app| {
+        mi(ui, app, "Select All", "select.all", json!({}));
+        mi(ui, app, "Select Paragraph", "select.paragraph", json!({}));
+        mi(ui, app, "Select Sentence", "select.sentence", json!({}));
     });
 }
