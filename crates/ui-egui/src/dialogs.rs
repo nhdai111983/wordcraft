@@ -969,6 +969,8 @@ pub mod dialogs_table_style;
 pub mod dialogs_templates;
 #[cfg(test)]
 mod nexus_layout_tests;
+#[cfg(test)]
+mod nexus_narrow_tests;
 pub mod nexus_numbering_value;
 #[cfg(test)]
 mod tests;
