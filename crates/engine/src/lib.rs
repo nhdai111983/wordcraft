@@ -16,6 +16,7 @@ mod io_ext;
 pub mod keymap;
 pub(crate) mod locale;
 pub mod math_gallery;
+mod nexus_merge_vi;
 pub mod nexus_samples_vi;
 pub mod nexus_templates_vi;
 pub mod nexus_vi;
