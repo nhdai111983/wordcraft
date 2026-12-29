@@ -12,6 +12,10 @@ use std::sync::LazyLock;
 
 /// (English key, Vietnamese).
 const ROWS: &[(&str, &str)] = &[
+    // File › Home and New.
+    ("See all templates ›", "Xem tất cả mẫu ›"),
+    ("Personal documents", "Cá nhân"),
+    ("Other samples", "Mẫu khác"),
     // Display for Review and Set Numbering Value (2026-12-26).
     ("Simple Markup", "Đánh dấu đơn giản"),
     ("Continue Numbering", "Đánh số tiếp"),
