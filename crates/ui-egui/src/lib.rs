@@ -62,6 +62,7 @@ mod nexus_button_row;
 mod nexus_changes_pane;
 mod nexus_combo;
 mod nexus_file_changed;
+mod nexus_file_page;
 mod nexus_narrow;
 mod nexus_para_sort;
 mod nexus_repaired;
