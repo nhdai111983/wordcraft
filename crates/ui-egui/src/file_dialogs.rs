@@ -409,9 +409,11 @@ impl WordApp {
     /// status bar while Backstage is open, so that page was otherwise left with nothing to explain
     /// a failed write (no permission, disk full, a bad path).
     fn fail_save_as(&mut self, error: &str) {
-        self.status_error(error);
+        // NexusOffice: a save that failed says that the work is still there and what to do.
+        let said = crate::i18n::shown_save_error(None, error);
+        self.status(said.clone());
         if let Some(ctx) = self.ctx.clone() {
-            ctx.data_mut(|d| d.insert_temp(crate::backstage::save_as_error_id(), crate::i18n::shown_error(error)));
+            ctx.data_mut(|d| d.insert_temp(crate::backstage::save_as_error_id(), said));
         }
     }
 

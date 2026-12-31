@@ -511,6 +511,7 @@ const ROWS: &[(&str, &str)] = &[
     ("Couldn't complete that ({error})", "Không thực hiện được thao tác này ({error})"),
     ("Not available right now ({reason})", "Hiện không khả dụng ({reason})"),
     ("{reason} (system error {code})", "{reason} (mã lỗi hệ thống {code})"),
+    ("AutoSave is off until then.", "Tự động lưu tạm tắt cho tới lúc đó."),
     ("System error: {error}", "Lỗi hệ thống: {error}"),
     ("the file can't be found", "không tìm thấy tệp"),
     ("the folder can't be found", "không tìm thấy thư mục"),

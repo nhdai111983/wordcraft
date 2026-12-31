@@ -105,10 +105,13 @@ impl WordApp {
     /// the message, the prompt answer's error.
     pub(crate) fn save_failed(&mut self, error: &str, then: String, params: Value, document: u64) -> String {
         let name = self.prompt_name();
-        let message = i18n::fmt(
-            tl!("Couldn't save {name}, so it is still open and nothing was lost: {error}"),
-            &[("name", &name), ("error", &i18n::shown_error(error))],
-        );
+        // NexusOffice: with what to do, when the drive or the folder is why.
+        let message = i18n::save_failed(None, error).unwrap_or_else(|| {
+            i18n::fmt(
+                tl!("Couldn't save {name}, so it is still open and nothing was lost: {error}"),
+                &[("name", &name), ("error", &i18n::shown_error(error))],
+            )
+        });
         log::error!("save from the Save Changes prompt failed: {error}");
         self.prompt_again(message, then, params, document)
     }
@@ -461,10 +464,14 @@ impl WordApp {
             if let Err(e) = self.session.run("file.save", &json!({"ifUnchanged": true})) {
                 log::warn!("AutoSave failed: {e}");
                 self.autosave_path = None;
-                self.status(i18n::fmt(
-                    tl!("AutoSave failed: {error}. Save the document to turn AutoSave back on."),
-                    &[("error", &i18n::shown_error(&e.to_string()))],
-                ));
+                let e = e.to_string();
+                // NexusOffice: with what to do, when the drive or the folder is why.
+                self.status(match i18n::save_failed(None, &e) {
+                    Some(said) => format!("{said} {}", tl!("AutoSave is off until then.")),
+                    None => {
+                        i18n::fmt(tl!("AutoSave failed: {error}. Save the document to turn AutoSave back on."), &[("error", &i18n::shown_error(&e))])
+                    }
+                });
             }
         }
     }
