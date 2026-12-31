@@ -483,6 +483,26 @@ pub fn shown_save_error(name: Option<&str>, e: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::{Lang, catalogs_embedded, set_current};
+
+    /// Save on a drive that is gone: the status bar says what to do.
+    #[test]
+    fn a_save_where_the_folder_is_gone_says_what_to_do() {
+        if !catalogs_embedded() {
+            return;
+        }
+        in_vietnamese(|| {
+            let session = wordcraft_engine::Session::new(wordcraft_doc::Document::from_text("Nội dung"));
+            let mut app = crate::WordApp::new(session, crate::Services::default());
+            let gone = std::env::temp_dir().join(format!("nexus-no-such-{}", std::process::id())).join("Báo cáo.docx");
+            for id in ["file.save", "file.saveAs"] {
+                assert!(app.run(id, serde_json::json!({"path": gone.to_string_lossy()})).is_err());
+                let said = app.status_msg.as_ref().map(|(said, _)| said.clone()).unwrap_or_default();
+                assert!(said.starts_with("Chưa lưu được “Báo cáo.docx”: không thấy thư mục"), "{id}: {said}");
+            }
+            assert_eq!(tr(current(), "Save As…"), "Lưu thành…", "the command is named as in the menus");
+        });
+    }
 
     /// Whoever pressed Save is told that it isn't saved, why, that the work is still there, and
     /// what to do, whichever system says so in whatever language.
@@ -526,7 +546,6 @@ mod tests {
             None
         );
     }
-    use crate::i18n::{Lang, catalogs_embedded, set_current};
 
     /// Runs `f` with the interface in Vietnamese, then puts English back.
     fn in_vietnamese(f: impl FnOnce()) {
