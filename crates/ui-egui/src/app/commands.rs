@@ -343,9 +343,19 @@ impl WordApp {
         }
         self.after_command(id);
         if let Err(e) = &r {
-            self.status_error(e);
+            self.command_failed(id, e);
         }
         r
+    }
+
+    /// NexusOffice: the status bar says why command `id` failed; for a save, also that the work is
+    /// still there and what to do.
+    fn command_failed(&mut self, id: &str, e: &str) {
+        if matches!(id, "file.save" | "file.saveAs") {
+            self.status_failed_save(e);
+        } else {
+            self.status_error(e);
+        }
     }
 
     /// Web: store a font added from bytes, or forget the removed ones ([`Services::store_font`]).

@@ -61,6 +61,7 @@ pub mod nexus;
 mod nexus_button_row;
 mod nexus_changes_pane;
 mod nexus_combo;
+mod nexus_failed_save;
 mod nexus_file_changed;
 mod nexus_file_page;
 mod nexus_home_strip;

@@ -409,10 +409,151 @@ fn matched<'t, 's>(template: &'t str, s: &'s str) -> Option<Vec<(&'t str, &'s st
     left.is_empty().then_some(out)
 }
 
+/// How [`save_failed`]'s sentence begins.
+const NOT_SAVED: &str = "Chưa lưu được";
+
+/// Whether `message` is one [`save_failed`] made.
+pub fn is_failed_save(message: &str) -> bool {
+    message.starts_with(NOT_SAVED)
+}
+
+/// Why a save can't be made, when the person can do something about it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SaveTrouble {
+    NoFolder,
+    Full,
+    Denied,
+    Busy,
+}
+
+impl SaveTrouble {
+    /// What the system's error `code` means for a save: other numbers on Windows than elsewhere.
+    fn of(code: i64, windows: bool) -> Option<Self> {
+        Some(match (windows, code) {
+            // The folder, the drive or the network place it is on is gone.
+            (true, 2 | 3 | 15 | 20 | 21 | 53 | 55 | 59 | 64 | 67 | 121 | 1167 | 1222 | 1231 | 1232) | (false, 2 | 6 | 19) => Self::NoFolder,
+            (true, 39 | 112) | (false, 28) => Self::Full,
+            (true, 5 | 19) | (false, 1 | 13 | 30) => Self::Denied,
+            (true, 32 | 33 | 1224) | (false, 16 | 26) => Self::Busy,
+            _ => return None,
+        })
+    }
+
+    /// Why, and what to do. The commands are named as this app's menus name them.
+    fn words(self) -> (&'static str, &'static str) {
+        match self {
+            Self::NoFolder => {
+                ("không thấy thư mục chứa tệp. Có thể USB đã rút hoặc mất kết nối mạng", "cắm lại rồi bấm Lưu, hoặc dùng Lưu thành để lưu chỗ khác")
+            }
+            Self::Full => ("ổ đĩa đã đầy", "xóa bớt tệp rồi bấm Lưu, hoặc dùng Lưu thành để lưu sang ổ khác"),
+            Self::Denied => ("không được phép ghi vào thư mục này", "dùng Lưu thành để lưu chỗ khác"),
+            Self::Busy => ("tệp đang mở ở chương trình khác", "đóng tệp ở đó rồi bấm Lưu, hoặc dùng Lưu thành để lưu chỗ khác"),
+        }
+    }
+}
+
+/// What a save of the file `name` that failed with `error` says in Vietnamese: that it isn't
+/// saved, why, that the document is still there, and what to do. `None` for an error the person
+/// can't act on, which is said as any other. Without a `name` the file is the one `error` starts
+/// with (`{path}: {the system's words} (os error N)`).
+pub fn save_failed(name: Option<&str>, error: &str) -> Option<String> {
+    if current().code() != "vi" {
+        return None;
+    }
+    said_of_save(name, error, cfg!(windows))
+}
+
+fn said_of_save(name: Option<&str>, error: &str, windows: bool) -> Option<String> {
+    let at = error.rfind("(os error ")?;
+    let (before, rest) = (error.get(..at)?, error.get(at + "(os error ".len()..)?);
+    let (code, after) = rest.split_once(')')?;
+    // The writer adds advice of its own to a refusal, in place of which this says what to do. Any
+    // other addition (where a copy was kept, a macOS setting) has to be read.
+    let advice = [". Nexus Docs can't create files in this folder. Use Save As", ". This folder doesn't let Nexus Docs create the temporary file"];
+    let known = advice.iter().any(|known| after.starts_with(known)) && !after.contains("System Settings");
+    if !(known || after.trim_matches(['.', ' ']).is_empty()) {
+        return None;
+    }
+    let (why, what_now) = SaveTrouble::of(code.trim().parse().ok()?, windows)?.words();
+    log::warn!("a save failed: {error}");
+    let path = name.or_else(|| before.rfind(": ").and_then(|end| before.get(..end))).unwrap_or_default();
+    // Either separator: a Windows path is written with `\` whatever system reads the message.
+    let file = path.rsplit(['/', '\\']).next().unwrap_or_default().trim();
+    let file = if file.is_empty() { String::new() } else { format!(" “{file}”") };
+    Some(format!("{NOT_SAVED}{file}: {why}. Tài liệu vẫn đang mở: {what_now}."))
+}
+
+/// [`shown_error`] for a save of the file `name`: [`save_failed`]'s words when it has some.
+pub fn shown_save_error(name: Option<&str>, e: &str) -> String {
+    save_failed(name, e).unwrap_or_else(|| shown_error(e))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::i18n::{Lang, catalogs_embedded, set_current};
+
+    /// Save on a drive that is gone: the status bar says what to do.
+    #[test]
+    fn a_save_where_the_folder_is_gone_says_what_to_do() {
+        if !catalogs_embedded() {
+            return;
+        }
+        in_vietnamese(|| {
+            let session = wordcraft_engine::Session::new(wordcraft_doc::Document::from_text("Nội dung"));
+            let mut app = crate::WordApp::new(session, crate::Services::default());
+            let gone = std::env::temp_dir().join(format!("nexus-no-such-{}", std::process::id())).join("Báo cáo.docx");
+            for id in ["file.save", "file.saveAs"] {
+                assert!(app.run(id, serde_json::json!({"path": gone.to_string_lossy()})).is_err());
+                let said = app.status_msg.as_ref().map(|(said, _)| said.clone()).unwrap_or_default();
+                assert!(said.starts_with("Chưa lưu được “Báo cáo.docx”: không thấy thư mục"), "{id}: {said}");
+            }
+            assert_eq!(tr(current(), "Save As…"), "Lưu thành…", "the command is named as in the menus");
+        });
+    }
+
+    /// Whoever pressed Save is told that it isn't saved, why, that the work is still there, and
+    /// what to do, whichever system says so in whatever language.
+    #[test]
+    fn a_failed_save_says_why_and_what_to_do() {
+        let says = |code: i64, windows: bool| said_of_save(None, &format!("C:\\Sổ sách\\Sổ quỹ.docx: Lỗi. (os error {code})"), windows);
+        for (codes, windows, why, what_now) in [
+            (&[2, 3, 15, 21, 53, 55, 64, 67, 1167, 1222][..], true, "không thấy thư mục", "cắm lại"),
+            (&[2], false, "không thấy thư mục", "cắm lại"),
+            (&[39, 112], true, "đã đầy", "xóa bớt"),
+            (&[28], false, "đã đầy", "xóa bớt"),
+            (&[5, 19], true, "không được phép ghi", "Lưu thành"),
+            (&[1, 13, 30], false, "không được phép ghi", "Lưu thành"),
+            (&[32, 33], true, "chương trình khác", "đóng tệp"),
+        ] {
+            for &code in codes {
+                let said = says(code, windows).unwrap_or_else(|| panic!("{code} says nothing"));
+                assert!(said.starts_with("Chưa lưu được “Sổ quỹ.docx”: "), "{said}");
+                assert!(said.contains("Tài liệu vẫn đang mở") && said.contains("Lưu thành"), "{said}");
+                assert!(said.contains(why) && said.contains(what_now), "{code}: {said}");
+            }
+        }
+        assert_eq!(says(9999, true), None, "said as any other error");
+        assert_eq!(said_of_save(None, "Sorting isn't allowed", false), None);
+        assert!(said_of_save(Some("/a/b.docx"), "No such file (os error 2)", false).is_some_and(|said| said.contains("“b.docx”")));
+    }
+
+    /// The writer's own advice makes way for what to do; what has to be read stays.
+    #[test]
+    fn a_failed_save_keeps_what_the_writer_alone_knows() {
+        let says = |after: &str| said_of_save(None, &format!("/a/b.docx: Permission denied (os error 13){after}"), false);
+        assert!(says(". Nexus Docs can't create files in this folder. Use Save As to save the document in another folder, or get write access to this folder, then save again.").is_some());
+        assert_eq!(
+            says(". The network share removed the old file and did not take the new one. A complete copy of the document was kept at `/a/.tmp`"),
+            None
+        );
+        assert_eq!(
+            says(
+                ". Nexus Docs can't create files in this folder. Use Save As to save the document in another folder, or allow Nexus Docs to use this folder in System Settings › Privacy & Security › Files and Folders, then save again."
+            ),
+            None
+        );
+    }
 
     /// Runs `f` with the interface in Vietnamese, then puts English back.
     fn in_vietnamese(f: impl FnOnce()) {
