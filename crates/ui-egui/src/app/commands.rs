@@ -352,7 +352,7 @@ impl WordApp {
     /// still there and what to do.
     fn command_failed(&mut self, id: &str, e: &str) {
         if matches!(id, "file.save" | "file.saveAs") {
-            self.status(i18n::shown_save_error(None, e));
+            self.status_failed_save(e);
         } else {
             self.status_error(e);
         }

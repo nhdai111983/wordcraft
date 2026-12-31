@@ -1103,6 +1103,10 @@ pub fn status_bar(app: &mut WordApp, ui: &mut Ui) {
                             said.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, msg.as_str()));
                             ui.ctx().accesskit_node_builder(status_message_id(), |node| node.set_live(egui::accesskit::Live::Polite));
                             paint_text(ui.painter(), rect.left_center(), Align2::LEFT_CENTER, &msg_shown, &font, track, t.accent_text);
+                            // NexusOffice: a failed save says at its end what to do.
+                            if msg_shown != *msg {
+                                crate::nexus_failed_save::show_whole(ui.ctx(), msg, rect.left(), ui.max_rect());
+                            }
                             ui.allocate_space(vec2(w + 1.0, TypeRung::Caption.line_height()));
                         }
                     }

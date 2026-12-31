@@ -409,6 +409,14 @@ fn matched<'t, 's>(template: &'t str, s: &'s str) -> Option<Vec<(&'t str, &'s st
     left.is_empty().then_some(out)
 }
 
+/// How [`save_failed`]'s sentence begins.
+const NOT_SAVED: &str = "Chưa lưu được";
+
+/// Whether `message` is one [`save_failed`] made.
+pub fn is_failed_save(message: &str) -> bool {
+    message.starts_with(NOT_SAVED)
+}
+
 /// Why a save can't be made, when the person can do something about it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SaveTrouble {
@@ -472,7 +480,7 @@ fn said_of_save(name: Option<&str>, error: &str, windows: bool) -> Option<String
     // Either separator: a Windows path is written with `\` whatever system reads the message.
     let file = path.rsplit(['/', '\\']).next().unwrap_or_default().trim();
     let file = if file.is_empty() { String::new() } else { format!(" “{file}”") };
-    Some(format!("Chưa lưu được{file}: {why}. Tài liệu vẫn đang mở: {what_now}."))
+    Some(format!("{NOT_SAVED}{file}: {why}. Tài liệu vẫn đang mở: {what_now}."))
 }
 
 /// [`shown_error`] for a save of the file `name`: [`save_failed`]'s words when it has some.

@@ -466,12 +466,13 @@ impl WordApp {
                 self.autosave_path = None;
                 let e = e.to_string();
                 // NexusOffice: with what to do, when the drive or the folder is why.
-                self.status(match i18n::save_failed(None, &e) {
-                    Some(said) => format!("{said} {}", tl!("AutoSave is off until then.")),
-                    None => {
-                        i18n::fmt(tl!("AutoSave failed: {error}. Save the document to turn AutoSave back on."), &[("error", &i18n::shown_error(&e))])
-                    }
-                });
+                match i18n::save_failed(None, &e) {
+                    Some(said) => self.status_long(format!("{said} {}", tl!("AutoSave is off until then."))),
+                    None => self.status(i18n::fmt(
+                        tl!("AutoSave failed: {error}. Save the document to turn AutoSave back on."),
+                        &[("error", &i18n::shown_error(&e))],
+                    )),
+                }
             }
         }
     }
