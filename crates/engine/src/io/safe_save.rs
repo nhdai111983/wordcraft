@@ -201,8 +201,11 @@ const BUSY_WAIT: std::time::Duration = std::time::Duration::from_millis(120);
 
 /// A file in use for the moment: EBUSY from a Samba share on Linux or macOS, a sharing or lock
 /// violation on Windows (a virus scanner or a backup reading the file).
-fn is_busy(e: &io::Error) -> bool {
-    e.kind() == io::ErrorKind::ResourceBusy || (cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33)))
+///
+/// NexusOffice: on Windows also "access denied" (5), which is what replacing a file another program
+/// has open is refused with. Elsewhere those numbers mean other things.
+fn is_busy(e: &io::Error, windows: bool) -> bool {
+    e.kind() == io::ErrorKind::ResourceBusy || (windows && matches!(e.raw_os_error(), Some(5 | 32 | 33)))
 }
 
 /// Whether the file at `path` is gone. For a moment the system can go on listing a file that a
@@ -229,6 +232,10 @@ trait Share {
     fn link(&self, from: &Path, to: &Path) -> io::Result<()>;
     fn is_gone(&self, path: &Path) -> bool;
     fn wait(&self);
+    /// Whether errors have Windows' numbers.
+    fn windows(&self) -> bool {
+        cfg!(windows)
+    }
 }
 
 struct RealShare;
@@ -314,7 +321,7 @@ impl Temporary {
                     self.committed = true;
                     return Ok(meta);
                 }
-                Err(e) if is_busy(&e) && tries < BUSY_RETRIES && !share.is_gone(destination) => {
+                Err(e) if is_busy(&e, share.windows()) && tries < BUSY_RETRIES && !share.is_gone(destination) => {
                     tries += 1;
                     share.wait();
                 }
@@ -399,9 +406,11 @@ mod tests {
         }
     }
 
-    /// A share that refuses to replace the file `refusals` times with EBUSY, and may delete the
-    /// old one while it does.
+    /// A share that refuses to replace the file `refusals` times with EBUSY (or `code`, as Windows
+    /// or another system numbers it), and may delete the old one while it does.
     struct BusyShare {
+        code: Option<i32>,
+        windows: bool,
         refusals: std::cell::Cell<u32>,
         deletes: bool,
         /// The share can link a file (put it in place only where there is none).
@@ -419,7 +428,7 @@ mod tests {
             if self.deletes {
                 fs::remove_file(to)?;
             }
-            Err(io::Error::from(io::ErrorKind::ResourceBusy))
+            Err(self.code.map_or_else(|| io::Error::from(io::ErrorKind::ResourceBusy), io::Error::from_raw_os_error))
         }
         fn link(&self, from: &Path, to: &Path) -> io::Result<()> {
             if self.links { fs::hard_link(from, to) } else { Err(io::Error::from(io::ErrorKind::Unsupported)) }
@@ -429,6 +438,9 @@ mod tests {
         }
         fn wait(&self) {
             self.waits.set(self.waits.get() + 1);
+        }
+        fn windows(&self) -> bool {
+            self.windows
         }
     }
 
@@ -447,7 +459,7 @@ mod tests {
     }
 
     fn busy(refusals: u32, deletes: bool, links: bool) -> BusyShare {
-        BusyShare { refusals: refusals.into(), deletes, links, waits: 0.into() }
+        BusyShare { code: None, windows: cfg!(windows), refusals: refusals.into(), deletes, links, waits: 0.into() }
     }
 
     /// Upstream #4931: a file that is busy for a moment takes the save; one that stays busy keeps
@@ -464,6 +476,28 @@ mod tests {
         assert_eq!(saved.map_err(|e| e.kind()), Err(io::ErrorKind::ResourceBusy));
         assert_eq!(file.as_deref(), Some(&b"Original."[..]));
         assert!(left.is_empty() && share.waits.get() <= BUSY_RETRIES, "it gives up, and cleans up");
+    }
+
+    /// NexusOffice: Windows refuses to replace a file another program has open with "access denied"
+    /// (5). It is tried again too, and told once it stays so; the same number elsewhere is another
+    /// failure, told at once, and so is a refusal where there is no file to replace.
+    #[test]
+    fn access_denied_is_tried_again_on_windows_only() {
+        let denied = |refusals: u32, windows: bool| BusyShare { code: Some(5), windows, ..busy(refusals, false, true) };
+        let share = denied(2, true);
+        let (saved, file, left, _) = save_on(&share);
+        assert!(saved.is_ok() && left.is_empty(), "{saved:?}");
+        assert_eq!((file.as_deref(), share.waits.get()), (Some(&b"Edited."[..]), 2));
+
+        for (share, waits) in [(denied(u32::MAX, true), BUSY_RETRIES), (denied(2, false), 0)] {
+            let (saved, file, left, _) = save_on(&share);
+            assert_eq!(saved.unwrap_err().raw_os_error(), Some(5));
+            assert_eq!((file.as_deref(), left.len(), share.waits.get()), (Some(&b"Original."[..]), 0, waits));
+        }
+
+        let (d, share) = (Scratch::new(), denied(2, true));
+        let temp = Temporary::create(&d.target(), false).unwrap();
+        assert!(temp.commit_with(&d.target(), &share, &|| Ok(())).is_err() && share.waits.get() == 0, "a new file");
     }
 
     /// Upstream #4931: the share deleted the old file and then failed, so the temporary file is the
