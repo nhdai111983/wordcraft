@@ -686,3 +686,6 @@ fn inserted_literal_at(app: &WordApp, text: &str, start: &wordcraft_doc::Pos) ->
     let Some(end) = start.off.checked_add(text.len()) else { return false };
     para.text.get(start.off..end) == Some(text)
 }
+
+#[cfg(test)]
+mod nexus_undo_tests;

@@ -138,6 +138,7 @@ impl Session {
             ime_state_exhausted: false,
             pending_ime_application_change: false,
             ime_origin: false,
+            typed_run: None,
             cache,
             layout,
             typing,

@@ -913,6 +913,8 @@ mod editing_tests {
         run(&mut s, "text.newParagraph", json!({}));
         assert_eq!(s.doc.body.len(), 1);
         // Deleting all of it shows the placeholder again; Backspace at the content's start keeps the control.
+        // (NexusOffice: what was typed a while ago; over text just typed it joins the typing's step.)
+        s.close_typing();
         for _ in 0..3 {
             run(&mut s, "text.backspace", json!({}));
         }
