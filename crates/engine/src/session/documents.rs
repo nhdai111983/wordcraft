@@ -290,6 +290,8 @@ impl Session {
             #[cfg(any(test, feature = "test-support"))]
                 ime_state_exhausted: _,
             pending_ime_application_change: _,
+            // Keyed by document id too.
+            typed_run: _,
             ime_origin: _,
             // A picked Drawing Canvas member is cleared by a switch, not kept per document.
             member: _,

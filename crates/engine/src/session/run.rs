@@ -1,5 +1,6 @@
 use super::doc_state::{ColumnBlock, Selection};
 use super::ime_state::ImeCaretState;
+use super::nexus_typed_run::TypedStep;
 use super::snapshot_types::RunSnapshot;
 use super::{CharProps, CmdError, Document, Fragment, ImeEditOutcome, Pos, Session, StoryRef, Value, document_id_mark};
 use crate::CommandSpec;
@@ -177,6 +178,7 @@ impl Session {
                 self.merge.preview,
             )
         });
+        self.resume_typed_run(id, join);
         let typing = spec.id == "text.insert" || spec.id == "equation.type";
         if spec.mutates && !typing {
             self.typing_open = false;
@@ -299,6 +301,7 @@ impl Session {
                 self.status = e.to_string();
             }
         }
+        self.note_typed_run(id, params, TypedStep { done: result.is_ok(), opened: pushed, mutates }, &sel_before);
         result
     }
 
