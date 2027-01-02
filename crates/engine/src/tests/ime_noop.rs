@@ -74,8 +74,6 @@ fn tab_between_an_ime_replacement_and_its_commit_keeps_the_steps_apart() {
     // The promise itself joins the commit at the unchanged selection.
     let mut s = self::s();
     run(&mut s, "text.insert", json!({"text": "ab"}));
-    // NexusOffice: the deletion is an input method's, not a Backspace over the typing.
-    s.close_typing();
     run(&mut s, "text.backspace", json!({}));
     assert_eq!(text(&s), "a", "DeleteSurrounding erased the b");
     s.join_next_ime_text_replacement();
@@ -89,8 +87,6 @@ fn tab_between_an_ime_replacement_and_its_commit_keeps_the_steps_apart() {
     // Tab consumes the promise: the commit no longer joins the deletion.
     let mut s = self::s();
     run(&mut s, "text.insert", json!({"text": "ab"}));
-    // NexusOffice: the deletion is an input method's, not a Backspace over the typing.
-    s.close_typing();
     run(&mut s, "text.backspace", json!({}));
     s.join_next_ime_text_replacement();
     let depth = s.undo_depth();
@@ -112,8 +108,6 @@ fn tab_between_an_ime_replacement_and_its_commit_keeps_the_steps_apart() {
     // Tab. Do not use a caret command here: that command would itself consume a leaked promise.
     let mut s = self::s();
     run(&mut s, "text.insert", json!({"text": "ab"}));
-    // NexusOffice: the deletion is an input method's, not a Backspace over the typing.
-    s.close_typing();
     run(&mut s, "text.backspace", json!({}));
     s.join_next_ime_text_replacement();
     let promised_selection = s.sel.clone();

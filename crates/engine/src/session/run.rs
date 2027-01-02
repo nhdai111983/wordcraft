@@ -178,8 +178,8 @@ impl Session {
                 self.merge.preview,
             )
         });
-        let taken_back = self.backspace_joins_typing(id);
-        let typing = spec.id == "text.insert" || spec.id == "equation.type" || taken_back;
+        self.resume_typed_run(id, join);
+        let typing = spec.id == "text.insert" || spec.id == "equation.type";
         if spec.mutates && !typing {
             self.typing_open = false;
         }
@@ -301,7 +301,7 @@ impl Session {
                 self.status = e.to_string();
             }
         }
-        self.note_typed_run(id, params, TypedStep { done: result.is_ok(), opened: pushed, taken_back }, &sel_before);
+        self.note_typed_run(id, params, TypedStep { done: result.is_ok(), opened: pushed, mutates }, &sel_before);
         result
     }
 

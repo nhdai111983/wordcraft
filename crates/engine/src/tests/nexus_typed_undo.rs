@@ -1,5 +1,5 @@
-//! NexusOffice: a Backspace over what was just typed is undone with the typing, so a syllable that a
-//! Vietnamese keyboard mends never comes back half made.
+//! NexusOffice: a syllable that a Vietnamese keyboard mends while it is typed never comes back half made,
+//! and what Backspace took comes back.
 
 use super::*;
 
@@ -48,21 +48,62 @@ fn a_mended_syllable_undoes_like_plain_typing() {
     }
 }
 
+/// Until typing goes on, a Backspace is undone by itself, however many there were.
 #[test]
-fn backspace_past_the_typing_is_a_step_of_its_own() {
+fn undo_right_after_backspaces_brings_back_what_they_took() {
+    let passage = "Một đoạn văn dài vừa gõ xong";
+    for presses in [3, 20] {
+        let mut s = s();
+        for letter in passage.chars() {
+            send(&mut s, &[letter.to_string().as_str()]);
+        }
+        let typed = s.undo_depth();
+        send(&mut s, &vec!["<"; presses]);
+        assert_eq!(here(&s).chars().count(), passage.chars().count() - presses);
+        assert_eq!(undone(&mut s, typed).last().map(String::as_str), Some(passage));
+    }
+}
+
+/// More than a syllable taken back is a deletion, and typing on doesn't hide it.
+#[test]
+fn typing_on_after_many_backspaces_folds_nothing() {
+    for (presses, folds) in [(8, true), (9, false)] {
+        let mut s = s();
+        send(&mut s, &["abcdefghijkl"]);
+        send(&mut s, &vec!["<"; presses]);
+        send(&mut s, &["x"]);
+        assert_eq!(s.undo_depth() == 1, folds, "{presses}");
+        assert_eq!(undone(&mut s, 0).contains(&"abcdefghijkl".to_owned()), !folds);
+    }
+}
+
+#[test]
+fn backspaces_past_the_typing_fold_nothing() {
     let mut s = s();
     send(&mut s, &["cũ"]);
     run(&mut s, "caret.left", json!({}));
     run(&mut s, "caret.right", json!({}));
     let depth = s.undo_depth();
-    send(&mut s, &["a", "b", "<", "<"]);
-    assert_eq!((here(&s).as_str(), s.undo_depth()), ("cũ", depth), "typed and taken back: nothing to undo");
-    send(&mut s, &["a", "<", "<", "<"]);
-    assert_eq!(here(&s), "");
-    assert_eq!(undone(&mut s, depth).last().map(String::as_str), Some("cũ"), "text from before comes back");
-    // Typed again after taking everything back, it is still one step.
+    send(&mut s, &["a", "<", "<", "b"]);
+    assert_eq!(here(&s), "cb");
+    assert_eq!(undone(&mut s, depth), ["c", "cũ", "cũa", "cũ"]);
+    // Taking back all that was typed, and no more, does.
     send(&mut s, &["x", "<", "y"]);
     assert_eq!(undone(&mut s, depth), ["cũ"]);
+}
+
+/// A caret that went away and came back, or an Undo, ends what typing may go on from.
+#[test]
+fn something_else_between_folds_nothing() {
+    for between in [["caret.left", "caret.right"], ["edit.undo", "edit.redo"]] {
+        let mut s = s();
+        send(&mut s, &["a", "b", "<"]);
+        for id in between {
+            run(&mut s, id, json!({}));
+        }
+        send(&mut s, &["c"]);
+        assert_eq!(undone(&mut s, 0), ["a", "ab", ""], "{between:?}");
+    }
 }
 
 #[test]

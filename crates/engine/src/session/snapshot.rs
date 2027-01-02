@@ -118,7 +118,7 @@ impl Session {
             layout: _,
             // The word being typed, like `column`: valid only while `sel` is where typing left it.
             typing: _,
-            // What a Backspace may join: it checks the undo stack and the caret itself.
+            // What typing may go on from: it checks the undo stack and the caret itself.
             typed_run: _,
             originals: _,
             md_source: _,

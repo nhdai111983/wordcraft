@@ -117,7 +117,7 @@ pub struct Session {
     redo: Vec<Arc<Undo>>,
     /// Typing is coalesced into one undo step until something else happens.
     typing_open: bool,
-    /// NexusOffice: what the open typing step has typed, for a Backspace over it ([`nexus_typed_run`]).
+    /// NexusOffice: what the newest typing step typed, for typing that goes on after Backspaces ([`nexus_typed_run`]).
     typed_run: Option<nexus_typed_run::TypedRun>,
     /// The next mutating command joins the previous undo step (later frames of a drag).
     join_next: bool,

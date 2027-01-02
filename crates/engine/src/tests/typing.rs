@@ -1808,8 +1808,6 @@ fn arabic_backspace_removes_one_mark_and_keeps_the_base() {
     ] {
         let original = format!("Λ ب{mark}");
         let mut s = typed(&original);
-        // NexusOffice: a Backspace over text just typed joins the typing's step.
-        s.close_typing();
         typ(&mut s, "\u{8}");
         assert_eq!(paras(&s)[0].0, "Λ ب", "mark U+{:04X}", u32::from(mark));
         assert_eq!(s.sel.focus.off, "Λ ب".len());

@@ -1,20 +1,27 @@
-//! NexusOffice: a Backspace over what was just typed belongs to the typing.
+//! NexusOffice: a syllable mended while it is typed belongs to one typing step.
 //!
-//! A Vietnamese keyboard mends the syllable as it is typed: "Việt" arrives as `V i e`, Backspace,
-//! `ê t`, two Backspaces, `ệt`. Were each Backspace an undo step, Undo would go back through the
-//! half-made syllables; joined to the typing, it goes back where plain typing would.
+//! A Vietnamese keyboard corrects the syllable with Backspace and new letters: "Việt" arrives as
+//! `V i e`, Backspace, `ê t`, two Backspaces, `ệt`. Undo would go back through the half-made syllables,
+//! so when typing goes on after a few Backspaces over just-typed text, those and the new text join the
+//! typing step before them. Until then a Backspace is a step of its own: Undo right after it brings back
+//! what it took.
 
 use wordcraft_doc::Pos;
 
 use super::{Selection, Session, Value};
 
-/// The text typed in the open typing step: from `from` to byte `end` of the same paragraph, where the
+/// The most Backspaces that mend a syllable: the longest Vietnamese one has seven letters.
+const MOST: usize = 8;
+
+/// The text typed in the newest typing step: from `from` to byte `end` of the same paragraph, where the
 /// caret was left.
 #[derive(Clone, Debug)]
 pub(super) struct TypedRun {
     from: Pos,
     end: usize,
-    /// The document, and its undo steps so far: another step ends the run.
+    /// How many Backspaces came after the typing, each an undo step of its own.
+    taken: usize,
+    /// The document, and its undo steps so far: any other step ends the run.
     document: u64,
     steps: u64,
 }
@@ -24,54 +31,66 @@ pub(super) struct TypedStep {
     pub(super) done: bool,
     /// It began an undo step.
     pub(super) opened: bool,
-    /// It was a Backspace joined to the typing.
-    pub(super) taken_back: bool,
+    pub(super) mutates: bool,
 }
 
 impl Session {
-    /// The run, while the typing step is open and the caret is where typing left it.
-    fn open_run(&self) -> Option<&TypedRun> {
-        let at = &self.sel.focus;
-        self.typed_run.as_ref().filter(|run| {
-            self.typing_open
-                && self.sel.is_collapsed()
-                && (run.document, run.steps) == (self.document_id, self.undo_steps_so_far())
-                && (at.story, &at.path, at.off) == (run.from.story, &run.from.path, run.end)
-        })
-    }
-
-    /// Whether the command `id`, about to run, is a Backspace that takes back only text typed in the
-    /// open typing step. Input methods group their own deletions.
-    pub(super) fn backspace_joins_typing(&self, id: &str) -> bool {
-        if id != "text.backspace" || self.ime_origin || self.column.is_some() || !self.also_selected.is_empty() {
-            return false;
+    /// Before the command `id` takes its undo step: typing that goes on after Backspaces over the text
+    /// just typed opens that typing's step again, and the Backspaces' own steps go. A run that `id` can't
+    /// go on ends. `joined`: the command joins the step before it anyway (an input method's commit).
+    pub(super) fn resume_typed_run(&mut self, id: &str, joined: bool) {
+        if !matches!(id, "text.insert" | "text.backspace") {
+            return;
         }
-        let Some((run, para)) = self.open_run().zip(self.doc.para_at(&self.sel.focus)) else { return false };
-        run.end > run.from.off && para.backspace_from(run.end) >= run.from.off
+        let Some(taken) = self.typed_run_here().filter(|_| !joined && !self.ime_origin) else {
+            self.typed_run = None;
+            return;
+        };
+        if id == "text.insert" && taken > 0 && self.history.len() > taken {
+            self.history.truncate(self.history.len() - taken);
+            self.typing_open = true;
+        }
     }
 
-    /// After typing (`text.insert`) or a joined Backspace: what the open step has typed now. Any other
-    /// command leaves the run as it is, which then no longer fits.
+    /// The Backspaces since the typing, when the caret is where they or the typing left it and nothing
+    /// else happened since.
+    fn typed_run_here(&self) -> Option<usize> {
+        let at = &self.sel.focus;
+        let run = self.typed_run.as_ref()?;
+        let here = self.sel.is_collapsed()
+            && self.column.is_none()
+            && self.also_selected.is_empty()
+            && (self.typing_open || run.taken > 0)
+            && (run.document, run.steps) == (self.document_id, self.undo_steps_so_far())
+            && (at.story, &at.path, at.off) == (run.from.story, &run.from.path, run.end);
+        here.then_some(run.taken)
+    }
+
+    /// After a command: what the newest typing step has typed now, and the Backspaces after it.
     pub(super) fn note_typed_run(&mut self, id: &str, params: &Value, step: TypedStep, before: &Selection) {
-        if !step.done || !(step.taken_back || id == "text.insert") {
+        let edit = matches!(id, "text.insert" | "text.backspace");
+        if !edit && !step.mutates && !["caret.", "select.", "edit."].iter().any(|group| id.starts_with(group)) {
             return;
         }
         let run = self.typed_run.take();
+        if !edit || !step.done || !self.sel.is_collapsed() {
+            return;
+        }
         let at = self.sel.focus.clone();
-        if !self.typing_open || !self.sel.is_collapsed() {
-            return;
-        }
-        let from = match run {
-            _ if step.opened => self.typed_start(&at, params),
-            Some(run) if before.is_collapsed() && before.focus.path == run.from.path && before.focus.off == run.end => Some(run.from),
-            _ => None,
+        let next = if id == "text.backspace" {
+            run.filter(|run| step.opened && run.taken < MOST && at.off < run.end).map(|run| (run.from, run.taken + 1))
+        } else if !self.typing_open {
+            // An automatic change after the typing took a step of its own.
+            None
+        } else if step.opened {
+            self.typed_start(&at, params).map(|from| (from, 0))
+        } else {
+            run.filter(|run| before.is_collapsed() && before.focus.off == run.end).map(|run| (run.from, 0))
         };
-        let Some(from) = from.filter(|from| (from.story, &from.path) == (at.story, &at.path) && from.off <= at.off) else { return };
-        // All of it taken back: Undo has nothing to show for the step, and typing on begins it again.
-        if step.taken_back && from.off == at.off && self.drop_empty_step() {
-            return;
+        let Some((from, taken)) = next else { return };
+        if (from.story, &from.path) == (at.story, &at.path) && from.off <= at.off {
+            self.typed_run = Some(TypedRun { from, end: at.off, taken, document: self.document_id, steps: self.undo_steps_so_far() });
         }
-        self.typed_run = Some(TypedRun { from, end: at.off, document: self.document_id, steps: self.undo_steps_so_far() });
     }
 
     /// Where the text just inserted before the caret `at` begins; `None` when it isn't there as typed.
@@ -87,18 +106,5 @@ impl Session {
             return None;
         };
         Some(Pos { off: at.off.checked_sub(len)?, ..at.clone() })
-    }
-
-    /// Takes the newest step off when the document is as it was before it.
-    fn drop_empty_step(&mut self) -> bool {
-        let same = self.history.last().is_some_and(|step| {
-            step.doc.same_content(&self.doc) && step.sel == self.sel && step.pending == self.pending && step.column == self.column
-        });
-        if same {
-            self.drop_last_undo_step();
-            self.typing_open = false;
-            self.join_anchor = false;
-        }
-        same
     }
 }
